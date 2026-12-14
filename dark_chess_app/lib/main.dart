@@ -2662,6 +2662,157 @@ void showInvitationDialog() {
     );
   }
 
+  List<MapEntry<String, int>> getCapturedGroups(String capturerColor) {
+    const pieceOrder = [
+      'queen',
+      'rook',
+      'bishop',
+      'knight',
+      'pawn',
+      'king',
+    ];
+
+    final counts = <String, int>{};
+    if (historyEntries.isEmpty) return [];
+
+    final lastPly = selectedPly.clamp(0, historyEntries.length - 1);
+
+    // Учитываем только взятия, совершённые к выбранному ходу истории.
+    for (var ply = 1; ply <= lastPly; ply++) {
+      final move = historyEntries[ply]['move'];
+      if (move is! Map ||
+          move['color']?.toString() != capturerColor) {
+        continue;
+      }
+
+      final capturedPiece = move['capturedPiece'];
+      if (capturedPiece is! Map) continue;
+
+      final type = capturedPiece['type']?.toString();
+      if (type == null || !pieceOrder.contains(type)) continue;
+
+      counts[type] = (counts[type] ?? 0) + 1;
+    }
+
+    return pieceOrder
+        .where((type) => (counts[type] ?? 0) > 0)
+        .map((type) => MapEntry(type, counts[type]!))
+        .toList();
+  }
+
+  Widget buildCapturedPiecesPanel({
+    required String capturerColor,
+    required double width,
+    required bool isOwnSide,
+  }) {
+    final groups = getCapturedGroups(capturerColor);
+    final capturedColor = capturerColor == 'white' ? 'black' : 'white';
+
+    return Container(
+      width: width,
+      height: width,
+      padding: const EdgeInsets.symmetric(horizontal: 2, vertical: 6),
+      decoration: BoxDecoration(
+        color: const Color(0xFF1B242E),
+        borderRadius: BorderRadius.circular(7),
+        border: Border.all(color: const Color(0xFF344650)),
+      ),
+      child: Column(
+        mainAxisSize: MainAxisSize.max,
+        children: [
+          Text(
+            isOwnSide ? 'ВЫ' : 'СОП.',
+            maxLines: 1,
+            style: const TextStyle(
+              fontSize: 8,
+              fontWeight: FontWeight.bold,
+              color: Color(0xFF9EADB8),
+            ),
+          ),
+          const SizedBox(height: 7),
+          if (groups.isEmpty)
+            const Text(
+              '—',
+              style: TextStyle(
+                color: Colors.white30,
+                fontSize: 17,
+              ),
+            )
+          else
+            ...groups.map((group) {
+              final symbol =
+                  symbols['${capturedColor}_${group.key}'] ?? '';
+              final visibleStackCount = group.value > 3 ? 3 : group.value;
+
+              return Padding(
+                padding: const EdgeInsets.only(bottom: 5),
+                child: SizedBox(
+                  width: width - 6,
+                  height: 27,
+                  child: Stack(
+                    clipBehavior: Clip.hardEdge,
+                    children: [
+                      for (var i = 0; i < visibleStackCount; i++)
+                        Positioned(
+                          left: i * 10.0,
+                          top: 1,
+                          child: SizedBox(
+                            width: 20,
+                            height: 23,
+                            child: Center(
+                              child: Text(
+                                symbol,
+                                style: TextStyle(
+                                  fontSize: 19,
+                                  color: capturedColor == 'white'
+                                      ? const Color(0xFFF9F7EC)
+                                      : const Color(0xFF171B20),
+                                  shadows: const [
+                                    Shadow(
+                                      color: Colors.black87,
+                                      blurRadius: 2,
+                                      offset: Offset(0, 1),
+                                    ),
+                                  ],
+                                ),
+                              ),
+                            ),
+                          ),
+                        ),
+                      Positioned(
+                        right: 0,
+                        bottom: 0,
+                        child: Container(
+                          constraints: const BoxConstraints(minWidth: 13),
+                          padding: const EdgeInsets.symmetric(
+                            horizontal: 2,
+                            vertical: 1,
+                          ),
+                          decoration: BoxDecoration(
+                            color: const Color(0xFF55C6A9),
+                            borderRadius: BorderRadius.circular(5),
+                          ),
+                          child: Text(
+                            '${group.value}',
+                            textAlign: TextAlign.center,
+                            style: const TextStyle(
+                              color: Color(0xFF101820),
+                              fontSize: 8,
+                              fontWeight: FontWeight.bold,
+                            ),
+                          ),
+                        ),
+                      ),
+                    ],
+                  ),
+                ),
+              );
+            }),
+        ],
+      ),
+    );
+  }
+
   Widget buildHistoryPanel(double width) {
     final maxPly = latestPly;
     final canGoBack = historyEntries.isNotEmpty && selectedPly > 0;
@@ -3130,6 +3281,14 @@ void showInvitationDialog() {
             'Соперник'
         : 'Соперник';
 
+    final capturedPanelWidth =
+        (boardSize * 0.10).clamp(30.0, 44.0).toDouble();
+    final boardDisplaySize =
+        boardSize - capturedPanelWidth * 2 - 4;
+    final ownCaptureColor = playerColor ?? 'white';
+    final opponentCaptureColor =
+        ownCaptureColor == 'white' ? 'black' : 'white';
+
   	  final topPlayerName = opponentName;
 	final bottomPlayerName = 'Вы';
 
@@ -3263,30 +3422,50 @@ void showInvitationDialog() {
         ),
         const SizedBox(height: 8),
 
-        // Шахматная доска.
-        Container(
-          width: boardSize,
-          height: boardSize,
-          padding: const EdgeInsets.all(4),
-          decoration: BoxDecoration(
-            border: Border.all(
-              color: isMyTurnNow
-                  ? const Color(0xFF35D07F)
-                  : const Color(0xFF080D12),
-              width: 5,
+        // Слева показываем взятия текущего игрока, справа — соперника.
+        // Для чёрных сторонки меняются местами вместе с ориентацией доски.
+        Row(
+          mainAxisAlignment: MainAxisAlignment.center,
+          crossAxisAlignment: CrossAxisAlignment.center,
+          children: [
+            buildCapturedPiecesPanel(
+              capturerColor: ownCaptureColor,
+              width: capturedPanelWidth,
+              isOwnSide: true,
             ),
-            borderRadius: BorderRadius.circular(8),
-            boxShadow: isMyTurnNow
-                ? [
-                    BoxShadow(
-                      color: const Color(0xFF35D07F).withValues(alpha: 0.22),
-                      blurRadius: 9,
-                      spreadRadius: 1,
-                    ),
-                  ]
-                : const [],
-          ),
-          child: buildBoard(boardSize - 8),
+            const SizedBox(width: 2),
+            Container(
+              width: boardDisplaySize,
+              height: boardDisplaySize,
+              padding: const EdgeInsets.all(4),
+              decoration: BoxDecoration(
+                border: Border.all(
+                  color: isMyTurnNow
+                      ? const Color(0xFF35D07F)
+                      : const Color(0xFF080D12),
+                  width: 5,
+                ),
+                borderRadius: BorderRadius.circular(8),
+                boxShadow: isMyTurnNow
+                    ? [
+                        BoxShadow(
+                          color: const Color(0xFF35D07F)
+                              .withValues(alpha: 0.22),
+                          blurRadius: 9,
+                          spreadRadius: 1,
+                        ),
+                      ]
+                    : const [],
+              ),
+              child: buildBoard(boardDisplaySize - 8),
+            ),
+            const SizedBox(width: 2),
+            buildCapturedPiecesPanel(
+              capturerColor: opponentCaptureColor,
+              width: capturedPanelWidth,
+              isOwnSide: false,
+            ),
+          ],
         ),
         const SizedBox(height: 8),
 
