@@ -3635,15 +3635,6 @@ void showInvitationDialog() {
           width: boardSize,
           onlyMyTurn: false,
         ),
-        const SizedBox(height: 14),
-        SizedBox(
-          width: boardSize,
-          child: ElevatedButton.icon(
-            onPressed: openLeaderboard,
-            icon: const Icon(Icons.person_search),
-            label: const Text('Найти игрока в рейтинге'),
-          ),
-        ),
         if (errorMessage.isNotEmpty) ...[
           const SizedBox(height: 12),
           Text(
