@@ -3631,39 +3631,6 @@ void showInvitationDialog() {
         const SizedBox(height: 12),
         buildRequestsSection(boardSize),
         const SizedBox(height: 12),
-        Container(
-          width: boardSize,
-          padding: const EdgeInsets.all(14),
-          decoration: BoxDecoration(
-            color: const Color(0xFF1C2933),
-            borderRadius: BorderRadius.circular(10),
-            border: Border.all(
-              color: const Color(0xFF344650),
-            ),
-          ),
-          child: Row(
-            children: [
-              const Icon(
-                Icons.wifi,
-                color: Color(0xFF55C6A9),
-                size: 19,
-              ),
-              const SizedBox(width: 9),
-              Expanded(
-                child: Text(
-                  connectionStatus,
-                  style: const TextStyle(fontSize: 13),
-                ),
-              ),
-              IconButton(
-                tooltip: 'Обновить партии',
-                onPressed: requestMyGames,
-                icon: const Icon(Icons.refresh),
-              ),
-            ],
-          ),
-        ),
-        const SizedBox(height: 16),
         buildMyGamesList(
           width: boardSize,
           onlyMyTurn: false,
