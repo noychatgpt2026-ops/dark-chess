@@ -1,13 +1,14 @@
-
 import { readFile, mkdir } from "node:fs/promises";
-import { join } from "node:path";
+import { join, resolve } from "node:path";
 import type { ManagedGame } from "./gameManager";
 import {
   withFileLock,
   writeJsonAtomically
 } from "../../storage/jsonFile";
 
-const dataDirectory = join(process.cwd(), "data");
+const dataDirectory = process.env.DARK_CHESS_DATA_DIR
+  ? resolve(process.env.DARK_CHESS_DATA_DIR)
+  : join(process.cwd(), "data");
 const gamesFile = join(dataDirectory, "active-games.json");
 
 let saveQueue: Promise<void> = Promise.resolve();
