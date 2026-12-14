@@ -348,7 +348,10 @@ async function broadcastOnlinePlayers() {
     .map(user => user.socket);
 
   await Promise.all(
-    sockets.map(socket => sendOnlinePlayers(socket))
+    sockets.flatMap(socket => [
+      sendOnlinePlayers(socket),
+      sendLeaderboard(socket)
+    ])
   );
 }
 
