@@ -3512,7 +3512,36 @@ void showInvitationDialog() {
                       ]
                     : const [],
               ),
-              child: buildBoard(boardDisplaySize - 8),
+              child: Stack(
+                alignment: Alignment.center,
+                children: [
+                  buildBoard(boardDisplaySize - 8),
+                  if (isReviewing)
+                    IgnorePointer(
+                      child: Container(
+                        width: (boardDisplaySize - 8) / 4,
+                        height: (boardDisplaySize - 8) / 4,
+                        alignment: Alignment.center,
+                        decoration: BoxDecoration(
+                          color: Colors.red.withValues(alpha: 0.32),
+                          borderRadius: BorderRadius.circular(8),
+                          border: Border.all(
+                            color: Colors.red.withValues(alpha: 0.45),
+                            width: 2,
+                          ),
+                        ),
+                        child: Text(
+                          'R',
+                          style: TextStyle(
+                            color: Colors.white.withValues(alpha: 0.72),
+                            fontSize: (boardDisplaySize - 8) / 8,
+                            fontWeight: FontWeight.w900,
+                          ),
+                        ),
+                      ),
+                    ),
+                ],
+              ),
             ),
             const SizedBox(width: 2),
             buildCapturedPiecesPanel(
