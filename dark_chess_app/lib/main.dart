@@ -80,6 +80,7 @@ class _ChessHomePageState extends State<ChessHomePage>
 
   // Переписка текущей партии.
   final TextEditingController gameChatController = TextEditingController();
+  final ScrollController gameChatScrollController = ScrollController();
   List<Map<String, dynamic>> gameChatMessages = [];
   int gameChatUnreadCount = 0;
   final Map<String, int> gameChatUnreadByGame = {};
@@ -571,6 +572,15 @@ class _ChessHomePageState extends State<ChessHomePage>
     });
   }
 
+  void scrollGameChatToBottom() {
+    if (!gameChatScrollController.hasClients) return;
+    gameChatScrollController.animateTo(
+      gameChatScrollController.position.maxScrollExtent,
+      duration: const Duration(milliseconds: 220),
+      curve: Curves.easeOut,
+    );
+  }
+
   Future<void> openGameChat() async {
     final gameId = currentGameId;
     if (gameId == null) return;
@@ -587,7 +597,9 @@ class _ChessHomePageState extends State<ChessHomePage>
           backgroundColor: const Color(0xFF171F29),
           title: const Text('Чат партии'),
           content: SizedBox(
-            width: 420,
+            width: (MediaQuery.of(context).size.width - 64)
+                .clamp(240.0, 420.0)
+                .toDouble(),
             height: 360,
             child: Column(
               children: [
@@ -598,6 +610,7 @@ class _ChessHomePageState extends State<ChessHomePage>
                               style: TextStyle(color: Colors.white60)),
                         )
                       : ListView.builder(
+                          controller: gameChatScrollController,
                           reverse: false,
                           itemCount: gameChatMessages.length,
                           itemBuilder: (context, index) {
@@ -947,6 +960,7 @@ class _ChessHomePageState extends State<ChessHomePage>
               WidgetsBinding.instance.addPostFrameCallback((_) {
                 if (mounted && gameChatDialogOpen) {
                   gameChatDialogSetState?.call(() {});
+                  scrollGameChatToBottom();
                 }
               });
             }
@@ -3507,14 +3521,36 @@ void showInvitationDialog() {
                     : Colors.white70,
           ),
         ),
-        trailing: isSelected
-            ? const Icon(
-                Icons.check_circle,
-                color: Color(0xFF55C6A9),
-              )
-            : compact
-                ? const Icon(Icons.chevron_right)
-                : const Icon(Icons.open_in_new),
+        trailing: Row(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            if ((gameChatUnreadByGame[gameId] ?? 0) > 0)
+              Container(
+                margin: const EdgeInsets.only(right: 8),
+                padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 3),
+                decoration: BoxDecoration(
+                  color: Colors.red,
+                  borderRadius: BorderRadius.circular(10),
+                ),
+                child: Text(
+                  (gameChatUnreadByGame[gameId] ?? 0) > 9
+                      ? '9+'
+                      : '${gameChatUnreadByGame[gameId]}',
+                  style: const TextStyle(
+                    color: Colors.white,
+                    fontSize: 10,
+                    fontWeight: FontWeight.bold,
+                  ),
+                ),
+              ),
+            if (isSelected)
+              const Icon(Icons.check_circle, color: Color(0xFF55C6A9))
+            else if (compact)
+              const Icon(Icons.chevron_right)
+            else
+              const Icon(Icons.open_in_new),
+          ],
+        ),
       ),
     );
   }
@@ -4062,6 +4098,7 @@ void showInvitationDialog() {
     passwordController.dispose();
     leaderboardSearchController.dispose();
     gameChatController.dispose();
+    gameChatScrollController.dispose();
     subscription?.cancel();
     channel?.sink.close();
     super.dispose();
