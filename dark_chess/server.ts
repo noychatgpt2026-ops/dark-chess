@@ -1729,7 +1729,7 @@ if (message.type === "cancel_public_request") {
         const recipientId = recipientColor === "white"
           ? chatGame.whitePlayerId
           : chatGame.blackPlayerId;
-        const recipientSocket = getGameConnection(chatGame.id, recipientColor);
+        const recipientSocket = onlineUsers.get(recipientId)?.socket ?? null;
         if (!recipientSocket) continue;
 
         const recipientChat = recipientId === userId
