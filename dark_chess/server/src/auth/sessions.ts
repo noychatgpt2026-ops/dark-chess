@@ -4,14 +4,13 @@ import {
   randomBytes
 } from "node:crypto";
 
-import {
-  readFile,
-  writeFile,
-  mkdir,
-  rename
-} from "node:fs/promises";
-
+import { readFile } from "node:fs/promises";
 import { join } from "node:path";
+
+import {
+  withFileLock,
+  writeJsonAtomically
+} from "../storage/jsonFile";
 
 interface Session {
   tokenHash: string;
@@ -29,8 +28,6 @@ function hashToken(token: string): string {
 }
 
 async function loadSessions(): Promise<Session[]> {
-  await mkdir(dataDirectory, { recursive: true });
-
   try {
     const content = await readFile(sessionsFile, "utf8");
     const sessions: unknown = JSON.parse(content);
@@ -46,36 +43,28 @@ async function loadSessions(): Promise<Session[]> {
 }
 
 async function saveSessions(sessions: Session[]): Promise<void> {
-  await mkdir(dataDirectory, { recursive: true });
-
-  const temporaryFile = sessionsFile + ".tmp";
-
-  await writeFile(
-    temporaryFile,
-    JSON.stringify(sessions, null, 2),
-    "utf8"
-  );
-
-  await rename(temporaryFile, sessionsFile);
+  await writeJsonAtomically(sessionsFile, sessions);
 }
 
 export async function createSession(userId: string): Promise<string> {
-  const sessions = await loadSessions();
-  const now = Date.now();
-
-  const activeSessions = sessions.filter(
-    session => session.expiresAt > now
-  );
-
   const token = randomBytes(32).toString("hex");
 
-  activeSessions.push({
-    tokenHash: hashToken(token),
-    userId,
-    expiresAt: now + SESSION_DURATION
-  });
+  await withFileLock(sessionsFile, async () => {
+    const sessions = await loadSessions();
+    const now = Date.now();
 
-  await saveSessions(activeSessions);
+    const activeSessions = sessions.filter(
+      session => session.expiresAt > now
+    );
+
+    activeSessions.push({
+      tokenHash: hashToken(token),
+      userId,
+      expiresAt: now + SESSION_DURATION
+    });
+
+    await saveSessions(activeSessions);
+  });
 
   return token;
 }
@@ -87,22 +76,24 @@ export async function validateSession(
     return null;
   }
 
-  const sessions = await loadSessions();
-  const now = Date.now();
+  return withFileLock(sessionsFile, async () => {
+    const sessions = await loadSessions();
+    const now = Date.now();
 
-  const activeSessions = sessions.filter(
-    session => session.expiresAt > now
-  );
+    const activeSessions = sessions.filter(
+      session => session.expiresAt > now
+    );
 
-  if (activeSessions.length !== sessions.length) {
-    await saveSessions(activeSessions);
-  }
+    if (activeSessions.length !== sessions.length) {
+      await saveSessions(activeSessions);
+    }
 
-  const tokenHash = hashToken(token);
+    const tokenHash = hashToken(token);
 
-  const session = activeSessions.find(
-    item => item.tokenHash === tokenHash
-  );
+    const session = activeSessions.find(
+      item => item.tokenHash === tokenHash
+    );
 
-  return session?.userId ?? null;
+    return session?.userId ?? null;
+  });
 }

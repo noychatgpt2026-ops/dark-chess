@@ -1,13 +1,13 @@
-import {
-  readFile,
-  writeFile,
-  mkdir,
-  rename
-} from "node:fs/promises";
 
+import { readFile } from "node:fs/promises";
 import { randomUUID } from "node:crypto";
 import { join } from "node:path";
 import type { GameMode } from "./statistics";
+
+import {
+  withFileLock,
+  writeJsonAtomically
+} from "../storage/jsonFile";
 
 export type InvitationStatus =
   | "pending"
@@ -48,8 +48,6 @@ function getDurationMs(mode: GameMode, duration: number): number {
 }
 
 async function loadInvitations(): Promise<Invitation[]> {
-  await mkdir(dataDirectory, { recursive: true });
-
   try {
     const content = await readFile(invitationsFile, "utf8");
     const data: unknown = JSON.parse(content);
@@ -71,17 +69,7 @@ async function loadInvitations(): Promise<Invitation[]> {
 async function saveInvitations(
   invitations: Invitation[]
 ): Promise<void> {
-  await mkdir(dataDirectory, { recursive: true });
-
-  const temporaryFile = invitationsFile + ".tmp";
-
-  await writeFile(
-    temporaryFile,
-    JSON.stringify(invitations, null, 2),
-    "utf8"
-  );
-
-  await rename(temporaryFile, invitationsFile);
+  await writeJsonAtomically(invitationsFile, invitations);
 }
 
 function updateExpired(invitations: Invitation[]): boolean {
@@ -112,54 +100,60 @@ export async function createInvitation(
     throw new Error("Нельзя пригласить самого себя.");
   }
 
-  const invitations = await loadInvitations();
-  updateExpired(invitations);
+  const durationMs = getDurationMs(mode, duration);
 
-  const active = invitations.find(item =>
-    item.fromUserId === fromUserId &&
-    item.toUserId === toUserId &&
-    item.status === "pending"
-  );
+  return withFileLock(invitationsFile, async () => {
+    const invitations = await loadInvitations();
+    updateExpired(invitations);
 
-  if (active) {
-    throw new Error("Уже есть действующее приглашение этому игроку.");
-  }
+    const active = invitations.find(item =>
+      item.fromUserId === fromUserId &&
+      item.toUserId === toUserId &&
+      item.status === "pending"
+    );
 
-  const now = Date.now();
+    if (active) {
+      throw new Error("Уже есть действующее приглашение этому игроку.");
+    }
 
-  const invitation: Invitation = {
-    id: randomUUID(),
-    fromUserId,
-    toUserId,
-    mode,
-    duration,
-    status: "pending",
-    createdAt: new Date(now).toISOString(),
-    expiresAt: now + getDurationMs(mode, duration),
-    answeredAt: null
-  };
+    const now = Date.now();
 
-  invitations.push(invitation);
-  await saveInvitations(invitations);
+    const invitation: Invitation = {
+      id: randomUUID(),
+      fromUserId,
+      toUserId,
+      mode,
+      duration,
+      status: "pending",
+      createdAt: new Date(now).toISOString(),
+      expiresAt: now + durationMs,
+      answeredAt: null
+    };
 
-  return invitation;
+    invitations.push(invitation);
+    await saveInvitations(invitations);
+
+    return invitation;
+  });
 }
 
 export async function getUserInvitations(
   userId: string
 ): Promise<Invitation[]> {
-  const invitations = await loadInvitations();
+  return withFileLock(invitationsFile, async () => {
+    const invitations = await loadInvitations();
 
-  if (updateExpired(invitations)) {
-    await saveInvitations(invitations);
-  }
+    if (updateExpired(invitations)) {
+      await saveInvitations(invitations);
+    }
 
-  return invitations
-    .filter(item =>
-      item.fromUserId === userId ||
-      item.toUserId === userId
-    )
-    .sort((a, b) => b.createdAt.localeCompare(a.createdAt));
+    return invitations
+      .filter(item =>
+        item.fromUserId === userId ||
+        item.toUserId === userId
+      )
+      .sort((a, b) => b.createdAt.localeCompare(a.createdAt));
+  });
 }
 
 export async function respondToInvitation(
@@ -167,60 +161,64 @@ export async function respondToInvitation(
   userId: string,
   accept: boolean
 ): Promise<Invitation> {
-  const invitations = await loadInvitations();
-  updateExpired(invitations);
+  return withFileLock(invitationsFile, async () => {
+    const invitations = await loadInvitations();
+    updateExpired(invitations);
 
-  const invitation = invitations.find(
-    item => item.id === invitationId
-  );
+    const invitation = invitations.find(
+      item => item.id === invitationId
+    );
 
-  if (!invitation) {
-    throw new Error("Приглашение не найдено.");
-  }
+    if (!invitation) {
+      throw new Error("Приглашение не найдено.");
+    }
 
-  if (invitation.toUserId !== userId) {
-    throw new Error("Это приглашение адресовано другому игроку.");
-  }
+    if (invitation.toUserId !== userId) {
+      throw new Error("Это приглашение адресовано другому игроку.");
+    }
 
-  if (invitation.status !== "pending") {
-    throw new Error("Приглашение уже неактивно.");
-  }
+    if (invitation.status !== "pending") {
+      throw new Error("Приглашение уже неактивно.");
+    }
 
-  invitation.status = accept ? "accepted" : "rejected";
-  invitation.answeredAt = new Date().toISOString();
+    invitation.status = accept ? "accepted" : "rejected";
+    invitation.answeredAt = new Date().toISOString();
 
-  await saveInvitations(invitations);
+    await saveInvitations(invitations);
 
-  return invitation;
+    return invitation;
+  });
 }
 
 export async function cancelInvitation(
   invitationId: string,
   userId: string
 ): Promise<Invitation> {
-  const invitations = await loadInvitations();
-  updateExpired(invitations);
+  return withFileLock(invitationsFile, async () => {
+    const invitations = await loadInvitations();
+    updateExpired(invitations);
 
-  const invitation = invitations.find(
-    item => item.id === invitationId
-  );
+    const invitation = invitations.find(
+      item => item.id === invitationId
+    );
 
-  if (!invitation) {
-    throw new Error("Приглашение не найдено.");
-  }
+    if (!invitation) {
+      throw new Error("Приглашение не найдено.");
+    }
 
-  if (invitation.fromUserId !== userId) {
-    throw new Error("Отменить приглашение может только отправитель.");
-  }
+    if (invitation.fromUserId !== userId) {
+      throw new Error("Отменить приглашение может только отправитель.");
+    }
 
-  if (invitation.status !== "pending") {
-    throw new Error("Приглашение уже неактивно.");
-  }
+    if (invitation.status !== "pending") {
+      throw new Error("Приглашение уже неактивно.");
+    }
 
-  invitation.status = "cancelled";
-  invitation.answeredAt = new Date().toISOString();
+    invitation.status = "cancelled";
+    invitation.answeredAt = new Date().toISOString();
 
-  await saveInvitations(invitations);
+    await saveInvitations(invitations);
 
-  return invitation;
+    return invitation;
+  });
 }

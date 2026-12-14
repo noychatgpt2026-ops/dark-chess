@@ -1,13 +1,11 @@
 
-import {
-  readFile,
-  writeFile,
-  mkdir,
-  rename
-} from "node:fs/promises";
-
+import { readFile, mkdir } from "node:fs/promises";
 import { join } from "node:path";
 import type { Account } from "../auth/accounts";
+import {
+  withFileLock,
+  writeJsonAtomically
+} from "../storage/jsonFile";
 
 export interface NicknameChange {
   oldNickname: string;
@@ -26,7 +24,6 @@ export interface Profile {
 const dataDirectory = join(process.cwd(), "data");
 const profilesFile = join(dataDirectory, "profiles.json");
 
-// Очередь защищает изменения профилей от одновременной записи.
 let mutationQueue: Promise<void> = Promise.resolve();
 
 function withMutationLock<T>(
@@ -64,17 +61,7 @@ async function loadProfiles(): Promise<Profile[]> {
 }
 
 async function saveProfiles(profiles: Profile[]): Promise<void> {
-  await mkdir(dataDirectory, { recursive: true });
-
-  const temporaryFile = profilesFile + ".tmp";
-
-  await writeFile(
-    temporaryFile,
-    JSON.stringify(profiles, null, 2),
-    "utf8"
-  );
-
-  await rename(temporaryFile, profilesFile);
+  await writeJsonAtomically(profilesFile, profiles);
 }
 
 function normalizeNickname(nickname: string): string {
@@ -92,46 +79,46 @@ function isValidNickname(nickname: string): boolean {
 export async function getOrCreateProfile(
   account: Account
 ): Promise<Profile> {
-  return withMutationLock(async () => {
-    const profiles = await loadProfiles();
+  return withMutationLock(() =>
+    withFileLock(profilesFile, async () => {
+      const profiles = await loadProfiles();
 
-    const existing = profiles.find(
-      profile => profile.userId === account.id
-    );
+      const existing = profiles.find(
+        profile => profile.userId === account.id
+      );
 
-    if (existing) {
-      return existing;
-    }
+      if (existing) {
+        return existing;
+      }
 
-    // Если логин уже занят чужим никнеймом,
-    // автоматически подбираем свободный вариант.
-    const usedNicknames = new Set(
-      profiles.map(profile => normalizeNickname(profile.nickname))
-    );
+      const usedNicknames = new Set(
+        profiles.map(profile => normalizeNickname(profile.nickname))
+      );
 
-    const baseNickname = account.login.slice(0, 20);
-    let nickname = baseNickname;
-    let suffix = 2;
+      const baseNickname = account.login.slice(0, 20);
+      let nickname = baseNickname;
+      let suffix = 2;
 
-    while (usedNicknames.has(normalizeNickname(nickname))) {
-      const ending = `_${suffix}`;
-      nickname = baseNickname.slice(0, 24 - ending.length) + ending;
-      suffix++;
-    }
+      while (usedNicknames.has(normalizeNickname(nickname))) {
+        const ending = `_${suffix}`;
+        nickname = baseNickname.slice(0, 24 - ending.length) + ending;
+        suffix++;
+      }
 
-    const profile: Profile = {
-      userId: account.id,
-      nickname,
-      avatar: null,
-      createdAt: account.createdAt,
-      nicknameHistory: []
-    };
+      const profile: Profile = {
+        userId: account.id,
+        nickname,
+        avatar: null,
+        createdAt: account.createdAt,
+        nicknameHistory: []
+      };
 
-    profiles.push(profile);
-    await saveProfiles(profiles);
+      profiles.push(profile);
+      await saveProfiles(profiles);
 
-    return profile;
-  });
+      return profile;
+    })
+  );
 }
 
 export async function getProfile(
@@ -148,68 +135,69 @@ export async function changeNickname(
   userId: string,
   newNickname: string
 ): Promise<{ success: boolean; message: string; profile?: Profile }> {
-  return withMutationLock(async () => {
-    const nickname = newNickname.trim();
+  return withMutationLock(() =>
+    withFileLock(profilesFile, async () => {
+      const nickname = newNickname.trim();
 
-    if (!isValidNickname(nickname)) {
+      if (!isValidNickname(nickname)) {
+        return {
+          success: false,
+          message: "Никнейм должен содержать 2–24 символа: буквы, цифры, пробел, _ или -."
+        };
+      }
+
+      const profiles = await loadProfiles();
+
+      const profile = profiles.find(
+        item => item.userId === userId
+      );
+
+      if (!profile) {
+        return {
+          success: false,
+          message: "Профиль не найден."
+        };
+      }
+
+      if (
+        normalizeNickname(profile.nickname) ===
+        normalizeNickname(nickname)
+      ) {
+        return {
+          success: false,
+          message: "Этот никнейм уже установлен."
+        };
+      }
+
+      const nicknameTaken = profiles.some(
+        item =>
+          item.userId !== userId &&
+          normalizeNickname(item.nickname) ===
+            normalizeNickname(nickname)
+      );
+
+      if (nicknameTaken) {
+        return {
+          success: false,
+          message: "Этот никнейм уже занят другим игроком."
+        };
+      }
+
+      profile.nicknameHistory.push({
+        oldNickname: profile.nickname,
+        newNickname: nickname,
+        changedAt: new Date().toISOString()
+      });
+
+      profile.nickname = nickname;
+
+      await saveProfiles(profiles);
+
       return {
-        success: false,
-        message: "Никнейм должен содержать 2–24 символа: буквы, цифры, пробел, _ или -."
+        success: true,
+        message: "Никнейм успешно изменён.",
+        profile
       };
-    }
-
-    const profiles = await loadProfiles();
-
-    const profile = profiles.find(
-      item => item.userId === userId
-    );
-
-    if (!profile) {
-      return {
-        success: false,
-        message: "Профиль не найден."
-      };
-    }
-
-    if (
-      normalizeNickname(profile.nickname) ===
-      normalizeNickname(nickname)
-    ) {
-      return {
-        success: false,
-        message: "Этот никнейм уже установлен."
-      };
-    }
-
-    const nicknameTaken = profiles.some(
-      item =>
-        item.userId !== userId &&
-        normalizeNickname(item.nickname) ===
-          normalizeNickname(nickname)
-    );
-
-    if (nicknameTaken) {
-      return {
-        success: false,
-        message: "Этот никнейм уже занят другим игроком."
-      };
-    }
-
-    profile.nicknameHistory.push({
-      oldNickname: profile.nickname,
-      newNickname: nickname,
-      changedAt: new Date().toISOString()
-    });
-
-    profile.nickname = nickname;
-
-    await saveProfiles(profiles);
-
-    return {
-      success: true,
-      message: "Никнейм успешно изменён.",
-      profile
-    };
-  });
+    })
+  );
 }
-

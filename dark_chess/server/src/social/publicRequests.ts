@@ -1,14 +1,13 @@
 
-import {
-  readFile,
-  writeFile,
-  mkdir,
-  rename
-} from "node:fs/promises";
-
+import { readFile } from "node:fs/promises";
 import { randomUUID } from "node:crypto";
 import { join } from "node:path";
 import type { GameMode } from "./statistics";
+
+import {
+  withFileLock,
+  writeJsonAtomically
+} from "../storage/jsonFile";
 
 export type PublicRequestStatus =
   | "open"
@@ -40,8 +39,6 @@ function validateDuration(mode: GameMode, duration: number): void {
 }
 
 async function loadRequests(): Promise<PublicRequest[]> {
-  await mkdir(dataDirectory, { recursive: true });
-
   try {
     const content = await readFile(requestsFile, "utf8");
     const data: unknown = JSON.parse(content);
@@ -63,17 +60,7 @@ async function loadRequests(): Promise<PublicRequest[]> {
 async function saveRequests(
   requests: PublicRequest[]
 ): Promise<void> {
-  await mkdir(dataDirectory, { recursive: true });
-
-  const temporaryFile = requestsFile + ".tmp";
-
-  await writeFile(
-    temporaryFile,
-    JSON.stringify(requests, null, 2),
-    "utf8"
-  );
-
-  await rename(temporaryFile, requestsFile);
+  await writeJsonAtomically(requestsFile, requests);
 }
 
 export async function createPublicRequest(
@@ -83,25 +70,26 @@ export async function createPublicRequest(
 ): Promise<PublicRequest> {
   validateDuration(mode, duration);
 
-  const requests = await loadRequests();
+  return withFileLock(requestsFile, async () => {
+    const requests = await loadRequests();
+    const now = new Date();
 
-  const now = new Date();
+    const request: PublicRequest = {
+      id: randomUUID(),
+      fromUserId,
+      mode,
+      duration,
+      status: "open",
+      createdAt: now.toISOString(),
+      joinedByUserId: null,
+      joinedAt: null
+    };
 
-  const request: PublicRequest = {
-    id: randomUUID(),
-    fromUserId,
-    mode,
-    duration,
-    status: "open",
-    createdAt: now.toISOString(),
-    joinedByUserId: null,
-    joinedAt: null
-  };
+    requests.push(request);
+    await saveRequests(requests);
 
-  requests.push(request);
-  await saveRequests(requests);
-
-  return request;
+    return request;
+  });
 }
 
 export async function getPublicRequests(
@@ -138,58 +126,63 @@ export async function joinPublicRequest(
   requestId: string,
   userId: string
 ): Promise<PublicRequest> {
-  const requests = await loadRequests();
+  return withFileLock(requestsFile, async () => {
+    const requests = await loadRequests();
 
-  const request = requests.find(
-    item => item.id === requestId
-  );
+    const request = requests.find(
+      item => item.id === requestId
+    );
 
-  if (!request) {
-    throw new Error("Открытая заявка не найдена.");
-  }
+    if (!request) {
+      throw new Error("Открытая заявка не найдена.");
+    }
 
-  if (request.fromUserId === userId) {
-    throw new Error("Нельзя присоединиться к собственной заявке.");
-  }
+    if (request.fromUserId === userId) {
+      throw new Error("Нельзя присоединиться к собственной заявке.");
+    }
 
-  if (request.status !== "open") {
-    throw new Error("Эта заявка уже недоступна.");
-  }
+    if (request.status !== "open") {
+      throw new Error("Эта заявка уже недоступна.");
+    }
 
-  request.status = "joined";
-  request.joinedByUserId = userId;
-  request.joinedAt = new Date().toISOString();
+    request.status = "joined";
+    request.joinedByUserId = userId;
+    request.joinedAt = new Date().toISOString();
 
-  await saveRequests(requests);
+    await saveRequests(requests);
 
-  return request;
+    return request;
+  });
 }
 
 export async function cancelPublicRequest(
   requestId: string,
   userId: string
 ): Promise<PublicRequest> {
-  const requests = await loadRequests();
+  return withFileLock(requestsFile, async () => {
+    const requests = await loadRequests();
 
-  const request = requests.find(
-    item => item.id === requestId
-  );
+    const request = requests.find(
+      item => item.id === requestId
+    );
 
-  if (!request) {
-    throw new Error("Открытая заявка не найдена.");
-  }
+    if (!request) {
+      throw new Error("Открытая заявка не найдена.");
+    }
 
-  if (request.fromUserId !== userId) {
-    throw new Error("Отменить заявку может только её автор.");
-  }
+    if (request.fromUserId !== userId) {
+      throw new Error("Отменить заявку может только её автор.");
+    }
 
-  if (request.status !== "open") {
-    throw new Error("Эта заявка уже недоступна.");
-  }
+    if (request.status !== "open") {
+      throw new Error("Эта заявка уже недоступна.");
+    }
 
-  request.status = "cancelled";
+    request.status = "cancelled";
 
-  await saveRequests(requests);
+    await saveRequests(requests);
 
-  return request;
+    return request;
+  });
 }
+

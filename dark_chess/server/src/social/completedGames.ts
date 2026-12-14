@@ -1,13 +1,12 @@
-import {
-  readFile,
-  writeFile,
-  mkdir,
-  rename
-} from "node:fs/promises";
 
+import { readFile, mkdir } from "node:fs/promises";
 import { join } from "node:path";
 import type { GameState } from "../engine/game";
 import type { GameMode } from "./statistics";
+import {
+  withFileLock,
+  writeJsonAtomically
+} from "../storage/jsonFile";
 
 export interface CompletedGame {
   id: string;
@@ -54,30 +53,22 @@ async function loadGames(): Promise<CompletedGame[]> {
 }
 
 async function saveGames(games: CompletedGame[]): Promise<void> {
-  await mkdir(dataDirectory, { recursive: true });
-
-  const temporaryFile = completedGamesFile + ".tmp";
-
-  await writeFile(
-    temporaryFile,
-    JSON.stringify(games, null, 2),
-    "utf8"
-  );
-
-  await rename(temporaryFile, completedGamesFile);
+  await writeJsonAtomically(completedGamesFile, games);
 }
 
 export async function saveCompletedGame(
   game: CompletedGame
 ): Promise<void> {
-  const games = await loadGames();
+  await withFileLock(completedGamesFile, async () => {
+    const games = await loadGames();
 
-  if (games.some(item => item.id === game.id)) {
-    throw new Error("Эта партия уже сохранена.");
-  }
+    if (games.some(item => item.id === game.id)) {
+      throw new Error("Эта партия уже сохранена.");
+    }
 
-  games.push(game);
-  await saveGames(games);
+    games.push(game);
+    await saveGames(games);
+  });
 }
 
 export async function getCompletedGame(

@@ -1,8 +1,13 @@
 
-import { readFile, writeFile, mkdir } from "node:fs/promises";
+import { readFile } from "node:fs/promises";
 import { join } from "node:path";
 import { randomUUID } from "node:crypto";
 import * as bcrypt from "bcryptjs";
+
+import {
+  withFileLock,
+  writeJsonAtomically
+} from "../storage/jsonFile";
 
 export interface Account {
   id: string;
@@ -15,8 +20,6 @@ const dataDirectory = join(process.cwd(), "data");
 const accountsFile = join(dataDirectory, "accounts.json");
 
 async function loadAccounts(): Promise<Account[]> {
-  await mkdir(dataDirectory, { recursive: true });
-
   try {
     const content = await readFile(accountsFile, "utf8");
     const accounts: unknown = JSON.parse(content);
@@ -36,18 +39,7 @@ async function loadAccounts(): Promise<Account[]> {
 }
 
 async function saveAccounts(accounts: Account[]): Promise<void> {
-  await mkdir(dataDirectory, { recursive: true });
-
-  const temporaryFile = accountsFile + ".tmp";
-
-  await writeFile(
-    temporaryFile,
-    JSON.stringify(accounts, null, 2),
-    "utf8"
-  );
-
-  const { rename } = await import("node:fs/promises");
-  await rename(temporaryFile, accountsFile);
+  await writeJsonAtomically(accountsFile, accounts);
 }
 
 function normalizeLogin(login: string): string {
@@ -78,30 +70,34 @@ export async function registerAccount(
     };
   }
 
-  const accounts = await loadAccounts();
+  const passwordHash = await bcrypt.hash(password, 12);
 
-  if (accounts.some(account => account.login === normalizedLogin)) {
-    return {
-      success: false,
-      message: "Этот логин уже занят."
+  return withFileLock(accountsFile, async () => {
+    const accounts = await loadAccounts();
+
+    if (accounts.some(account => account.login === normalizedLogin)) {
+      return {
+        success: false,
+        message: "Этот логин уже занят."
+      };
+    }
+
+    const account: Account = {
+      id: randomUUID(),
+      login: normalizedLogin,
+      passwordHash,
+      createdAt: new Date().toISOString()
     };
-  }
 
-  const account: Account = {
-    id: randomUUID(),
-    login: normalizedLogin,
-    passwordHash: await bcrypt.hash(password, 12),
-    createdAt: new Date().toISOString()
-  };
+    accounts.push(account);
+    await saveAccounts(accounts);
 
-  accounts.push(account);
-  await saveAccounts(accounts);
-
-  return {
-    success: true,
-    message: "Аккаунт успешно создан.",
-    account
-  };
+    return {
+      success: true,
+      message: "Аккаунт успешно создан.",
+      account
+    };
+  });
 }
 
 export async function loginAccount(
