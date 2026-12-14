@@ -2713,7 +2713,7 @@ void showInvitationDialog() {
       height: height,
       padding: const EdgeInsets.symmetric(horizontal: 2, vertical: 6),
       decoration: BoxDecoration(
-        color: const Color(0xFF1B242E),
+        color: const Color(0xFF59636F),
         borderRadius: BorderRadius.circular(7),
         border: Border.all(color: const Color(0xFF344650)),
       ),
@@ -2743,13 +2743,9 @@ void showInvitationDialog() {
                                 Positioned(
                                   left: 0,
                                   top: i * overlap,
-                                  child: Container(
+                                  child: SizedBox(
                                     width: width - 8,
                                     height: pieceHeight,
-                                    decoration: BoxDecoration(
-                                      color: const Color(0xFF59636F),
-                                      borderRadius: BorderRadius.circular(4),
-                                    ),
                                     child: Align(
                                       alignment: Alignment.center,
                                       child: Text(
