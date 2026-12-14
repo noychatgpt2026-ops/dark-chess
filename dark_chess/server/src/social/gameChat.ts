@@ -101,14 +101,16 @@ export async function getGameChatForPlayer(
   gameId: string,
   playerId: string
 ): Promise<{ messages: GameChatMessage[]; unreadCount: number }> {
-  const chats = await loadChats();
-  const chat = chats.find(item => item.gameId === gameId);
-  if (!chat) return { messages: [], unreadCount: 0 };
-  const readAt = chat.readAtByPlayer?.[playerId] ?? null;
-  const readTime = readAt ? Date.parse(readAt) : 0;
-  const unreadCount = chat.messages.filter(message =>
-    message.authorId !== playerId &&
-    Date.parse(message.createdAt) > readTime
-  ).length;
-  return { messages: [...chat.messages], unreadCount };
+  return withFileLock(chatsFile, async () => {
+    const chats = await loadChats();
+    const chat = chats.find(item => item.gameId === gameId);
+    if (!chat) return { messages: [], unreadCount: 0 };
+    const readAt = chat.readAtByPlayer?.[playerId] ?? null;
+    const readTime = readAt ? Date.parse(readAt) : 0;
+    const unreadCount = chat.messages.filter(message =>
+      message.authorId !== playerId &&
+      Date.parse(message.createdAt) > readTime
+    ).length;
+    return { messages: [...chat.messages], unreadCount };
+  });
 }
