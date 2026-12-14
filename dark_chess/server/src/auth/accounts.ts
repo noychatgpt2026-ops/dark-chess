@@ -120,6 +120,10 @@ export async function loginAccount(
   return valid ? account : null;
 }
 
+export async function getAllAccounts(): Promise<Account[]> {
+  return loadAccounts();
+}
+
 export async function getAccountById(
   userId: string
 ): Promise<Account | null> {
