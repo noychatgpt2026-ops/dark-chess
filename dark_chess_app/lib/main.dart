@@ -83,6 +83,7 @@ class _ChessHomePageState extends State<ChessHomePage>
   List<Map<String, dynamic>> gameChatMessages = [];
   int gameChatUnreadCount = 0;
   bool gameChatDialogOpen = false;
+  StateSetter? gameChatDialogSetState;
 
   // Публичные профили и список онлайн-игроков.
   List<Map<String, dynamic>> onlinePlayers = [];
@@ -579,7 +580,9 @@ class _ChessHomePageState extends State<ChessHomePage>
     await showDialog<void>(
       context: context,
       builder: (dialogContext) => StatefulBuilder(
-        builder: (context, updateDialog) => AlertDialog(
+        builder: (context, updateDialog) {
+          gameChatDialogSetState = updateDialog;
+          return AlertDialog(
           backgroundColor: const Color(0xFF171F29),
           title: const Text('Чат партии'),
           content: SizedBox(
@@ -699,10 +702,12 @@ class _ChessHomePageState extends State<ChessHomePage>
               child: const Text('Закрыть'),
             ),
           ],
-        ),
+        );
+        },
       ),
     );
     gameChatDialogOpen = false;
+    gameChatDialogSetState = null;
   }
 
   void handleMessage(dynamic rawData) {
@@ -924,6 +929,11 @@ class _ChessHomePageState extends State<ChessHomePage>
                 : [];
             gameChatUnreadCount =
                 (message['unreadCount'] as num?)?.toInt() ?? 0;
+            WidgetsBinding.instance.addPostFrameCallback((_) {
+              if (mounted && gameChatDialogOpen) {
+                gameChatDialogSetState?.call(() {});
+              }
+            });
             if (gameChatDialogOpen && currentGameId != null) {
               // Пока окно открыто, входящие сообщения сразу отмечаются прочитанными.
               WidgetsBinding.instance.addPostFrameCallback((_) {
