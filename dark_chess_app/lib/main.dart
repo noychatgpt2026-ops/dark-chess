@@ -2989,35 +2989,37 @@ void showInvitationDialog() {
                     setState(() => moveAnimation = null);
                   },
                   builder: (context, offset, child) {
-                    return Positioned(
-                      left: offset.dx,
-                      top: offset.dy,
-                      width: cellWidth,
-                      height: cellHeight,
-                      child: IgnorePointer(
-                        child: Center(
-                          child: FittedBox(
-                            child: Text(
-                              animatedSymbol,
-                              style: TextStyle(
-                                fontSize: 39,
-                                color: isWhiteAnimatedPiece
-                                    ? const Color(0xFFF9F7EC)
-                                    : const Color(0xFF171B20),
-                                shadows: const [
-                                  Shadow(
-                                    color: Colors.black54,
-                                    blurRadius: 2,
-                                    offset: Offset(1, 2),
-                                  ),
-                                ],
-                              ),
+                    return Transform.translate(
+                      offset: offset,
+                      child: child,
+                    );
+                  },
+                  child: SizedBox(
+                    width: cellWidth,
+                    height: cellHeight,
+                    child: IgnorePointer(
+                      child: Center(
+                        child: FittedBox(
+                          child: Text(
+                            animatedSymbol,
+                            style: TextStyle(
+                              fontSize: 39,
+                              color: isWhiteAnimatedPiece
+                                  ? const Color(0xFFF9F7EC)
+                                  : const Color(0xFF171B20),
+                              shadows: const [
+                                Shadow(
+                                  color: Colors.black54,
+                                  blurRadius: 2,
+                                  offset: Offset(1, 2),
+                                ),
+                              ],
                             ),
                           ),
                         ),
                       ),
-                    );
-                  },
+                    ),
+                  ),
                 ),
             ],
           );
