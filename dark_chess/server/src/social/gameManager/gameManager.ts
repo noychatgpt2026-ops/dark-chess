@@ -283,7 +283,7 @@ export async function advanceManagedGameClock(
 ): Promise<ManagedGame | null> {
   return withMutationLock(async () => {
     const game = games.get(gameId);
-    if (!game || !game.isActive || game.completedAt || game.state.winner) {
+    if (!game || !game.isActive || game.completedAt) {
       return game ?? null;
     }
 
@@ -306,7 +306,11 @@ export async function advanceManagedGameClock(
       );
     }
 
-    game.turnStartedAt = new Date(now).toISOString();
+    // При взятии короля ход завершает партию, а не передаёт очередь.
+    // Время последнего хода всё равно должно быть списано.
+    game.turnStartedAt = game.state.winner
+      ? null
+      : new Date(now).toISOString();
     await persistGames();
     return game;
   });
