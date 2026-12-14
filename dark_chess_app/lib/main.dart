@@ -47,6 +47,7 @@ class _ChessHomePageState extends State<ChessHomePage>
   int reconnectAttempts = 0;
   bool isDisposing = false;
   bool movePending = false;
+  bool promotionPending = false;
 
   final TextEditingController loginController = TextEditingController();
   final TextEditingController passwordController = TextEditingController();
@@ -244,6 +245,16 @@ class _ChessHomePageState extends State<ChessHomePage>
     connectToServer();
   }
 
+  void pauseClockDisplay() {
+    if (!clockDataReceived || !clockIsRunning) return;
+
+    whiteTimeRemainingMs = clockRemainingFor('white');
+    blackTimeRemainingMs = clockRemainingFor('black');
+    clockIsRunning = false;
+    clockReceivedAt = null;
+    clockUiTick.value++;
+  }
+
   void applyClock(dynamic rawClock) {
     if (rawClock is! Map) return;
 
@@ -349,6 +360,7 @@ class _ChessHomePageState extends State<ChessHomePage>
         handleMessage,
         onError: (error) {
           if (identical(channel, newChannel)) channel = null;
+          pauseClockDisplay();
           if (!mounted || isDisposing) return;
           setState(() {
             connectionStatus = 'Ошибка соединения. Переподключаемся...';
@@ -358,6 +370,7 @@ class _ChessHomePageState extends State<ChessHomePage>
         },
         onDone: () {
           if (identical(channel, newChannel)) channel = null;
+          pauseClockDisplay();
           if (!mounted || isDisposing) return;
           setState(() {
             connectionStatus = 'Соединение закрыто. Переподключаемся...';
@@ -498,6 +511,7 @@ class _ChessHomePageState extends State<ChessHomePage>
     setState(() {
       currentGameId = gameId;
       movePending = false;
+      promotionPending = false;
       historyEntries = [];
       historyLength = 0;
       lastHistoryRequestLength = -1;
@@ -688,6 +702,7 @@ class _ChessHomePageState extends State<ChessHomePage>
             drawOfferBy = message['drawOfferBy']?.toString();
             historyLength = (message['historyLength'] as num?)?.toInt() ?? 0;
             movePending = false;
+            promotionPending = false;
             applyClock(message['clock']);
 
             final rawBoard = message['board'];
@@ -851,7 +866,10 @@ class _ChessHomePageState extends State<ChessHomePage>
           case 'error':
             errorMessage =
                 message['message']?.toString() ?? 'Ошибка сервера';
-            if (message['action'] == 'move') movePending = false;
+            if (message['action'] == 'move') {
+              movePending = false;
+              promotionPending = false;
+            }
             authSubmitting = false;
             if (!isAuthenticated) authReady = true;
             break;
@@ -2180,7 +2198,7 @@ void showInvitationDialog() {
       return;
     }
 
-    if (movePending) return;
+    if (movePending || promotionPending) return;
 
     if (isReviewing) {
       setState(() {
@@ -2275,6 +2293,8 @@ void showInvitationDialog() {
   }
 
   Future<void> onSquareTap(int row, int col) async {
+    if (promotionPending) return;
+
     if (playerColor == null ||
         gameCompleted ||
         shownWinner != null ||
@@ -2320,8 +2340,20 @@ void showInvitationDialog() {
       final promotionRow = color == 'white' ? 0 : 7;
 
       if (row == promotionRow) {
+        setState(() {
+          promotionPending = true;
+        });
         promotion = await choosePromotion(color);
-        if (!mounted || promotion == null) return;
+        if (!mounted) return;
+        setState(() {
+          promotionPending = false;
+          if (promotion == null) {
+            selectedRow = null;
+            selectedCol = null;
+            highlightedSquares.clear();
+          }
+        });
+        if (promotion == null) return;
       }
     }
 
@@ -2657,27 +2689,46 @@ void showInvitationDialog() {
                   ),
                 ),
               ),
-            if (symbol.isNotEmpty)
-              Center(
-                child: FittedBox(
-                  child: Text(
-                    symbol,
-                    style: TextStyle(
-                      fontSize: 39,
-                      color: isWhitePiece
-                          ? const Color(0xFFF9F7EC)
-                          : const Color(0xFF171B20),
-                      shadows: const [
-                        Shadow(
-                          color: Colors.black54,
-                          blurRadius: 2,
-                          offset: Offset(1, 2),
-                        ),
-                      ],
-                    ),
+            AnimatedSwitcher(
+              duration: const Duration(milliseconds: 180),
+              switchInCurve: Curves.easeOutCubic,
+              switchOutCurve: Curves.easeInCubic,
+              transitionBuilder: (child, animation) {
+                return FadeTransition(
+                  opacity: animation,
+                  child: ScaleTransition(
+                    scale: Tween<double>(begin: 0.94, end: 1.0)
+                        .animate(animation),
+                    child: child,
                   ),
-                ),
-              ),
+                );
+              },
+              child: symbol.isNotEmpty
+                  ? Center(
+                      key: ValueKey(symbol),
+                      child: FittedBox(
+                        child: Text(
+                          symbol,
+                          style: TextStyle(
+                            fontSize: 39,
+                            color: isWhitePiece
+                                ? const Color(0xFFF9F7EC)
+                                : const Color(0xFF171B20),
+                            shadows: const [
+                              Shadow(
+                                color: Colors.black54,
+                                blurRadius: 2,
+                                offset: Offset(1, 2),
+                              ),
+                            ],
+                          ),
+                        ),
+                      ),
+                    )
+                  : const SizedBox.shrink(
+                      key: ValueKey('empty-piece'),
+                    ),
+            ),
             if (!isVisible)
               const Center(
                 child: Icon(
