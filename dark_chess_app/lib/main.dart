@@ -2747,9 +2747,7 @@ void showInvitationDialog() {
                                     width: width - 8,
                                     height: pieceHeight,
                                     decoration: BoxDecoration(
-                                      color: capturedColor == 'black'
-                                          ? const Color(0xFF59636F)
-                                          : Colors.transparent,
+                                      color: const Color(0xFF59636F),
                                       borderRadius: BorderRadius.circular(4),
                                     ),
                                     child: Align(
