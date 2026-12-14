@@ -43,6 +43,7 @@ export interface ManagedGame {
   whiteTimeRemainingMs: number;
   blackTimeRemainingMs: number;
   turnStartedAt: string | null;
+  lastMoveAtByPlayer?: Record<string, string | null>;
 }
 
 export interface ManagedGameClock {
@@ -155,7 +156,8 @@ export async function initializeGameManager(): Promise<void> {
             : durationMs,
         turnStartedAt: isActive
           ? legacyGame.turnStartedAt ?? new Date().toISOString()
-          : null
+          : null,
+        lastMoveAtByPlayer: legacyGame.lastMoveAtByPlayer ?? {}
       };
 
       games.set(game.id, game);
@@ -204,7 +206,8 @@ export async function createManagedGame(
       drawOfferBy: null,
       whiteTimeRemainingMs: durationToMilliseconds(mode, duration),
       blackTimeRemainingMs: durationToMilliseconds(mode, duration),
-      turnStartedAt: null
+      turnStartedAt: null,
+      lastMoveAtByPlayer: {}
     };
 
     games.set(id, game);
@@ -313,6 +316,27 @@ export async function advanceManagedGameClock(
  * Проверяет истечение времени независимо от подключения игроков.
  * При флаге победителем становится соперник текущего игрока.
  */
+export async function recordManagedGameMove(
+  gameId: string,
+  moverColor: Color,
+  movedAt = new Date().toISOString()
+): Promise<ManagedGame | null> {
+  return withMutationLock(async () => {
+    const game = games.get(gameId);
+    if (!game) return null;
+
+    const playerId = moverColor === "white"
+      ? game.whitePlayerId
+      : game.blackPlayerId;
+    game.lastMoveAtByPlayer = {
+      ...(game.lastMoveAtByPlayer ?? {}),
+      [playerId]: movedAt
+    };
+    await persistGames();
+    return game;
+  });
+}
+
 export async function expireManagedGameIfNeeded(
   gameId: string,
   now = Date.now()
