@@ -510,6 +510,7 @@ function sendGameState(gameId: string) {
       color,
       board: view.board,
       visible: view.visible,
+      castlingMoves: getCastlingMoves(game, color),
       currentTurn: game.currentTurn,
       winner: game.winner,
       completedAt: managedGame.completedAt,
@@ -522,6 +523,31 @@ function sendGameState(gameId: string) {
   }
 
   broadcastGameLists(gameId);
+}
+
+function getCastlingMoves(game: GameState, color: Color): string[] {
+  const row = color === "white" ? 7 : 0;
+  const rights = game.castlingRights;
+  const king = game.board[row][4];
+  if (!king || king.type !== "king" || king.color !== color) return [];
+
+  const moves: string[] = [];
+  const kingSideRight = color === "white" ? rights.whiteKingSide : rights.blackKingSide;
+  const queenSideRight = color === "white" ? rights.whiteQueenSide : rights.blackQueenSide;
+  const kingSideRook = game.board[row][7];
+  if (kingSideRight && kingSideRook?.type === "rook" &&
+      kingSideRook.color === color && game.board[row][5] === null &&
+      game.board[row][6] === null) {
+    moves.push(`${row},6`);
+  }
+
+  const queenSideRook = game.board[row][0];
+  if (queenSideRight && queenSideRook?.type === "rook" &&
+      queenSideRook.color === color && game.board[row][1] === null &&
+      game.board[row][2] === null && game.board[row][3] === null) {
+    moves.push(`${row},2`);
+  }
+  return moves;
 }
 
 function sendGameClock(gameId: string) {
@@ -562,6 +588,7 @@ function sendGameStateToSocket(
     color,
     board: view.board,
     visible: view.visible,
+    castlingMoves: getCastlingMoves(managedGame.state, color),
     currentTurn: managedGame.state.currentTurn,
     winner: managedGame.state.winner,
     completedAt: managedGame.completedAt,
