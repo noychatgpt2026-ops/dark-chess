@@ -82,6 +82,7 @@ class _ChessHomePageState extends State<ChessHomePage>
   final TextEditingController gameChatController = TextEditingController();
   List<Map<String, dynamic>> gameChatMessages = [];
   int gameChatUnreadCount = 0;
+  final Map<String, int> gameChatUnreadByGame = {};
   bool gameChatDialogOpen = false;
   StateSetter? gameChatDialogSetState;
 
@@ -568,6 +569,10 @@ class _ChessHomePageState extends State<ChessHomePage>
       'type': 'select_game',
       'gameId': gameId,
     });
+    sendMessage({
+      'type': 'get_game_chat',
+      'gameId': gameId,
+    });
   }
 
   Future<void> openGameChat() async {
@@ -919,29 +924,33 @@ class _ChessHomePageState extends State<ChessHomePage>
             break;
 
           case 'game_chat':
-            if (message['gameId']?.toString() != currentGameId) break;
-            final rawMessages = message['messages'];
-            gameChatMessages = rawMessages is List
-                ? rawMessages
-                    .whereType<Map>()
-                    .map((item) => Map<String, dynamic>.from(item))
-                    .toList()
-                : [];
-            gameChatUnreadCount =
-                (message['unreadCount'] as num?)?.toInt() ?? 0;
-            WidgetsBinding.instance.addPostFrameCallback((_) {
-              if (mounted && gameChatDialogOpen) {
-                gameChatDialogSetState?.call(() {});
+            final chatGameId = message['gameId']?.toString();
+            if (chatGameId == null) break;
+            final unread = (message['unreadCount'] as num?)?.toInt() ?? 0;
+            gameChatUnreadByGame[chatGameId] = unread;
+            if (chatGameId == currentGameId) {
+              gameChatUnreadCount = unread;
+              final rawMessages = message['messages'];
+              gameChatMessages = rawMessages is List
+                  ? rawMessages
+                      .whereType<Map>()
+                      .map((item) => Map<String, dynamic>.from(item))
+                      .toList()
+                  : [];
+              if (gameChatDialogOpen && unread > 0) {
+                // Отмечаем входящее сообщение прочитанным один раз.
+                WidgetsBinding.instance.addPostFrameCallback((_) {
+                  if (mounted && gameChatDialogOpen && currentGameId == chatGameId) {
+                    sendMessage({
+                      'type': 'get_game_chat',
+                      'gameId': chatGameId,
+                    });
+                  }
+                });
               }
-            });
-            if (gameChatDialogOpen && currentGameId != null) {
-              // Пока окно открыто, входящие сообщения сразу отмечаются прочитанными.
               WidgetsBinding.instance.addPostFrameCallback((_) {
-                if (mounted && gameChatDialogOpen && currentGameId != null) {
-                  sendMessage({
-                    'type': 'get_game_chat',
-                    'gameId': currentGameId,
-                  });
+                if (mounted && gameChatDialogOpen) {
+                  gameChatDialogSetState?.call(() {});
                 }
               });
             }
