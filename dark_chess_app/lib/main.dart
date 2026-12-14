@@ -81,6 +81,7 @@ class _ChessHomePageState extends State<ChessHomePage>
   bool isLoadingLeaderboard = false;
   bool showLeaderboardPage = false;
   String leaderboardMode = 'blitz';
+  bool leaderboardOnlyOnline = false;
   final TextEditingController leaderboardSearchController = TextEditingController();
   List<Map<String, dynamic>> invitations = [];
   List<Map<String, dynamic>> publicRequests = [];
@@ -1786,9 +1787,12 @@ void showInvitationDialog() {
       ..sort((a, b) => ((b[ratingKey] as num?)?.toInt() ?? 1200)
           .compareTo((a[ratingKey] as num?)?.toInt() ?? 1200));
     final query = leaderboardSearchController.text.trim().toLowerCase();
-    final filtered = sorted.where((player) =>
-      (player['nickname']?.toString() ?? '').toLowerCase().contains(query)
-    ).toList();
+    final filtered = sorted.where((player) {
+      final matchesNickname =
+          (player['nickname']?.toString() ?? '').toLowerCase().contains(query);
+      final matchesOnline = !leaderboardOnlyOnline || player['isOnline'] == true;
+      return matchesNickname && matchesOnline;
+    }).toList();
 
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
@@ -1814,7 +1818,16 @@ void showInvitationDialog() {
           selected: {leaderboardMode},
           onSelectionChanged: (value) => setState(() => leaderboardMode = value.first),
         ),
-        const SizedBox(height: 12),
+        const SizedBox(height: 8),
+        SwitchListTile(
+          contentPadding: EdgeInsets.zero,
+          dense: true,
+          title: const Text('Только онлайн'),
+          value: leaderboardOnlyOnline,
+          onChanged: (value) => setState(() => leaderboardOnlyOnline = value),
+          activeColor: const Color(0xFF55C6A9),
+        ),
+        const SizedBox(height: 4),
         TextField(
           controller: leaderboardSearchController,
           onChanged: (_) => setState(() {}),
@@ -1833,7 +1846,11 @@ void showInvitationDialog() {
           const Padding(padding: EdgeInsets.all(28), child: Center(child: CircularProgressIndicator()))
         else if (filtered.isEmpty)
           Padding(padding: const EdgeInsets.all(24), child: Center(child: Text(
-            leaderboardPlayers.isEmpty ? 'Пока нет игроков.' : 'Игроки не найдены.',
+            leaderboardPlayers.isEmpty
+                ? 'Пока нет игроков.'
+                : leaderboardOnlyOnline && query.isEmpty
+                    ? 'Сейчас нет игроков онлайн.'
+                    : 'Игроки не найдены.',
             style: const TextStyle(color: Colors.white60),
           )))
         else
