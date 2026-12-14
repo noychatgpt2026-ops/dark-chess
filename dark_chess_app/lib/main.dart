@@ -360,8 +360,8 @@ class _ChessHomePageState extends State<ChessHomePage>
         handleMessage,
         onError: (error) {
           if (identical(channel, newChannel)) channel = null;
-          pauseClockDisplay();
           if (!mounted || isDisposing) return;
+          pauseClockDisplay();
           setState(() {
             connectionStatus = 'Ошибка соединения. Переподключаемся...';
             errorMessage = error.toString();
@@ -370,8 +370,8 @@ class _ChessHomePageState extends State<ChessHomePage>
         },
         onDone: () {
           if (identical(channel, newChannel)) channel = null;
-          pauseClockDisplay();
           if (!mounted || isDisposing) return;
+          pauseClockDisplay();
           setState(() {
             connectionStatus = 'Соединение закрыто. Переподключаемся...';
           });
