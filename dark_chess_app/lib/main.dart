@@ -2703,113 +2703,80 @@ void showInvitationDialog() {
   Widget buildCapturedPiecesPanel({
     required String capturerColor,
     required double width,
-    required bool isOwnSide,
+    required double height,
   }) {
     final groups = getCapturedGroups(capturerColor);
     final capturedColor = capturerColor == 'white' ? 'black' : 'white';
 
     return Container(
       width: width,
-      height: width,
+      height: height,
       padding: const EdgeInsets.symmetric(horizontal: 2, vertical: 6),
       decoration: BoxDecoration(
         color: const Color(0xFF1B242E),
         borderRadius: BorderRadius.circular(7),
         border: Border.all(color: const Color(0xFF344650)),
       ),
-      child: Column(
-        mainAxisSize: MainAxisSize.max,
-        children: [
-          Text(
-            isOwnSide ? 'ВЫ' : 'СОП.',
-            maxLines: 1,
-            style: const TextStyle(
-              fontSize: 8,
-              fontWeight: FontWeight.bold,
-              color: Color(0xFF9EADB8),
-            ),
-          ),
-          const SizedBox(height: 7),
-          if (groups.isEmpty)
-            const Text(
-              '—',
-              style: TextStyle(
-                color: Colors.white30,
-                fontSize: 17,
-              ),
-            )
-          else
-            ...groups.map((group) {
-              final symbol =
-                  symbols['${capturedColor}_${group.key}'] ?? '';
-              final visibleStackCount = group.value > 3 ? 3 : group.value;
+      child: groups.isEmpty
+          ? const SizedBox.shrink()
+          : SingleChildScrollView(
+              child: Column(
+                mainAxisSize: MainAxisSize.min,
+                children: [
+                  for (final group in groups) ...[
+                    Builder(
+                      builder: (context) {
+                        final symbol =
+                            symbols['${capturedColor}_${group.key}'] ?? '';
+                        const pieceHeight = 24.0;
+                        const overlap = 12.0;
+                        final stackHeight =
+                            pieceHeight + (group.value - 1) * overlap;
 
-              return Padding(
-                padding: const EdgeInsets.only(bottom: 5),
-                child: SizedBox(
-                  width: width - 6,
-                  height: 27,
-                  child: Stack(
-                    clipBehavior: Clip.hardEdge,
-                    children: [
-                      for (var i = 0; i < visibleStackCount; i++)
-                        Positioned(
-                          left: i * 8.0,
-                          top: 1,
-                          child: SizedBox(
-                            width: 16,
-                            height: 23,
-                            child: Center(
-                              child: Text(
-                                symbol,
-                                style: TextStyle(
-                                  fontSize: 19,
-                                  color: capturedColor == 'white'
-                                      ? const Color(0xFFF9F7EC)
-                                      : const Color(0xFF171B20),
-                                  shadows: const [
-                                    Shadow(
-                                      color: Colors.black87,
-                                      blurRadius: 2,
-                                      offset: Offset(0, 1),
+                        return SizedBox(
+                          width: width - 6,
+                          height: stackHeight,
+                          child: Stack(
+                            clipBehavior: Clip.none,
+                            children: [
+                              for (var i = 0; i < group.value; i++)
+                                Positioned(
+                                  left: 0,
+                                  top: i * overlap,
+                                  child: SizedBox(
+                                    width: width - 8,
+                                    height: pieceHeight,
+                                    child: Align(
+                                      alignment: Alignment.center,
+                                      child: Text(
+                                        symbol,
+                                        style: TextStyle(
+                                          fontSize: 21,
+                                          color: capturedColor == 'white'
+                                              ? const Color(0xFFF9F7EC)
+                                              : const Color(0xFF171B20),
+                                          shadows: const [
+                                            Shadow(
+                                              color: Colors.black87,
+                                              blurRadius: 2,
+                                              offset: Offset(0, 1),
+                                            ),
+                                          ],
+                                        ),
+                                      ),
                                     ),
-                                  ],
+                                  ),
                                 ),
-                              ),
-                            ),
+                            ],
                           ),
-                        ),
-                      Positioned(
-                        right: 0,
-                        bottom: 0,
-                        child: Container(
-                          constraints: const BoxConstraints(minWidth: 13),
-                          padding: const EdgeInsets.symmetric(
-                            horizontal: 2,
-                            vertical: 1,
-                          ),
-                          decoration: BoxDecoration(
-                            color: const Color(0xFF55C6A9),
-                            borderRadius: BorderRadius.circular(5),
-                          ),
-                          child: Text(
-                            '${group.value}',
-                            textAlign: TextAlign.center,
-                            style: const TextStyle(
-                              color: Color(0xFF101820),
-                              fontSize: 8,
-                              fontWeight: FontWeight.bold,
-                            ),
-                          ),
-                        ),
-                      ),
-                    ],
-                  ),
-                ),
-              );
-            }),
-        ],
-      ),
+                        );
+                      },
+                    ),
+                    const SizedBox(height: 9),
+                  ],
+                ],
+              ),
+            ),
     );
   }
 
@@ -3431,7 +3398,7 @@ void showInvitationDialog() {
             buildCapturedPiecesPanel(
               capturerColor: ownCaptureColor,
               width: capturedPanelWidth,
-              isOwnSide: true,
+              height: boardDisplaySize,
             ),
             const SizedBox(width: 2),
             Container(
@@ -3463,7 +3430,7 @@ void showInvitationDialog() {
             buildCapturedPiecesPanel(
               capturerColor: opponentCaptureColor,
               width: capturedPanelWidth,
-              isOwnSide: false,
+              height: boardDisplaySize,
             ),
           ],
         ),
