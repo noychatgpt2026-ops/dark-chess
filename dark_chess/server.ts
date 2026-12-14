@@ -84,6 +84,8 @@ import {
   GameState
 } from "./server/src/engine/game";
 
+import { getGameChat, appendGameChatMessage, getGameChatForPlayer } from "./server/src/social/gameChat";
+
 const httpServer = createServer();
 
 const wss = new WebSocketServer({
@@ -1677,6 +1679,72 @@ if (message.type === "cancel_public_request") {
   sendGameStateToSocket(socket, currentGameId, userId);
   return;
 }
+    // Чат привязан к конкретной партии и доступен только её участникам.
+    if (message.type === "get_game_chat" || message.type === "send_game_chat") {
+      if (typeof message.gameId !== "string") {
+        send(socket, { type: "error", message: "Не указан номер партии." });
+        return;
+      }
+
+      const chatGame = getManagedGame(message.gameId);
+      const chatColor = chatGame ? getPlayerColor(chatGame, userId) : null;
+      if (!chatGame || !chatColor) {
+        send(socket, { type: "error", message: "Чат этой партии вам недоступен." });
+        return;
+      }
+
+      if (message.type === "get_game_chat") {
+        const chat = await getGameChat(chatGame.id, userId);
+        send(socket, {
+          type: "game_chat",
+          gameId: chatGame.id,
+          messages: chat.messages,
+          unreadCount: chat.unreadCount
+        });
+        return;
+      }
+
+      if (typeof message.text !== "string") {
+        send(socket, { type: "error", message: "Текст сообщения некорректен." });
+        return;
+      }
+      const chatText = message.text.trim();
+      if (!chatText || chatText.length > 1000) {
+        send(socket, {
+          type: "error",
+          message: "Сообщение должно содержать от 1 до 1000 символов."
+        });
+        return;
+      }
+
+      const author = onlineUsers.get(userId);
+      const messages = await appendGameChatMessage(
+        chatGame.id,
+        userId,
+        author?.nickname ?? "Игрок",
+        chatText
+      );
+
+      for (const recipientColor of ["white", "black"] as Color[]) {
+        const recipientId = recipientColor === "white"
+          ? chatGame.whitePlayerId
+          : chatGame.blackPlayerId;
+        const recipientSocket = getGameConnection(chatGame.id, recipientColor);
+        if (!recipientSocket) continue;
+
+        const recipientChat = recipientId === userId
+          ? await getGameChat(chatGame.id, recipientId)
+          : await getGameChatForPlayer(chatGame.id, recipientId);
+        send(recipientSocket, {
+          type: "game_chat",
+          gameId: chatGame.id,
+          messages,
+          unreadCount: recipientChat.unreadCount
+        });
+      }
+      return;
+    }
+
     // ----------------------------------------------
     // Проверка выбранной партии
     // ----------------------------------------------
