@@ -48,6 +48,8 @@ class _ChessHomePageState extends State<ChessHomePage>
   bool isDisposing = false;
   bool movePending = false;
   bool promotionPending = false;
+  Map<String, dynamic>? moveAnimation;
+  int moveAnimationSequence = 0;
 
   final TextEditingController loginController = TextEditingController();
   final TextEditingController passwordController = TextEditingController();
@@ -292,9 +294,9 @@ class _ChessHomePageState extends State<ChessHomePage>
       final days = totalSeconds ~/ 86400;
       final hours = (totalSeconds % 86400) ~/ 3600;
       final minutes = (totalSeconds % 3600) ~/ 60;
-      if (days > 0) return '${days}д ${hours.toString().padLeft(2, '0')}ч';
-      if (hours > 0) return '${hours}ч ${minutes.toString().padLeft(2, '0')}м';
-      return '${minutes}м ${(totalSeconds % 60).toString().padLeft(2, '0')}с';
+      if (days > 0) return '$daysд ${hours.toString().padLeft(2, '0')}ч';
+      if (hours > 0) return '$hoursч ${minutes.toString().padLeft(2, '0')}м';
+      return '$minutesм ${(totalSeconds % 60).toString().padLeft(2, '0')}с';
     }
 
     final minutes = totalSeconds ~/ 60;
@@ -676,6 +678,9 @@ class _ChessHomePageState extends State<ChessHomePage>
             break;
 
           case 'game_state':
+            final previousGameId = currentGameId;
+            final previousHistoryLength = historyLength;
+            final previousBoard = copyBoard(liveBoard);
             final incomingGameId = message['gameId']?.toString();
 
             // Сервер может прислать обновление другой партии.
@@ -710,7 +715,7 @@ class _ChessHomePageState extends State<ChessHomePage>
 
             if (rawBoard is! List || rawVisible is! List) break;
 
-            liveBoard = List.generate(
+            final nextBoard = List.generate(
               8,
               (row) => List<dynamic>.from(rawBoard[row] as List),
             );
@@ -719,6 +724,16 @@ class _ChessHomePageState extends State<ChessHomePage>
               8,
               (row) => List<bool>.from(rawVisible[row] as List),
             );
+
+            if (!isReviewing &&
+                previousGameId == incomingGameId &&
+                historyLength == previousHistoryLength + 1) {
+              moveAnimation = findMoveAnimation(previousBoard, nextBoard);
+            } else {
+              moveAnimation = null;
+            }
+
+            liveBoard = nextBoard;
 
             if (!isReviewing) {
               board = copyBoard(liveBoard);
@@ -978,6 +993,57 @@ class _ChessHomePageState extends State<ChessHomePage>
 
   List<List<bool>> copyVisibility(List<List<bool>> source) {
     return source.map((row) => List<bool>.from(row)).toList();
+  }
+
+  Map<String, dynamic>? findMoveAnimation(
+    List<List<dynamic>> previous,
+    List<List<dynamic>> next,
+  ) {
+    final sources = <(int, int, Map)>[];
+    final destinations = <(int, int, Map)>[];
+
+    bool samePiece(dynamic first, dynamic second) {
+      if (first is! Map || second is! Map) return first == second;
+      return first['color'] == second['color'] &&
+          first['type'] == second['type'];
+    }
+
+    for (var row = 0; row < 8; row++) {
+      for (var col = 0; col < 8; col++) {
+        final before = previous[row][col];
+        final after = next[row][col];
+
+        if (before is Map && after == null) {
+          sources.add((row, col, before));
+        }
+
+        if (after is Map && !samePiece(before, after)) {
+          destinations.add((row, col, after));
+        }
+      }
+    }
+
+    if (sources.length != 1 || destinations.length != 1) return null;
+
+    final source = sources.single;
+    final destination = destinations.single;
+    final movingPiece = source.$3;
+    final arrivedPiece = destination.$3;
+
+    if (movingPiece['color'] != arrivedPiece['color']) return null;
+
+    final movingType = movingPiece['type']?.toString();
+    final arrivedType = arrivedPiece['type']?.toString();
+    if (movingType != arrivedType && movingType != 'pawn') return null;
+
+    return {
+      'id': ++moveAnimationSequence,
+      'fromRow': source.$1,
+      'fromCol': source.$2,
+      'toRow': destination.$1,
+      'toCol': destination.$2,
+      'piece': Map<String, dynamic>.from(arrivedPiece),
+    };
   }
 
   void showHistoryPosition(int ply) {
@@ -1529,13 +1595,6 @@ if (publicProfileUserId != currentUserId)
       );
     }
 
-    Widget emptyText(String text) {
-      return Padding(
-        padding: const EdgeInsets.symmetric(vertical: 5),
-        child: Text(text, style: const TextStyle(color: Colors.white38)),
-      );
-    }
-
     return Container(
       width: width,
       padding: const EdgeInsets.all(14),
@@ -1559,7 +1618,7 @@ if (publicProfileUserId != currentUserId)
                 ),
               ),
               Text(
-                '(${activeRequestCount})',
+                '($activeRequestCount)',
                 style: const TextStyle(
                   color: Color(0xFF55C6A9),
                   fontWeight: FontWeight.bold,
@@ -1843,7 +1902,7 @@ void showInvitationDialog() {
           title: const Text('Только онлайн'),
           value: leaderboardOnlyOnline,
           onChanged: (value) => setState(() => leaderboardOnlyOnline = value),
-          activeColor: const Color(0xFF55C6A9),
+          activeThumbColor: const Color(0xFF55C6A9),
         ),
         const SizedBox(height: 4),
         TextField(
@@ -2234,7 +2293,7 @@ void showInvitationDialog() {
           'row': toRow,
           'col': toCol,
         },
-        if (promotion != null) 'promotion': promotion,
+        if (promotion case final promotionValue?) 'promotion': promotionValue,
       });
     } catch (error) {
       if (!mounted) return;
@@ -2589,7 +2648,11 @@ void showInvitationDialog() {
 
     String symbol = '';
 
-    if (isVisible && piece != null) {
+    final isAnimatingDestination = moveAnimation != null &&
+        moveAnimation!['toRow'] == row &&
+        moveAnimation!['toCol'] == col;
+
+    if (isVisible && piece != null && !isAnimatingDestination) {
       symbol = symbols['${piece['color']}_${piece['type']}'] ?? '';
     }
 
@@ -2666,10 +2729,10 @@ void showInvitationDialog() {
                       return DecoratedBox(
                         decoration: BoxDecoration(
                           color: const Color(0xFF55E6B5)
-                              .withOpacity(pulse * 0.28),
+                              .withValues(alpha: pulse * 0.28),
                           border: Border.all(
                             color: const Color(0xFF8CFFD5)
-                                .withOpacity(pulse),
+                                .withValues(alpha: pulse),
                             width: 2.2,
                           ),
                         ),
@@ -2679,7 +2742,7 @@ void showInvitationDialog() {
                             height: piece == null ? 13 : 0,
                             decoration: BoxDecoration(
                               color: const Color(0xFF8CFFD5)
-                                  .withOpacity(pulse),
+                                  .withValues(alpha: pulse),
                               shape: BoxShape.circle,
                             ),
                           ),
@@ -2841,26 +2904,123 @@ void showInvitationDialog() {
           color: const Color(0xFF53616D),
         ),
       ),
-      child: GridView.builder(
-        physics: const NeverScrollableScrollPhysics(),
-        padding: EdgeInsets.zero,
-        itemCount: 64,
-        gridDelegate: const SliverGridDelegateWithFixedCrossAxisCount(
-          crossAxisCount: 8,
-        ),
-        itemBuilder: (context, index) {
-          final displayRow = index ~/ 8;
-          final displayCol = index % 8;
+      child: LayoutBuilder(
+        builder: (context, constraints) {
+          final cellWidth = constraints.maxWidth / 8;
+          final cellHeight = constraints.maxHeight / 8;
+          final animation = moveAnimation;
 
-          final row = playerColor == 'black'
-              ? 7 - displayRow
-              : displayRow;
+          final fromRow = animation == null
+              ? 0
+              : animation['fromRow'] as int;
+          final fromCol = animation == null
+              ? 0
+              : animation['fromCol'] as int;
+          final toRow = animation == null
+              ? 0
+              : animation['toRow'] as int;
+          final toCol = animation == null
+              ? 0
+              : animation['toCol'] as int;
 
-          final col = playerColor == 'black'
-              ? 7 - displayCol
-              : displayCol;
+          final displayFromRow =
+              playerColor == 'black' ? 7 - fromRow : fromRow;
+          final displayFromCol =
+              playerColor == 'black' ? 7 - fromCol : fromCol;
+          final displayToRow =
+              playerColor == 'black' ? 7 - toRow : toRow;
+          final displayToCol =
+              playerColor == 'black' ? 7 - toCol : toCol;
 
-          return buildSquare(row, col);
+          final piece = animation?['piece'] as Map?;
+          final animatedSymbol = piece == null
+              ? ''
+              : symbols['${piece['color']}_${piece['type']}'] ?? '';
+          final isWhiteAnimatedPiece = piece?['color'] == 'white';
+
+          return Stack(
+            clipBehavior: Clip.hardEdge,
+            children: [
+              Positioned.fill(
+                child: GridView.builder(
+                  physics: const NeverScrollableScrollPhysics(),
+                  padding: EdgeInsets.zero,
+                  itemCount: 64,
+                  gridDelegate:
+                      const SliverGridDelegateWithFixedCrossAxisCount(
+                    crossAxisCount: 8,
+                  ),
+                  itemBuilder: (context, index) {
+                    final displayRow = index ~/ 8;
+                    final displayCol = index % 8;
+
+                    final row = playerColor == 'black'
+                        ? 7 - displayRow
+                        : displayRow;
+
+                    final col = playerColor == 'black'
+                        ? 7 - displayCol
+                        : displayCol;
+
+                    return buildSquare(row, col);
+                  },
+                ),
+              ),
+              if (animation != null && animatedSymbol.isNotEmpty)
+                TweenAnimationBuilder<Offset>(
+                  key: ValueKey(animation['id']),
+                  tween: Tween<Offset>(
+                    begin: Offset(
+                      displayFromCol * cellWidth,
+                      displayFromRow * cellHeight,
+                    ),
+                    end: Offset(
+                      displayToCol * cellWidth,
+                      displayToRow * cellHeight,
+                    ),
+                  ),
+                  duration: const Duration(milliseconds: 260),
+                  curve: Curves.easeInOutCubic,
+                  onEnd: () {
+                    if (!mounted ||
+                        moveAnimation?['id'] != animation['id']) {
+                      return;
+                    }
+                    setState(() => moveAnimation = null);
+                  },
+                  builder: (context, offset, child) {
+                    return Positioned(
+                      left: offset.dx,
+                      top: offset.dy,
+                      width: cellWidth,
+                      height: cellHeight,
+                      child: IgnorePointer(
+                        child: Center(
+                          child: FittedBox(
+                            child: Text(
+                              animatedSymbol,
+                              style: TextStyle(
+                                fontSize: 39,
+                                color: isWhiteAnimatedPiece
+                                    ? const Color(0xFFF9F7EC)
+                                    : const Color(0xFF171B20),
+                                shadows: const [
+                                  Shadow(
+                                    color: Colors.black54,
+                                    blurRadius: 2,
+                                    offset: Offset(1, 2),
+                                  ),
+                                ],
+                              ),
+                            ),
+                          ),
+                        ),
+                      ),
+                    );
+                  },
+                ),
+            ],
+          );
         },
       ),
     );
