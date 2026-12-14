@@ -280,6 +280,46 @@ async function main(): Promise<void> {
         `Проверка не пройдена. Успешных входов: ${successCount}, отказов: ${duplicateCount}.`
       );
     }
+
+    // Проверяем повторное подключение после обрыва WebSocket.
+    const activeSocket =
+      answer1.type === "auth_success" ? socket1 : socket2;
+
+    console.log("");
+    console.log("Принудительно обрываю активное соединение...");
+
+    activeSocket.terminate();
+
+    // Даём серверу обработать отключение и освободить аккаунт.
+    await delay(700);
+
+    console.log("Проверяю повторную авторизацию с прежним токеном...");
+
+    const reconnectSocket = new WebSocket(URL);
+    sockets.push(reconnectSocket);
+
+    await waitForOpen(reconnectSocket);
+
+    const reconnectResult = waitForAuthResult(reconnectSocket);
+
+    reconnectSocket.send(
+      JSON.stringify({
+        type: "authenticate",
+        token
+      })
+    );
+
+    const reconnectAnswer = await reconnectResult;
+
+    console.log("Ответ повторного подключения:", reconnectAnswer);
+
+    if (reconnectAnswer.type !== "auth_success") {
+      throw new Error(
+        "Повторная авторизация после обрыва не удалась."
+      );
+    }
+
+    console.log("PASS: после обрыва соединения повторный вход разрешён.");
   } finally {
     for (const socket of sockets) {
       await closeSocket(socket).catch(() => {});
