@@ -47,6 +47,9 @@ class _ChessHomePageState extends State<ChessHomePage>
   int reconnectAttempts = 0;
   bool isDisposing = false;
   bool movePending = false;
+  bool promotionPending = false;
+  Map<String, dynamic>? moveAnimation;
+  int moveAnimationSequence = 0;
 
   final TextEditingController loginController = TextEditingController();
   final TextEditingController passwordController = TextEditingController();
@@ -77,6 +80,12 @@ class _ChessHomePageState extends State<ChessHomePage>
 
   // Публичные профили и список онлайн-игроков.
   List<Map<String, dynamic>> onlinePlayers = [];
+  List<Map<String, dynamic>> leaderboardPlayers = [];
+  bool isLoadingLeaderboard = false;
+  bool showLeaderboardPage = false;
+  String leaderboardMode = 'blitz';
+  bool leaderboardOnlyOnline = false;
+  final TextEditingController leaderboardSearchController = TextEditingController();
   List<Map<String, dynamic>> invitations = [];
   List<Map<String, dynamic>> publicRequests = [];
   List<Map<String, dynamic>> myPublicRequests = [];
@@ -134,6 +143,7 @@ class _ChessHomePageState extends State<ChessHomePage>
   int? selectedRow;
   int? selectedCol;
   Set<String> highlightedSquares = {};
+  Set<String> castlingMoves = {};
 
   late final AnimationController moveHintController;
 
@@ -238,6 +248,16 @@ class _ChessHomePageState extends State<ChessHomePage>
     connectToServer();
   }
 
+  void pauseClockDisplay() {
+    if (!clockDataReceived || !clockIsRunning) return;
+
+    whiteTimeRemainingMs = clockRemainingFor('white');
+    blackTimeRemainingMs = clockRemainingFor('black');
+    clockIsRunning = false;
+    clockReceivedAt = null;
+    clockUiTick.value++;
+  }
+
   void applyClock(dynamic rawClock) {
     if (rawClock is! Map) return;
 
@@ -275,9 +295,9 @@ class _ChessHomePageState extends State<ChessHomePage>
       final days = totalSeconds ~/ 86400;
       final hours = (totalSeconds % 86400) ~/ 3600;
       final minutes = (totalSeconds % 3600) ~/ 60;
-      if (days > 0) return '${days}д ${hours.toString().padLeft(2, '0')}ч';
-      if (hours > 0) return '${hours}ч ${minutes.toString().padLeft(2, '0')}м';
-      return '${minutes}м ${(totalSeconds % 60).toString().padLeft(2, '0')}с';
+      if (days > 0) return '$daysд ${hours.toString().padLeft(2, '0')}ч';
+      if (hours > 0) return '$hoursч ${minutes.toString().padLeft(2, '0')}м';
+      return '$minutesм ${(totalSeconds % 60).toString().padLeft(2, '0')}с';
     }
 
     final minutes = totalSeconds ~/ 60;
@@ -344,6 +364,7 @@ class _ChessHomePageState extends State<ChessHomePage>
         onError: (error) {
           if (identical(channel, newChannel)) channel = null;
           if (!mounted || isDisposing) return;
+          pauseClockDisplay();
           setState(() {
             connectionStatus = 'Ошибка соединения. Переподключаемся...';
             errorMessage = error.toString();
@@ -353,6 +374,7 @@ class _ChessHomePageState extends State<ChessHomePage>
         onDone: () {
           if (identical(channel, newChannel)) channel = null;
           if (!mounted || isDisposing) return;
+          pauseClockDisplay();
           setState(() {
             connectionStatus = 'Соединение закрыто. Переподключаемся...';
           });
@@ -492,6 +514,7 @@ class _ChessHomePageState extends State<ChessHomePage>
     setState(() {
       currentGameId = gameId;
       movePending = false;
+      promotionPending = false;
       historyEntries = [];
       historyLength = 0;
       lastHistoryRequestLength = -1;
@@ -656,6 +679,9 @@ class _ChessHomePageState extends State<ChessHomePage>
             break;
 
           case 'game_state':
+            final previousGameId = currentGameId;
+            final previousHistoryLength = historyLength;
+            final previousBoard = copyBoard(liveBoard);
             final incomingGameId = message['gameId']?.toString();
 
             // Сервер может прислать обновление другой партии.
@@ -682,14 +708,16 @@ class _ChessHomePageState extends State<ChessHomePage>
             drawOfferBy = message['drawOfferBy']?.toString();
             historyLength = (message['historyLength'] as num?)?.toInt() ?? 0;
             movePending = false;
+            promotionPending = false;
             applyClock(message['clock']);
 
             final rawBoard = message['board'];
             final rawVisible = message['visible'];
+            final rawCastlingMoves = message['castlingMoves'];
 
             if (rawBoard is! List || rawVisible is! List) break;
 
-            liveBoard = List.generate(
+            final nextBoard = List.generate(
               8,
               (row) => List<dynamic>.from(rawBoard[row] as List),
             );
@@ -698,6 +726,28 @@ class _ChessHomePageState extends State<ChessHomePage>
               8,
               (row) => List<bool>.from(rawVisible[row] as List),
             );
+            castlingMoves = rawCastlingMoves is List
+                ? rawCastlingMoves.map((move) => move.toString()).toSet()
+                : <String>{};
+            for (final move in castlingMoves) {
+              final coordinates = move.split(',');
+              if (coordinates.length != 2) continue;
+              final row = int.tryParse(coordinates[0]);
+              final col = int.tryParse(coordinates[1]);
+              if (row != null && col != null && row >= 0 && row < 8 && col >= 0 && col < 8) {
+                liveVisible[row][col] = true;
+              }
+            }
+
+            if (!isReviewing &&
+                previousGameId == incomingGameId &&
+                historyLength == previousHistoryLength + 1) {
+              moveAnimation = findMoveAnimation(previousBoard, nextBoard);
+            } else {
+              moveAnimation = null;
+            }
+
+            liveBoard = nextBoard;
 
             if (!isReviewing) {
               board = copyBoard(liveBoard);
@@ -750,6 +800,16 @@ class _ChessHomePageState extends State<ChessHomePage>
                 showHistoryPosition(selectedPly);
               }
             }
+            break;
+
+          case 'leaderboard':
+            final players = message['players'];
+            leaderboardPlayers = players is List
+                ? players.whereType<Map>()
+                    .map((player) => Map<String, dynamic>.from(player))
+                    .toList()
+                : [];
+            isLoadingLeaderboard = false;
             break;
 
           case 'online_players':
@@ -835,7 +895,10 @@ class _ChessHomePageState extends State<ChessHomePage>
           case 'error':
             errorMessage =
                 message['message']?.toString() ?? 'Ошибка сервера';
-            if (message['action'] == 'move') movePending = false;
+            if (message['action'] == 'move') {
+              movePending = false;
+              promotionPending = false;
+            }
             authSubmitting = false;
             if (!isAuthenticated) authReady = true;
             break;
@@ -944,6 +1007,57 @@ class _ChessHomePageState extends State<ChessHomePage>
 
   List<List<bool>> copyVisibility(List<List<bool>> source) {
     return source.map((row) => List<bool>.from(row)).toList();
+  }
+
+  Map<String, dynamic>? findMoveAnimation(
+    List<List<dynamic>> previous,
+    List<List<dynamic>> next,
+  ) {
+    final sources = <(int, int, Map)>[];
+    final destinations = <(int, int, Map)>[];
+
+    bool samePiece(dynamic first, dynamic second) {
+      if (first is! Map || second is! Map) return first == second;
+      return first['color'] == second['color'] &&
+          first['type'] == second['type'];
+    }
+
+    for (var row = 0; row < 8; row++) {
+      for (var col = 0; col < 8; col++) {
+        final before = previous[row][col];
+        final after = next[row][col];
+
+        if (before is Map && after == null) {
+          sources.add((row, col, before));
+        }
+
+        if (after is Map && !samePiece(before, after)) {
+          destinations.add((row, col, after));
+        }
+      }
+    }
+
+    if (sources.length != 1 || destinations.length != 1) return null;
+
+    final source = sources.single;
+    final destination = destinations.single;
+    final movingPiece = source.$3;
+    final arrivedPiece = destination.$3;
+
+    if (movingPiece['color'] != arrivedPiece['color']) return null;
+
+    final movingType = movingPiece['type']?.toString();
+    final arrivedType = arrivedPiece['type']?.toString();
+    if (movingType != arrivedType && movingType != 'pawn') return null;
+
+    return {
+      'id': ++moveAnimationSequence,
+      'fromRow': source.$1,
+      'fromCol': source.$2,
+      'toRow': destination.$1,
+      'toCol': destination.$2,
+      'piece': Map<String, dynamic>.from(arrivedPiece),
+    };
   }
 
   void showHistoryPosition(int ply) {
@@ -1495,13 +1609,6 @@ if (publicProfileUserId != currentUserId)
       );
     }
 
-    Widget emptyText(String text) {
-      return Padding(
-        padding: const EdgeInsets.symmetric(vertical: 5),
-        child: Text(text, style: const TextStyle(color: Colors.white38)),
-      );
-    }
-
     return Container(
       width: width,
       padding: const EdgeInsets.all(14),
@@ -1525,7 +1632,7 @@ if (publicProfileUserId != currentUserId)
                 ),
               ),
               Text(
-                '(${activeRequestCount})',
+                '($activeRequestCount)',
                 style: const TextStyle(
                   color: Color(0xFF55C6A9),
                   fontWeight: FontWeight.bold,
@@ -1541,10 +1648,8 @@ if (publicProfileUserId != currentUserId)
               ),
             ],
           ),
-          heading('ЛИЧНЫЕ ПРИГЛАШЕНИЯ'),
-          if (incoming.isEmpty)
-            emptyText('Личных приглашений пока нет.')
-          else
+          if (incoming.isNotEmpty) ...[
+            heading('ЛИЧНЫЕ ПРИГЛАШЕНИЯ'),
             ...incoming.map((invitation) {
               return Card(
                 color: const Color(0xFF263440),
@@ -1582,10 +1687,9 @@ if (publicProfileUserId != currentUserId)
                 ),
               );
             }),
-          heading('ОТКРЫТЫЕ ЗАЯВКИ ДРУГИХ ИГРОКОВ'),
-          if (publicRequests.isEmpty)
-            emptyText('Открытых заявок других игроков пока нет.')
-          else
+          ],
+          if (publicRequests.isNotEmpty) ...[
+            heading('ОТКРЫТЫЕ ЗАЯВКИ ДРУГИХ ИГРОКОВ'),
             ...publicRequests.map((request) {
               return Card(
                 color: const Color(0xFF263440),
@@ -1603,10 +1707,9 @@ if (publicProfileUserId != currentUserId)
                 ),
               );
             }),
-          heading('ВАШИ ЗАЯВКИ'),
-          if (myPublicRequests.isEmpty)
-            emptyText('У вас нет открытых заявок.')
-          else
+          ],
+          if (myPublicRequests.isNotEmpty) ...[
+            heading('ВАШИ ЗАЯВКИ'),
             ...myPublicRequests.map((request) {
               return Card(
                 color: const Color(0xFF202830),
@@ -1627,6 +1730,7 @@ if (publicProfileUserId != currentUserId)
                 ),
               );
             }),
+          ],
           const SizedBox(height: 8),
           OutlinedButton.icon(
             onPressed: showPublicRequestDialog,
@@ -1738,6 +1842,146 @@ void showInvitationDialog() {
     },
   );
 }
+
+  void requestLeaderboard() {
+    if (!isAuthenticated || channel == null) return;
+    setState(() => isLoadingLeaderboard = true);
+    sendMessage({'type': 'get_leaderboard'});
+  }
+
+  void openLeaderboard() {
+    setState(() {
+      showLeaderboardPage = true;
+      errorMessage = '';
+    });
+    requestLeaderboard();
+  }
+
+  String describeLastMove(dynamic value) {
+    if (value == null || value.toString().isEmpty) return 'Нет данных';
+    final date = DateTime.tryParse(value.toString())?.toLocal();
+    if (date == null) return 'Нет данных';
+    final difference = DateTime.now().difference(date);
+    if (difference.inSeconds < 60) return 'Только что';
+    if (difference.inMinutes < 60) return '${difference.inMinutes} мин. назад';
+    if (difference.inHours < 24) return '${difference.inHours} ч. назад';
+    if (difference.inDays == 1) return 'Вчера';
+    if (difference.inDays < 7) return '${difference.inDays} дн. назад';
+    return '${date.day.toString().padLeft(2, '0')}.${date.month.toString().padLeft(2, '0')}.${date.year}';
+  }
+
+  Widget buildLeaderboard(double width) {
+    final ratingKey = leaderboardMode == 'blitz'
+        ? 'blitzRating'
+        : 'correspondenceRating';
+    final sorted = [...leaderboardPlayers]
+      ..sort((a, b) => ((b[ratingKey] as num?)?.toInt() ?? 1200)
+          .compareTo((a[ratingKey] as num?)?.toInt() ?? 1200));
+    final query = leaderboardSearchController.text.trim().toLowerCase();
+    final filtered = sorted.where((player) {
+      final matchesNickname =
+          (player['nickname']?.toString() ?? '').toLowerCase().contains(query);
+      final matchesOnline = !leaderboardOnlyOnline || player['isOnline'] == true;
+      return matchesNickname && matchesOnline;
+    }).toList();
+
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        Row(children: [
+          IconButton(
+            tooltip: 'Назад',
+            onPressed: () => setState(() => showLeaderboardPage = false),
+            icon: const Icon(Icons.arrow_back),
+          ),
+          const Expanded(child: Text('РЕЙТИНГ', style: TextStyle(
+            fontSize: 18, fontWeight: FontWeight.bold, letterSpacing: 1.2,
+          ))),
+          IconButton(tooltip: 'Обновить', onPressed: requestLeaderboard,
+            icon: const Icon(Icons.refresh)),
+        ]),
+        const SizedBox(height: 8),
+        SegmentedButton<String>(
+          segments: const [
+            ButtonSegment(value: 'blitz', label: Text('Блиц')),
+            ButtonSegment(value: 'correspondence', label: Text('Заочные')),
+          ],
+          selected: {leaderboardMode},
+          onSelectionChanged: (value) => setState(() => leaderboardMode = value.first),
+        ),
+        const SizedBox(height: 8),
+        SwitchListTile(
+          contentPadding: EdgeInsets.zero,
+          dense: true,
+          title: const Text('Только онлайн'),
+          value: leaderboardOnlyOnline,
+          onChanged: (value) => setState(() => leaderboardOnlyOnline = value),
+          activeThumbColor: const Color(0xFF55C6A9),
+        ),
+        const SizedBox(height: 4),
+        TextField(
+          controller: leaderboardSearchController,
+          onChanged: (_) => setState(() {}),
+          decoration: InputDecoration(
+            hintText: 'Поиск по никнейму',
+            prefixIcon: const Icon(Icons.search),
+            suffixIcon: leaderboardSearchController.text.isEmpty ? null : IconButton(
+              icon: const Icon(Icons.clear),
+              onPressed: () { leaderboardSearchController.clear(); setState(() {}); },
+            ),
+            border: const OutlineInputBorder(),
+          ),
+        ),
+        const SizedBox(height: 10),
+        if (isLoadingLeaderboard && leaderboardPlayers.isEmpty)
+          const Padding(padding: EdgeInsets.all(28), child: Center(child: CircularProgressIndicator()))
+        else if (filtered.isEmpty)
+          Padding(padding: const EdgeInsets.all(24), child: Center(child: Text(
+            leaderboardPlayers.isEmpty
+                ? 'Пока нет игроков.'
+                : leaderboardOnlyOnline && query.isEmpty
+                    ? 'Сейчас нет игроков онлайн.'
+                    : 'Игроки не найдены.',
+            style: const TextStyle(color: Colors.white60),
+          )))
+        else
+          ...filtered.map((player) {
+            final originalIndex = sorted.indexOf(player) + 1;
+            final avatar = player['avatar']?.toString();
+            final nickname = player['nickname']?.toString() ?? 'Игрок';
+            final isOnline = player['isOnline'] == true;
+            final rating = (player[ratingKey] as num?)?.toInt() ?? 1200;
+            return Card(
+              color: const Color(0xFF1B242E),
+              child: ListTile(
+                onTap: () {
+                  final id = player['userId']?.toString();
+                  if (id != null && id.isNotEmpty) requestPublicProfile(id);
+                },
+                leading: Row(mainAxisSize: MainAxisSize.min, children: [
+                  SizedBox(width: 30, child: Text('$originalIndex.',
+                    style: const TextStyle(color: Colors.white54, fontWeight: FontWeight.bold))),
+                  CircleAvatar(
+                    backgroundImage: avatar != null && avatar.startsWith('http') ? NetworkImage(avatar) : null,
+                    child: avatar == null || !avatar.startsWith('http') ? const Icon(Icons.person) : null,
+                  ),
+                ]),
+                title: Text(nickname, maxLines: 1, overflow: TextOverflow.ellipsis,
+                  style: const TextStyle(fontWeight: FontWeight.w600)),
+                subtitle: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+                  Text(isOnline ? '● В сети' : '○ Не в сети',
+                    style: TextStyle(fontSize: 12, color: isOnline ? const Color(0xFF55C6A9) : Colors.white54)),
+                  Text('Последний ход: ${describeLastMove(player['lastMoveAt'])}',
+                    style: const TextStyle(fontSize: 11, color: Colors.white54)),
+                ]),
+                trailing: Text('$rating', style: const TextStyle(
+                  color: Color(0xFF55C6A9), fontSize: 17, fontWeight: FontWeight.bold)),
+              ),
+            );
+          }),
+      ],
+    );
+  }
 
   void requestOnlinePlayers() {
     if (!isAuthenticated || channel == null) return;
@@ -2027,7 +2271,7 @@ void showInvitationDialog() {
       return;
     }
 
-    if (movePending) return;
+    if (movePending || promotionPending) return;
 
     if (isReviewing) {
       setState(() {
@@ -2063,7 +2307,7 @@ void showInvitationDialog() {
           'row': toRow,
           'col': toCol,
         },
-        if (promotion != null) 'promotion': promotion,
+        'promotion': ?promotion,
       });
     } catch (error) {
       if (!mounted) return;
@@ -2122,6 +2366,8 @@ void showInvitationDialog() {
   }
 
   Future<void> onSquareTap(int row, int col) async {
+    if (promotionPending) return;
+
     if (playerColor == null ||
         gameCompleted ||
         shownWinner != null ||
@@ -2167,8 +2413,20 @@ void showInvitationDialog() {
       final promotionRow = color == 'white' ? 0 : 7;
 
       if (row == promotionRow) {
+        setState(() {
+          promotionPending = true;
+        });
         promotion = await choosePromotion(color);
-        if (!mounted || promotion == null) return;
+        if (!mounted) return;
+        setState(() {
+          promotionPending = false;
+          if (promotion == null) {
+            selectedRow = null;
+            selectedCol = null;
+            highlightedSquares.clear();
+          }
+        });
+        if (promotion == null) return;
       }
     }
 
@@ -2327,6 +2585,9 @@ void showInvitationDialog() {
             }
           }
         }
+        if (fromCol == 4 && fromRow == (color == 'white' ? 7 : 0)) {
+          result.addAll(castlingMoves);
+        }
         break;
     }
 
@@ -2404,7 +2665,11 @@ void showInvitationDialog() {
 
     String symbol = '';
 
-    if (isVisible && piece != null) {
+    final isAnimatingDestination = moveAnimation != null &&
+        moveAnimation!['toRow'] == row &&
+        moveAnimation!['toCol'] == col;
+
+    if (isVisible && piece != null && !isAnimatingDestination) {
       symbol = symbols['${piece['color']}_${piece['type']}'] ?? '';
     }
 
@@ -2481,10 +2746,10 @@ void showInvitationDialog() {
                       return DecoratedBox(
                         decoration: BoxDecoration(
                           color: const Color(0xFF55E6B5)
-                              .withOpacity(pulse * 0.28),
+                              .withValues(alpha: pulse * 0.28),
                           border: Border.all(
                             color: const Color(0xFF8CFFD5)
-                                .withOpacity(pulse),
+                                .withValues(alpha: pulse),
                             width: 2.2,
                           ),
                         ),
@@ -2494,7 +2759,7 @@ void showInvitationDialog() {
                             height: piece == null ? 13 : 0,
                             decoration: BoxDecoration(
                               color: const Color(0xFF8CFFD5)
-                                  .withOpacity(pulse),
+                                  .withValues(alpha: pulse),
                               shape: BoxShape.circle,
                             ),
                           ),
@@ -2504,27 +2769,46 @@ void showInvitationDialog() {
                   ),
                 ),
               ),
-            if (symbol.isNotEmpty)
-              Center(
-                child: FittedBox(
-                  child: Text(
-                    symbol,
-                    style: TextStyle(
-                      fontSize: 39,
-                      color: isWhitePiece
-                          ? const Color(0xFFF9F7EC)
-                          : const Color(0xFF171B20),
-                      shadows: const [
-                        Shadow(
-                          color: Colors.black54,
-                          blurRadius: 2,
-                          offset: Offset(1, 2),
-                        ),
-                      ],
-                    ),
+            AnimatedSwitcher(
+              duration: const Duration(milliseconds: 180),
+              switchInCurve: Curves.easeOutCubic,
+              switchOutCurve: Curves.easeInCubic,
+              transitionBuilder: (child, animation) {
+                return FadeTransition(
+                  opacity: animation,
+                  child: ScaleTransition(
+                    scale: Tween<double>(begin: 0.94, end: 1.0)
+                        .animate(animation),
+                    child: child,
                   ),
-                ),
-              ),
+                );
+              },
+              child: symbol.isNotEmpty
+                  ? Center(
+                      key: ValueKey(symbol),
+                      child: FittedBox(
+                        child: Text(
+                          symbol,
+                          style: TextStyle(
+                            fontSize: 39,
+                            color: isWhitePiece
+                                ? const Color(0xFFF9F7EC)
+                                : const Color(0xFF171B20),
+                            shadows: const [
+                              Shadow(
+                                color: Colors.black54,
+                                blurRadius: 2,
+                                offset: Offset(1, 2),
+                              ),
+                            ],
+                          ),
+                        ),
+                      ),
+                    )
+                  : const SizedBox.shrink(
+                      key: ValueKey('empty-piece'),
+                    ),
+            ),
             if (!isVisible)
               const Center(
                 child: Icon(
@@ -2637,26 +2921,125 @@ void showInvitationDialog() {
           color: const Color(0xFF53616D),
         ),
       ),
-      child: GridView.builder(
-        physics: const NeverScrollableScrollPhysics(),
-        padding: EdgeInsets.zero,
-        itemCount: 64,
-        gridDelegate: const SliverGridDelegateWithFixedCrossAxisCount(
-          crossAxisCount: 8,
-        ),
-        itemBuilder: (context, index) {
-          final displayRow = index ~/ 8;
-          final displayCol = index % 8;
+      child: LayoutBuilder(
+        builder: (context, constraints) {
+          final cellWidth = constraints.maxWidth / 8;
+          final cellHeight = constraints.maxHeight / 8;
+          final animation = moveAnimation;
 
-          final row = playerColor == 'black'
-              ? 7 - displayRow
-              : displayRow;
+          final fromRow = animation == null
+              ? 0
+              : animation['fromRow'] as int;
+          final fromCol = animation == null
+              ? 0
+              : animation['fromCol'] as int;
+          final toRow = animation == null
+              ? 0
+              : animation['toRow'] as int;
+          final toCol = animation == null
+              ? 0
+              : animation['toCol'] as int;
 
-          final col = playerColor == 'black'
-              ? 7 - displayCol
-              : displayCol;
+          final displayFromRow =
+              playerColor == 'black' ? 7 - fromRow : fromRow;
+          final displayFromCol =
+              playerColor == 'black' ? 7 - fromCol : fromCol;
+          final displayToRow =
+              playerColor == 'black' ? 7 - toRow : toRow;
+          final displayToCol =
+              playerColor == 'black' ? 7 - toCol : toCol;
 
-          return buildSquare(row, col);
+          final piece = animation?['piece'] as Map?;
+          final animatedSymbol = piece == null
+              ? ''
+              : symbols['${piece['color']}_${piece['type']}'] ?? '';
+          final isWhiteAnimatedPiece = piece?['color'] == 'white';
+
+          return Stack(
+            clipBehavior: Clip.hardEdge,
+            children: [
+              Positioned.fill(
+                child: GridView.builder(
+                  physics: const NeverScrollableScrollPhysics(),
+                  padding: EdgeInsets.zero,
+                  itemCount: 64,
+                  gridDelegate:
+                      const SliverGridDelegateWithFixedCrossAxisCount(
+                    crossAxisCount: 8,
+                  ),
+                  itemBuilder: (context, index) {
+                    final displayRow = index ~/ 8;
+                    final displayCol = index % 8;
+
+                    final row = playerColor == 'black'
+                        ? 7 - displayRow
+                        : displayRow;
+
+                    final col = playerColor == 'black'
+                        ? 7 - displayCol
+                        : displayCol;
+
+                    return buildSquare(row, col);
+                  },
+                ),
+              ),
+              if (animation != null && animatedSymbol.isNotEmpty)
+                TweenAnimationBuilder<Offset>(
+                  key: ValueKey(animation['id']),
+                  tween: Tween<Offset>(
+                    begin: Offset(
+                      displayFromCol * cellWidth,
+                      displayFromRow * cellHeight,
+                    ),
+                    end: Offset(
+                      displayToCol * cellWidth,
+                      displayToRow * cellHeight,
+                    ),
+                  ),
+                  duration: const Duration(milliseconds: 260),
+                  curve: Curves.easeInOutCubic,
+                  onEnd: () {
+                    if (!mounted ||
+                        moveAnimation?['id'] != animation['id']) {
+                      return;
+                    }
+                    setState(() => moveAnimation = null);
+                  },
+                  builder: (context, offset, child) {
+                    return Transform.translate(
+                      offset: offset,
+                      child: child,
+                    );
+                  },
+                  child: SizedBox(
+                    width: cellWidth,
+                    height: cellHeight,
+                    child: IgnorePointer(
+                      child: Center(
+                        child: FittedBox(
+                          child: Text(
+                            animatedSymbol,
+                            style: TextStyle(
+                              fontSize: 39,
+                              color: isWhiteAnimatedPiece
+                                  ? const Color(0xFFF9F7EC)
+                                  : const Color(0xFF171B20),
+                              shadows: const [
+                                Shadow(
+                                  color: Colors.black54,
+                                  blurRadius: 2,
+                                  offset: Offset(1, 2),
+                                ),
+                              ],
+                            ),
+                          ),
+                        ),
+                      ),
+                    ),
+                  ),
+                ),
+            ],
+          );
         },
       ),
     );
@@ -3312,71 +3695,6 @@ void showInvitationDialog() {
             ),
           ),
         ],
-        const SizedBox(height: 12),
-        Container(
-          width: boardSize,
-          padding: const EdgeInsets.symmetric(
-            horizontal: 14,
-            vertical: 10,
-          ),
-          decoration: BoxDecoration(
-            color: const Color(0xFF1C2933),
-            borderRadius: BorderRadius.circular(10),
-            border: Border.all(
-              color: const Color(0xFF344650),
-            ),
-          ),
-          child: Row(
-            children: [
-              Icon(
-                gameCompleted
-                    ? Icons.emoji_events
-                    : Icons.wifi,
-                color: const Color(0xFF55C6A9),
-                size: 19,
-              ),
-              const SizedBox(width: 9),
-              Expanded(
-                child: Text(
-                  gameCompleted
-                      ? (winner != null
-                          ? 'Победили: ${getPlayerName(winner)}'
-                          : 'Ничья')
-                      : (opponentConnectionStatus ?? connectionStatus),
-                  style: const TextStyle(fontSize: 13),
-                ),
-              ),
-              if (isReviewing)
-                Container(
-                  padding: const EdgeInsets.symmetric(
-                    horizontal: 9,
-                    vertical: 5,
-                  ),
-                  decoration: BoxDecoration(
-                    color: Colors.red.shade700,
-                    borderRadius: BorderRadius.circular(5),
-                  ),
-                  child: const Text(
-                    'R',
-                    style: TextStyle(
-                      color: Colors.white,
-                      fontWeight: FontWeight.bold,
-                    ),
-                  ),
-                ),
-              if (playerColor != null) ...[
-                const SizedBox(width: 8),
-                Text(
-                  playerColor == 'white' ? 'W' : 'B',
-                  style: const TextStyle(
-                    fontWeight: FontWeight.bold,
-                    color: Color(0xFF55C6A9),
-                  ),
-                ),
-              ],
-            ],
-          ),
-        ),
         const SizedBox(height: 16),
 
         // Сверху всегда противник; часы соответствуют его цвету.
@@ -3424,7 +3742,29 @@ void showInvitationDialog() {
                       ]
                     : const [],
               ),
-              child: buildBoard(boardDisplaySize - 8),
+              child: Stack(
+                alignment: Alignment.center,
+                children: [
+                  buildBoard(boardDisplaySize - 8),
+                  if (isReviewing)
+                    IgnorePointer(
+                      child: SizedBox(
+                        width: (boardDisplaySize - 8) / 4,
+                        height: (boardDisplaySize - 8) / 4,
+                        child: Center(
+                          child: Text(
+                            'R',
+                            style: TextStyle(
+                              color: Colors.red,
+                              fontSize: (boardDisplaySize - 8) / 8,
+                              fontWeight: FontWeight.w900,
+                            ),
+                          ),
+                        ),
+                      ),
+                    ),
+                ],
+              ),
             ),
             const SizedBox(width: 2),
             buildCapturedPiecesPanel(
@@ -3465,9 +3805,9 @@ void showInvitationDialog() {
         SizedBox(
           width: boardSize,
           child: ElevatedButton.icon(
-            onPressed: showOnlinePlayers,
-            icon: const Icon(Icons.people),
-            label: const Text('Игроки онлайн'),
+            onPressed: openLeaderboard,
+            icon: const Icon(Icons.emoji_events),
+            label: const Text('Рейтинг игроков'),
             style: ElevatedButton.styleFrom(
               backgroundColor: const Color(0xFF285D52),
               foregroundColor: Colors.white,
@@ -3478,51 +3818,9 @@ void showInvitationDialog() {
         const SizedBox(height: 12),
         buildRequestsSection(boardSize),
         const SizedBox(height: 12),
-        Container(
-          width: boardSize,
-          padding: const EdgeInsets.all(14),
-          decoration: BoxDecoration(
-            color: const Color(0xFF1C2933),
-            borderRadius: BorderRadius.circular(10),
-            border: Border.all(
-              color: const Color(0xFF344650),
-            ),
-          ),
-          child: Row(
-            children: [
-              const Icon(
-                Icons.wifi,
-                color: Color(0xFF55C6A9),
-                size: 19,
-              ),
-              const SizedBox(width: 9),
-              Expanded(
-                child: Text(
-                  connectionStatus,
-                  style: const TextStyle(fontSize: 13),
-                ),
-              ),
-              IconButton(
-                tooltip: 'Обновить партии',
-                onPressed: requestMyGames,
-                icon: const Icon(Icons.refresh),
-              ),
-            ],
-          ),
-        ),
-        const SizedBox(height: 16),
         buildMyGamesList(
           width: boardSize,
           onlyMyTurn: false,
-        ),
-        const SizedBox(height: 14),
-        SizedBox(
-          width: boardSize,
-          child: ElevatedButton.icon(
-            onPressed: showOnlinePlayers,
-            icon: const Icon(Icons.person_search),
-            label: const Text('Найти игрока'),
-          ),
         ),
         if (errorMessage.isNotEmpty) ...[
           const SizedBox(height: 12),
@@ -3549,6 +3847,7 @@ void showInvitationDialog() {
     moveHintController.dispose();
     loginController.dispose();
     passwordController.dispose();
+    leaderboardSearchController.dispose();
     subscription?.cancel();
     channel?.sink.close();
     super.dispose();
@@ -3580,6 +3879,11 @@ void showInvitationDialog() {
             ),
           ],
         ),
+        leading: showLeaderboardPage ? IconButton(
+          tooltip: 'Назад',
+          onPressed: () => setState(() => showLeaderboardPage = false),
+          icon: const Icon(Icons.arrow_back),
+        ) : null,
         actions: [
           if (currentUserNickname != null && currentUserNickname!.isNotEmpty)
             Padding(
@@ -3622,9 +3926,11 @@ void showInvitationDialog() {
               child: Center(
                 child: ConstrainedBox(
                   constraints: const BoxConstraints(maxWidth: 720),
-                  child: currentGameId == null
-                      ? buildLobby(boardSize)
-                      : buildGameScreen(boardSize),
+                  child: showLeaderboardPage
+                      ? buildLeaderboard(boardSize)
+                      : currentGameId == null
+                          ? buildLobby(boardSize)
+                          : buildGameScreen(boardSize),
                 ),
               ),
             );

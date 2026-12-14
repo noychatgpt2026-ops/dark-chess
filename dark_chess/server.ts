@@ -8,7 +8,8 @@ import {
   registerAccount,
   loginAccount,
   getAccountById,
-  findAccountByLogin
+  findAccountByLogin,
+  getAllAccounts
 } from "./server/src/auth/accounts";
 
 import {
@@ -29,6 +30,7 @@ import {
 } from "./server/src/social/statistics";
 import {
   getPlayerGames,
+  getAllCompletedGames,
   getCompletedGame,
   saveCompletedGame
 } from "./server/src/social/completedGames";
@@ -63,7 +65,8 @@ import {
   getManagedGameClock,
   advanceManagedGameClock,
   expireManagedGameIfNeeded,
-  getAllManagedGames
+  getAllManagedGames,
+  recordManagedGameMove
 } from "./server/src/social/gameManager/gameManager";
 
 import {
@@ -176,7 +179,8 @@ async function finalizeCompletedGame(gameId: string): Promise<void> {
       startedAt: managedGame.startedAt ?? managedGame.createdAt,
       completedAt,
       finalGame: game,
-      movesCount: Math.max(0, game.history.length - 1)
+      movesCount: Math.max(0, game.history.length - 1),
+      lastMoveAtByPlayer: managedGame.lastMoveAtByPlayer ?? {}
     });
   }
 
@@ -290,12 +294,64 @@ async function sendOnlinePlayers(socket: WebSocket) {
   });
 }
 
+async function sendLeaderboard(socket: WebSocket) {
+  const [accounts, completedGames] = await Promise.all([
+    getAllAccounts(),
+    getAllCompletedGames()
+  ]);
+  const managedGames = getAllManagedGames();
+
+  const players = await Promise.all(accounts.map(async account => {
+    const [profile, statistics] = await Promise.all([
+      getProfile(account.id),
+      getStatistics(account.id)
+    ]);
+
+    let lastMoveAt: string | null = null;
+    const considerTimestamp = (value: string | null | undefined) => {
+      if (!value) return;
+      const parsed = Date.parse(value);
+      if (!Number.isFinite(parsed)) return;
+      if (lastMoveAt === null || parsed > Date.parse(lastMoveAt)) {
+        lastMoveAt = value;
+      }
+    };
+
+    for (const game of managedGames) {
+      if (game.whitePlayerId === account.id || game.blackPlayerId === account.id) {
+        considerTimestamp(game.lastMoveAtByPlayer?.[account.id]);
+      }
+    }
+    for (const game of completedGames) {
+      if (game.whitePlayerId === account.id || game.blackPlayerId === account.id) {
+        considerTimestamp(game.lastMoveAtByPlayer?.[account.id]);
+      }
+    }
+
+    const online = onlineUsers.has(account.id);
+    return {
+      userId: account.id,
+      nickname: profile?.nickname ?? account.login,
+      avatar: profile?.avatar ?? null,
+      blitzRating: statistics.blitz.rating,
+      correspondenceRating: statistics.correspondence.rating,
+      isOnline: online,
+      lastMoveAt
+    };
+  }));
+
+  send(socket, { type: "leaderboard", players });
+}
+
 async function broadcastOnlinePlayers() {
   const sockets = Array.from(onlineUsers.values())
     .map(user => user.socket);
 
   await Promise.all(
-    sockets.map(socket => sendOnlinePlayers(socket))
+    sockets.flatMap(socket => [
+      sendOnlinePlayers(socket),
+      sendLeaderboard(socket)
+    ])
   );
 }
 
@@ -454,6 +510,7 @@ function sendGameState(gameId: string) {
       color,
       board: view.board,
       visible: view.visible,
+      castlingMoves: getCastlingMoves(game, color),
       currentTurn: game.currentTurn,
       winner: game.winner,
       completedAt: managedGame.completedAt,
@@ -466,6 +523,31 @@ function sendGameState(gameId: string) {
   }
 
   broadcastGameLists(gameId);
+}
+
+function getCastlingMoves(game: GameState, color: Color): string[] {
+  const row = color === "white" ? 7 : 0;
+  const rights = game.castlingRights;
+  const king = game.board[row][4];
+  if (!king || king.type !== "king" || king.color !== color) return [];
+
+  const moves: string[] = [];
+  const kingSideRight = color === "white" ? rights.whiteKingSide : rights.blackKingSide;
+  const queenSideRight = color === "white" ? rights.whiteQueenSide : rights.blackQueenSide;
+  const kingSideRook = game.board[row][7];
+  if (kingSideRight && kingSideRook?.type === "rook" &&
+      kingSideRook.color === color && game.board[row][5] === null &&
+      game.board[row][6] === null) {
+    moves.push(`${row},6`);
+  }
+
+  const queenSideRook = game.board[row][0];
+  if (queenSideRight && queenSideRook?.type === "rook" &&
+      queenSideRook.color === color && game.board[row][1] === null &&
+      game.board[row][2] === null && game.board[row][3] === null) {
+    moves.push(`${row},2`);
+  }
+  return moves;
 }
 
 function sendGameClock(gameId: string) {
@@ -506,6 +588,7 @@ function sendGameStateToSocket(
     color,
     board: view.board,
     visible: view.visible,
+    castlingMoves: getCastlingMoves(managedGame.state, color),
     currentTurn: managedGame.state.currentTurn,
     winner: managedGame.state.winner,
     completedAt: managedGame.completedAt,
@@ -1989,10 +2072,8 @@ if (message.type === "cancel_public_request") {
       }
 
       sendGameState(currentManagedGame.id);
-
-      if (game.winner) {
-        await broadcastOnlinePlayers();
-      }
+      // Обновляем время последнего хода в рейтинге у всех подключённых игроков.
+      await broadcastOnlinePlayers();
     });
 
     return;
