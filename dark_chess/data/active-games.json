@@ -1,0 +1,2390 @@
+[
+  {
+    "id": "6ec2533e-e612-437b-8ea3-abe8d64e02bc",
+    "mode": "blitz",
+    "duration": 5,
+    "whitePlayerId": "storage-player-1",
+    "blackPlayerId": "storage-player-2",
+    "whiteNickname": "Ной",
+    "blackNickname": "Игрок2",
+    "state": {
+      "board": [
+        [
+          {
+            "type": "rook",
+            "color": "black"
+          },
+          {
+            "type": "knight",
+            "color": "black"
+          },
+          {
+            "type": "bishop",
+            "color": "black"
+          },
+          {
+            "type": "queen",
+            "color": "black"
+          },
+          {
+            "type": "king",
+            "color": "black"
+          },
+          {
+            "type": "bishop",
+            "color": "black"
+          },
+          {
+            "type": "knight",
+            "color": "black"
+          },
+          {
+            "type": "rook",
+            "color": "black"
+          }
+        ],
+        [
+          {
+            "type": "pawn",
+            "color": "black"
+          },
+          {
+            "type": "pawn",
+            "color": "black"
+          },
+          {
+            "type": "pawn",
+            "color": "black"
+          },
+          {
+            "type": "pawn",
+            "color": "black"
+          },
+          {
+            "type": "pawn",
+            "color": "black"
+          },
+          {
+            "type": "pawn",
+            "color": "black"
+          },
+          {
+            "type": "pawn",
+            "color": "black"
+          },
+          {
+            "type": "pawn",
+            "color": "black"
+          }
+        ],
+        [
+          null,
+          null,
+          null,
+          null,
+          null,
+          null,
+          null,
+          null
+        ],
+        [
+          null,
+          null,
+          null,
+          null,
+          null,
+          null,
+          null,
+          null
+        ],
+        [
+          null,
+          null,
+          null,
+          null,
+          null,
+          null,
+          null,
+          null
+        ],
+        [
+          null,
+          null,
+          null,
+          null,
+          null,
+          null,
+          null,
+          null
+        ],
+        [
+          {
+            "type": "pawn",
+            "color": "white"
+          },
+          {
+            "type": "pawn",
+            "color": "white"
+          },
+          {
+            "type": "pawn",
+            "color": "white"
+          },
+          {
+            "type": "pawn",
+            "color": "white"
+          },
+          {
+            "type": "pawn",
+            "color": "white"
+          },
+          {
+            "type": "pawn",
+            "color": "white"
+          },
+          {
+            "type": "pawn",
+            "color": "white"
+          },
+          {
+            "type": "pawn",
+            "color": "white"
+          }
+        ],
+        [
+          {
+            "type": "rook",
+            "color": "white"
+          },
+          {
+            "type": "knight",
+            "color": "white"
+          },
+          {
+            "type": "bishop",
+            "color": "white"
+          },
+          {
+            "type": "queen",
+            "color": "white"
+          },
+          {
+            "type": "king",
+            "color": "white"
+          },
+          {
+            "type": "bishop",
+            "color": "white"
+          },
+          {
+            "type": "knight",
+            "color": "white"
+          },
+          {
+            "type": "rook",
+            "color": "white"
+          }
+        ]
+      ],
+      "currentTurn": "white",
+      "winner": null,
+      "castlingRights": {
+        "whiteKingSide": true,
+        "whiteQueenSide": true,
+        "blackKingSide": true,
+        "blackQueenSide": true
+      },
+      "history": [
+        {
+          "ply": 0,
+          "move": null,
+          "board": [
+            [
+              {
+                "type": "rook",
+                "color": "black"
+              },
+              {
+                "type": "knight",
+                "color": "black"
+              },
+              {
+                "type": "bishop",
+                "color": "black"
+              },
+              {
+                "type": "queen",
+                "color": "black"
+              },
+              {
+                "type": "king",
+                "color": "black"
+              },
+              {
+                "type": "bishop",
+                "color": "black"
+              },
+              {
+                "type": "knight",
+                "color": "black"
+              },
+              {
+                "type": "rook",
+                "color": "black"
+              }
+            ],
+            [
+              {
+                "type": "pawn",
+                "color": "black"
+              },
+              {
+                "type": "pawn",
+                "color": "black"
+              },
+              {
+                "type": "pawn",
+                "color": "black"
+              },
+              {
+                "type": "pawn",
+                "color": "black"
+              },
+              {
+                "type": "pawn",
+                "color": "black"
+              },
+              {
+                "type": "pawn",
+                "color": "black"
+              },
+              {
+                "type": "pawn",
+                "color": "black"
+              },
+              {
+                "type": "pawn",
+                "color": "black"
+              }
+            ],
+            [
+              null,
+              null,
+              null,
+              null,
+              null,
+              null,
+              null,
+              null
+            ],
+            [
+              null,
+              null,
+              null,
+              null,
+              null,
+              null,
+              null,
+              null
+            ],
+            [
+              null,
+              null,
+              null,
+              null,
+              null,
+              null,
+              null,
+              null
+            ],
+            [
+              null,
+              null,
+              null,
+              null,
+              null,
+              null,
+              null,
+              null
+            ],
+            [
+              {
+                "type": "pawn",
+                "color": "white"
+              },
+              {
+                "type": "pawn",
+                "color": "white"
+              },
+              {
+                "type": "pawn",
+                "color": "white"
+              },
+              {
+                "type": "pawn",
+                "color": "white"
+              },
+              {
+                "type": "pawn",
+                "color": "white"
+              },
+              {
+                "type": "pawn",
+                "color": "white"
+              },
+              {
+                "type": "pawn",
+                "color": "white"
+              },
+              {
+                "type": "pawn",
+                "color": "white"
+              }
+            ],
+            [
+              {
+                "type": "rook",
+                "color": "white"
+              },
+              {
+                "type": "knight",
+                "color": "white"
+              },
+              {
+                "type": "bishop",
+                "color": "white"
+              },
+              {
+                "type": "queen",
+                "color": "white"
+              },
+              {
+                "type": "king",
+                "color": "white"
+              },
+              {
+                "type": "bishop",
+                "color": "white"
+              },
+              {
+                "type": "knight",
+                "color": "white"
+              },
+              {
+                "type": "rook",
+                "color": "white"
+              }
+            ]
+          ],
+          "currentTurn": "white",
+          "winner": null,
+          "castlingRights": {
+            "whiteKingSide": true,
+            "whiteQueenSide": true,
+            "blackKingSide": true,
+            "blackQueenSide": true
+          }
+        }
+      ]
+    },
+    "createdAt": "2026-12-14T08:39:03.466Z",
+    "isActive": false,
+    "startedAt": null,
+    "completedAt": null,
+    "completionReason": null,
+    "drawOfferBy": null,
+    "whiteTimeRemainingMs": 300000,
+    "blackTimeRemainingMs": 300000,
+    "turnStartedAt": null
+  },
+  {
+    "id": "1aed9940-e636-4362-a42d-910ad1b7cdc6",
+    "mode": "correspondence",
+    "duration": 3,
+    "whitePlayerId": "storage-player-3",
+    "blackPlayerId": "storage-player-4",
+    "whiteNickname": "Игрок3",
+    "blackNickname": "Игрок4",
+    "state": {
+      "board": [
+        [
+          {
+            "type": "rook",
+            "color": "black"
+          },
+          {
+            "type": "knight",
+            "color": "black"
+          },
+          {
+            "type": "bishop",
+            "color": "black"
+          },
+          {
+            "type": "queen",
+            "color": "black"
+          },
+          {
+            "type": "king",
+            "color": "black"
+          },
+          {
+            "type": "bishop",
+            "color": "black"
+          },
+          {
+            "type": "knight",
+            "color": "black"
+          },
+          {
+            "type": "rook",
+            "color": "black"
+          }
+        ],
+        [
+          {
+            "type": "pawn",
+            "color": "black"
+          },
+          {
+            "type": "pawn",
+            "color": "black"
+          },
+          {
+            "type": "pawn",
+            "color": "black"
+          },
+          {
+            "type": "pawn",
+            "color": "black"
+          },
+          {
+            "type": "pawn",
+            "color": "black"
+          },
+          {
+            "type": "pawn",
+            "color": "black"
+          },
+          {
+            "type": "pawn",
+            "color": "black"
+          },
+          {
+            "type": "pawn",
+            "color": "black"
+          }
+        ],
+        [
+          null,
+          null,
+          null,
+          null,
+          null,
+          null,
+          null,
+          null
+        ],
+        [
+          null,
+          null,
+          null,
+          null,
+          null,
+          null,
+          null,
+          null
+        ],
+        [
+          null,
+          null,
+          null,
+          null,
+          null,
+          null,
+          null,
+          null
+        ],
+        [
+          null,
+          null,
+          null,
+          null,
+          null,
+          null,
+          null,
+          null
+        ],
+        [
+          {
+            "type": "pawn",
+            "color": "white"
+          },
+          {
+            "type": "pawn",
+            "color": "white"
+          },
+          {
+            "type": "pawn",
+            "color": "white"
+          },
+          {
+            "type": "pawn",
+            "color": "white"
+          },
+          {
+            "type": "pawn",
+            "color": "white"
+          },
+          {
+            "type": "pawn",
+            "color": "white"
+          },
+          {
+            "type": "pawn",
+            "color": "white"
+          },
+          {
+            "type": "pawn",
+            "color": "white"
+          }
+        ],
+        [
+          {
+            "type": "rook",
+            "color": "white"
+          },
+          {
+            "type": "knight",
+            "color": "white"
+          },
+          {
+            "type": "bishop",
+            "color": "white"
+          },
+          {
+            "type": "queen",
+            "color": "white"
+          },
+          {
+            "type": "king",
+            "color": "white"
+          },
+          {
+            "type": "bishop",
+            "color": "white"
+          },
+          {
+            "type": "knight",
+            "color": "white"
+          },
+          {
+            "type": "rook",
+            "color": "white"
+          }
+        ]
+      ],
+      "currentTurn": "white",
+      "winner": null,
+      "castlingRights": {
+        "whiteKingSide": true,
+        "whiteQueenSide": true,
+        "blackKingSide": true,
+        "blackQueenSide": true
+      },
+      "history": [
+        {
+          "ply": 0,
+          "move": null,
+          "board": [
+            [
+              {
+                "type": "rook",
+                "color": "black"
+              },
+              {
+                "type": "knight",
+                "color": "black"
+              },
+              {
+                "type": "bishop",
+                "color": "black"
+              },
+              {
+                "type": "queen",
+                "color": "black"
+              },
+              {
+                "type": "king",
+                "color": "black"
+              },
+              {
+                "type": "bishop",
+                "color": "black"
+              },
+              {
+                "type": "knight",
+                "color": "black"
+              },
+              {
+                "type": "rook",
+                "color": "black"
+              }
+            ],
+            [
+              {
+                "type": "pawn",
+                "color": "black"
+              },
+              {
+                "type": "pawn",
+                "color": "black"
+              },
+              {
+                "type": "pawn",
+                "color": "black"
+              },
+              {
+                "type": "pawn",
+                "color": "black"
+              },
+              {
+                "type": "pawn",
+                "color": "black"
+              },
+              {
+                "type": "pawn",
+                "color": "black"
+              },
+              {
+                "type": "pawn",
+                "color": "black"
+              },
+              {
+                "type": "pawn",
+                "color": "black"
+              }
+            ],
+            [
+              null,
+              null,
+              null,
+              null,
+              null,
+              null,
+              null,
+              null
+            ],
+            [
+              null,
+              null,
+              null,
+              null,
+              null,
+              null,
+              null,
+              null
+            ],
+            [
+              null,
+              null,
+              null,
+              null,
+              null,
+              null,
+              null,
+              null
+            ],
+            [
+              null,
+              null,
+              null,
+              null,
+              null,
+              null,
+              null,
+              null
+            ],
+            [
+              {
+                "type": "pawn",
+                "color": "white"
+              },
+              {
+                "type": "pawn",
+                "color": "white"
+              },
+              {
+                "type": "pawn",
+                "color": "white"
+              },
+              {
+                "type": "pawn",
+                "color": "white"
+              },
+              {
+                "type": "pawn",
+                "color": "white"
+              },
+              {
+                "type": "pawn",
+                "color": "white"
+              },
+              {
+                "type": "pawn",
+                "color": "white"
+              },
+              {
+                "type": "pawn",
+                "color": "white"
+              }
+            ],
+            [
+              {
+                "type": "rook",
+                "color": "white"
+              },
+              {
+                "type": "knight",
+                "color": "white"
+              },
+              {
+                "type": "bishop",
+                "color": "white"
+              },
+              {
+                "type": "queen",
+                "color": "white"
+              },
+              {
+                "type": "king",
+                "color": "white"
+              },
+              {
+                "type": "bishop",
+                "color": "white"
+              },
+              {
+                "type": "knight",
+                "color": "white"
+              },
+              {
+                "type": "rook",
+                "color": "white"
+              }
+            ]
+          ],
+          "currentTurn": "white",
+          "winner": null,
+          "castlingRights": {
+            "whiteKingSide": true,
+            "whiteQueenSide": true,
+            "blackKingSide": true,
+            "blackQueenSide": true
+          }
+        }
+      ]
+    },
+    "createdAt": "2026-12-14T08:39:03.474Z",
+    "isActive": false,
+    "startedAt": null,
+    "completedAt": null,
+    "completionReason": null,
+    "drawOfferBy": null,
+    "whiteTimeRemainingMs": 259200000,
+    "blackTimeRemainingMs": 259200000,
+    "turnStartedAt": null
+  },
+  {
+    "id": "98fb35c9-0c0a-4628-a059-97dcb4cccd95",
+    "mode": "blitz",
+    "duration": 5,
+    "whitePlayerId": "7cb7de8e-a292-4795-acf2-2c3db6f13a6e-player-1",
+    "blackPlayerId": "7cb7de8e-a292-4795-acf2-2c3db6f13a6e-player-2",
+    "whiteNickname": "Ной",
+    "blackNickname": "Игрок2",
+    "state": {
+      "board": [
+        [
+          {
+            "type": "rook",
+            "color": "black"
+          },
+          {
+            "type": "knight",
+            "color": "black"
+          },
+          {
+            "type": "bishop",
+            "color": "black"
+          },
+          {
+            "type": "queen",
+            "color": "black"
+          },
+          {
+            "type": "king",
+            "color": "black"
+          },
+          {
+            "type": "bishop",
+            "color": "black"
+          },
+          {
+            "type": "knight",
+            "color": "black"
+          },
+          {
+            "type": "rook",
+            "color": "black"
+          }
+        ],
+        [
+          {
+            "type": "pawn",
+            "color": "black"
+          },
+          {
+            "type": "pawn",
+            "color": "black"
+          },
+          {
+            "type": "pawn",
+            "color": "black"
+          },
+          {
+            "type": "pawn",
+            "color": "black"
+          },
+          {
+            "type": "pawn",
+            "color": "black"
+          },
+          {
+            "type": "pawn",
+            "color": "black"
+          },
+          {
+            "type": "pawn",
+            "color": "black"
+          },
+          {
+            "type": "pawn",
+            "color": "black"
+          }
+        ],
+        [
+          null,
+          null,
+          null,
+          null,
+          null,
+          null,
+          null,
+          null
+        ],
+        [
+          null,
+          null,
+          null,
+          null,
+          null,
+          null,
+          null,
+          null
+        ],
+        [
+          null,
+          null,
+          null,
+          null,
+          null,
+          null,
+          null,
+          null
+        ],
+        [
+          null,
+          null,
+          null,
+          null,
+          null,
+          null,
+          null,
+          null
+        ],
+        [
+          {
+            "type": "pawn",
+            "color": "white"
+          },
+          {
+            "type": "pawn",
+            "color": "white"
+          },
+          {
+            "type": "pawn",
+            "color": "white"
+          },
+          {
+            "type": "pawn",
+            "color": "white"
+          },
+          {
+            "type": "pawn",
+            "color": "white"
+          },
+          {
+            "type": "pawn",
+            "color": "white"
+          },
+          {
+            "type": "pawn",
+            "color": "white"
+          },
+          {
+            "type": "pawn",
+            "color": "white"
+          }
+        ],
+        [
+          {
+            "type": "rook",
+            "color": "white"
+          },
+          {
+            "type": "knight",
+            "color": "white"
+          },
+          {
+            "type": "bishop",
+            "color": "white"
+          },
+          {
+            "type": "queen",
+            "color": "white"
+          },
+          {
+            "type": "king",
+            "color": "white"
+          },
+          {
+            "type": "bishop",
+            "color": "white"
+          },
+          {
+            "type": "knight",
+            "color": "white"
+          },
+          {
+            "type": "rook",
+            "color": "white"
+          }
+        ]
+      ],
+      "currentTurn": "white",
+      "winner": null,
+      "castlingRights": {
+        "whiteKingSide": true,
+        "whiteQueenSide": true,
+        "blackKingSide": true,
+        "blackQueenSide": true
+      },
+      "history": [
+        {
+          "ply": 0,
+          "move": null,
+          "board": [
+            [
+              {
+                "type": "rook",
+                "color": "black"
+              },
+              {
+                "type": "knight",
+                "color": "black"
+              },
+              {
+                "type": "bishop",
+                "color": "black"
+              },
+              {
+                "type": "queen",
+                "color": "black"
+              },
+              {
+                "type": "king",
+                "color": "black"
+              },
+              {
+                "type": "bishop",
+                "color": "black"
+              },
+              {
+                "type": "knight",
+                "color": "black"
+              },
+              {
+                "type": "rook",
+                "color": "black"
+              }
+            ],
+            [
+              {
+                "type": "pawn",
+                "color": "black"
+              },
+              {
+                "type": "pawn",
+                "color": "black"
+              },
+              {
+                "type": "pawn",
+                "color": "black"
+              },
+              {
+                "type": "pawn",
+                "color": "black"
+              },
+              {
+                "type": "pawn",
+                "color": "black"
+              },
+              {
+                "type": "pawn",
+                "color": "black"
+              },
+              {
+                "type": "pawn",
+                "color": "black"
+              },
+              {
+                "type": "pawn",
+                "color": "black"
+              }
+            ],
+            [
+              null,
+              null,
+              null,
+              null,
+              null,
+              null,
+              null,
+              null
+            ],
+            [
+              null,
+              null,
+              null,
+              null,
+              null,
+              null,
+              null,
+              null
+            ],
+            [
+              null,
+              null,
+              null,
+              null,
+              null,
+              null,
+              null,
+              null
+            ],
+            [
+              null,
+              null,
+              null,
+              null,
+              null,
+              null,
+              null,
+              null
+            ],
+            [
+              {
+                "type": "pawn",
+                "color": "white"
+              },
+              {
+                "type": "pawn",
+                "color": "white"
+              },
+              {
+                "type": "pawn",
+                "color": "white"
+              },
+              {
+                "type": "pawn",
+                "color": "white"
+              },
+              {
+                "type": "pawn",
+                "color": "white"
+              },
+              {
+                "type": "pawn",
+                "color": "white"
+              },
+              {
+                "type": "pawn",
+                "color": "white"
+              },
+              {
+                "type": "pawn",
+                "color": "white"
+              }
+            ],
+            [
+              {
+                "type": "rook",
+                "color": "white"
+              },
+              {
+                "type": "knight",
+                "color": "white"
+              },
+              {
+                "type": "bishop",
+                "color": "white"
+              },
+              {
+                "type": "queen",
+                "color": "white"
+              },
+              {
+                "type": "king",
+                "color": "white"
+              },
+              {
+                "type": "bishop",
+                "color": "white"
+              },
+              {
+                "type": "knight",
+                "color": "white"
+              },
+              {
+                "type": "rook",
+                "color": "white"
+              }
+            ]
+          ],
+          "currentTurn": "white",
+          "winner": null,
+          "castlingRights": {
+            "whiteKingSide": true,
+            "whiteQueenSide": true,
+            "blackKingSide": true,
+            "blackQueenSide": true
+          }
+        }
+      ]
+    },
+    "createdAt": "2026-12-14T08:39:10.964Z",
+    "isActive": false,
+    "startedAt": null,
+    "completedAt": null,
+    "completionReason": null,
+    "drawOfferBy": null,
+    "whiteTimeRemainingMs": 300000,
+    "blackTimeRemainingMs": 300000,
+    "turnStartedAt": null
+  },
+  {
+    "id": "68bb39c3-e37c-440a-bd45-46a0a7cab4e2",
+    "mode": "correspondence",
+    "duration": 3,
+    "whitePlayerId": "7cb7de8e-a292-4795-acf2-2c3db6f13a6e-player-3",
+    "blackPlayerId": "7cb7de8e-a292-4795-acf2-2c3db6f13a6e-player-4",
+    "whiteNickname": "Игрок3",
+    "blackNickname": "Игрок4",
+    "state": {
+      "board": [
+        [
+          {
+            "type": "rook",
+            "color": "black"
+          },
+          {
+            "type": "knight",
+            "color": "black"
+          },
+          {
+            "type": "bishop",
+            "color": "black"
+          },
+          {
+            "type": "queen",
+            "color": "black"
+          },
+          {
+            "type": "king",
+            "color": "black"
+          },
+          {
+            "type": "bishop",
+            "color": "black"
+          },
+          {
+            "type": "knight",
+            "color": "black"
+          },
+          {
+            "type": "rook",
+            "color": "black"
+          }
+        ],
+        [
+          {
+            "type": "pawn",
+            "color": "black"
+          },
+          {
+            "type": "pawn",
+            "color": "black"
+          },
+          {
+            "type": "pawn",
+            "color": "black"
+          },
+          {
+            "type": "pawn",
+            "color": "black"
+          },
+          {
+            "type": "pawn",
+            "color": "black"
+          },
+          {
+            "type": "pawn",
+            "color": "black"
+          },
+          {
+            "type": "pawn",
+            "color": "black"
+          },
+          {
+            "type": "pawn",
+            "color": "black"
+          }
+        ],
+        [
+          null,
+          null,
+          null,
+          null,
+          null,
+          null,
+          null,
+          null
+        ],
+        [
+          null,
+          null,
+          null,
+          null,
+          null,
+          null,
+          null,
+          null
+        ],
+        [
+          null,
+          null,
+          null,
+          null,
+          null,
+          null,
+          null,
+          null
+        ],
+        [
+          null,
+          null,
+          null,
+          null,
+          null,
+          null,
+          null,
+          null
+        ],
+        [
+          {
+            "type": "pawn",
+            "color": "white"
+          },
+          {
+            "type": "pawn",
+            "color": "white"
+          },
+          {
+            "type": "pawn",
+            "color": "white"
+          },
+          {
+            "type": "pawn",
+            "color": "white"
+          },
+          {
+            "type": "pawn",
+            "color": "white"
+          },
+          {
+            "type": "pawn",
+            "color": "white"
+          },
+          {
+            "type": "pawn",
+            "color": "white"
+          },
+          {
+            "type": "pawn",
+            "color": "white"
+          }
+        ],
+        [
+          {
+            "type": "rook",
+            "color": "white"
+          },
+          {
+            "type": "knight",
+            "color": "white"
+          },
+          {
+            "type": "bishop",
+            "color": "white"
+          },
+          {
+            "type": "queen",
+            "color": "white"
+          },
+          {
+            "type": "king",
+            "color": "white"
+          },
+          {
+            "type": "bishop",
+            "color": "white"
+          },
+          {
+            "type": "knight",
+            "color": "white"
+          },
+          {
+            "type": "rook",
+            "color": "white"
+          }
+        ]
+      ],
+      "currentTurn": "white",
+      "winner": null,
+      "castlingRights": {
+        "whiteKingSide": true,
+        "whiteQueenSide": true,
+        "blackKingSide": true,
+        "blackQueenSide": true
+      },
+      "history": [
+        {
+          "ply": 0,
+          "move": null,
+          "board": [
+            [
+              {
+                "type": "rook",
+                "color": "black"
+              },
+              {
+                "type": "knight",
+                "color": "black"
+              },
+              {
+                "type": "bishop",
+                "color": "black"
+              },
+              {
+                "type": "queen",
+                "color": "black"
+              },
+              {
+                "type": "king",
+                "color": "black"
+              },
+              {
+                "type": "bishop",
+                "color": "black"
+              },
+              {
+                "type": "knight",
+                "color": "black"
+              },
+              {
+                "type": "rook",
+                "color": "black"
+              }
+            ],
+            [
+              {
+                "type": "pawn",
+                "color": "black"
+              },
+              {
+                "type": "pawn",
+                "color": "black"
+              },
+              {
+                "type": "pawn",
+                "color": "black"
+              },
+              {
+                "type": "pawn",
+                "color": "black"
+              },
+              {
+                "type": "pawn",
+                "color": "black"
+              },
+              {
+                "type": "pawn",
+                "color": "black"
+              },
+              {
+                "type": "pawn",
+                "color": "black"
+              },
+              {
+                "type": "pawn",
+                "color": "black"
+              }
+            ],
+            [
+              null,
+              null,
+              null,
+              null,
+              null,
+              null,
+              null,
+              null
+            ],
+            [
+              null,
+              null,
+              null,
+              null,
+              null,
+              null,
+              null,
+              null
+            ],
+            [
+              null,
+              null,
+              null,
+              null,
+              null,
+              null,
+              null,
+              null
+            ],
+            [
+              null,
+              null,
+              null,
+              null,
+              null,
+              null,
+              null,
+              null
+            ],
+            [
+              {
+                "type": "pawn",
+                "color": "white"
+              },
+              {
+                "type": "pawn",
+                "color": "white"
+              },
+              {
+                "type": "pawn",
+                "color": "white"
+              },
+              {
+                "type": "pawn",
+                "color": "white"
+              },
+              {
+                "type": "pawn",
+                "color": "white"
+              },
+              {
+                "type": "pawn",
+                "color": "white"
+              },
+              {
+                "type": "pawn",
+                "color": "white"
+              },
+              {
+                "type": "pawn",
+                "color": "white"
+              }
+            ],
+            [
+              {
+                "type": "rook",
+                "color": "white"
+              },
+              {
+                "type": "knight",
+                "color": "white"
+              },
+              {
+                "type": "bishop",
+                "color": "white"
+              },
+              {
+                "type": "queen",
+                "color": "white"
+              },
+              {
+                "type": "king",
+                "color": "white"
+              },
+              {
+                "type": "bishop",
+                "color": "white"
+              },
+              {
+                "type": "knight",
+                "color": "white"
+              },
+              {
+                "type": "rook",
+                "color": "white"
+              }
+            ]
+          ],
+          "currentTurn": "white",
+          "winner": null,
+          "castlingRights": {
+            "whiteKingSide": true,
+            "whiteQueenSide": true,
+            "blackKingSide": true,
+            "blackQueenSide": true
+          }
+        }
+      ]
+    },
+    "createdAt": "2026-12-14T08:39:10.972Z",
+    "isActive": false,
+    "startedAt": null,
+    "completedAt": null,
+    "completionReason": null,
+    "drawOfferBy": null,
+    "whiteTimeRemainingMs": 259200000,
+    "blackTimeRemainingMs": 259200000,
+    "turnStartedAt": null
+  },
+  {
+    "id": "97c0197a-a5a0-45bc-97e0-7ea9813b2ba9",
+    "mode": "blitz",
+    "duration": 5,
+    "whitePlayerId": "b5efc932-3094-4232-a6f4-8f75376df860-draw-white",
+    "blackPlayerId": "b5efc932-3094-4232-a6f4-8f75376df860-draw-black",
+    "whiteNickname": "Белые",
+    "blackNickname": "Чёрные",
+    "state": {
+      "board": [
+        [
+          {
+            "type": "rook",
+            "color": "black"
+          },
+          {
+            "type": "knight",
+            "color": "black"
+          },
+          {
+            "type": "bishop",
+            "color": "black"
+          },
+          {
+            "type": "queen",
+            "color": "black"
+          },
+          {
+            "type": "king",
+            "color": "black"
+          },
+          {
+            "type": "bishop",
+            "color": "black"
+          },
+          {
+            "type": "knight",
+            "color": "black"
+          },
+          {
+            "type": "rook",
+            "color": "black"
+          }
+        ],
+        [
+          {
+            "type": "pawn",
+            "color": "black"
+          },
+          {
+            "type": "pawn",
+            "color": "black"
+          },
+          {
+            "type": "pawn",
+            "color": "black"
+          },
+          {
+            "type": "pawn",
+            "color": "black"
+          },
+          {
+            "type": "pawn",
+            "color": "black"
+          },
+          {
+            "type": "pawn",
+            "color": "black"
+          },
+          {
+            "type": "pawn",
+            "color": "black"
+          },
+          {
+            "type": "pawn",
+            "color": "black"
+          }
+        ],
+        [
+          null,
+          null,
+          null,
+          null,
+          null,
+          null,
+          null,
+          null
+        ],
+        [
+          null,
+          null,
+          null,
+          null,
+          null,
+          null,
+          null,
+          null
+        ],
+        [
+          null,
+          null,
+          null,
+          null,
+          null,
+          null,
+          null,
+          null
+        ],
+        [
+          null,
+          null,
+          null,
+          null,
+          null,
+          null,
+          null,
+          null
+        ],
+        [
+          {
+            "type": "pawn",
+            "color": "white"
+          },
+          {
+            "type": "pawn",
+            "color": "white"
+          },
+          {
+            "type": "pawn",
+            "color": "white"
+          },
+          {
+            "type": "pawn",
+            "color": "white"
+          },
+          {
+            "type": "pawn",
+            "color": "white"
+          },
+          {
+            "type": "pawn",
+            "color": "white"
+          },
+          {
+            "type": "pawn",
+            "color": "white"
+          },
+          {
+            "type": "pawn",
+            "color": "white"
+          }
+        ],
+        [
+          {
+            "type": "rook",
+            "color": "white"
+          },
+          {
+            "type": "knight",
+            "color": "white"
+          },
+          {
+            "type": "bishop",
+            "color": "white"
+          },
+          {
+            "type": "queen",
+            "color": "white"
+          },
+          {
+            "type": "king",
+            "color": "white"
+          },
+          {
+            "type": "bishop",
+            "color": "white"
+          },
+          {
+            "type": "knight",
+            "color": "white"
+          },
+          {
+            "type": "rook",
+            "color": "white"
+          }
+        ]
+      ],
+      "currentTurn": "white",
+      "winner": null,
+      "castlingRights": {
+        "whiteKingSide": true,
+        "whiteQueenSide": true,
+        "blackKingSide": true,
+        "blackQueenSide": true
+      },
+      "history": [
+        {
+          "ply": 0,
+          "move": null,
+          "board": [
+            [
+              {
+                "type": "rook",
+                "color": "black"
+              },
+              {
+                "type": "knight",
+                "color": "black"
+              },
+              {
+                "type": "bishop",
+                "color": "black"
+              },
+              {
+                "type": "queen",
+                "color": "black"
+              },
+              {
+                "type": "king",
+                "color": "black"
+              },
+              {
+                "type": "bishop",
+                "color": "black"
+              },
+              {
+                "type": "knight",
+                "color": "black"
+              },
+              {
+                "type": "rook",
+                "color": "black"
+              }
+            ],
+            [
+              {
+                "type": "pawn",
+                "color": "black"
+              },
+              {
+                "type": "pawn",
+                "color": "black"
+              },
+              {
+                "type": "pawn",
+                "color": "black"
+              },
+              {
+                "type": "pawn",
+                "color": "black"
+              },
+              {
+                "type": "pawn",
+                "color": "black"
+              },
+              {
+                "type": "pawn",
+                "color": "black"
+              },
+              {
+                "type": "pawn",
+                "color": "black"
+              },
+              {
+                "type": "pawn",
+                "color": "black"
+              }
+            ],
+            [
+              null,
+              null,
+              null,
+              null,
+              null,
+              null,
+              null,
+              null
+            ],
+            [
+              null,
+              null,
+              null,
+              null,
+              null,
+              null,
+              null,
+              null
+            ],
+            [
+              null,
+              null,
+              null,
+              null,
+              null,
+              null,
+              null,
+              null
+            ],
+            [
+              null,
+              null,
+              null,
+              null,
+              null,
+              null,
+              null,
+              null
+            ],
+            [
+              {
+                "type": "pawn",
+                "color": "white"
+              },
+              {
+                "type": "pawn",
+                "color": "white"
+              },
+              {
+                "type": "pawn",
+                "color": "white"
+              },
+              {
+                "type": "pawn",
+                "color": "white"
+              },
+              {
+                "type": "pawn",
+                "color": "white"
+              },
+              {
+                "type": "pawn",
+                "color": "white"
+              },
+              {
+                "type": "pawn",
+                "color": "white"
+              },
+              {
+                "type": "pawn",
+                "color": "white"
+              }
+            ],
+            [
+              {
+                "type": "rook",
+                "color": "white"
+              },
+              {
+                "type": "knight",
+                "color": "white"
+              },
+              {
+                "type": "bishop",
+                "color": "white"
+              },
+              {
+                "type": "queen",
+                "color": "white"
+              },
+              {
+                "type": "king",
+                "color": "white"
+              },
+              {
+                "type": "bishop",
+                "color": "white"
+              },
+              {
+                "type": "knight",
+                "color": "white"
+              },
+              {
+                "type": "rook",
+                "color": "white"
+              }
+            ]
+          ],
+          "currentTurn": "white",
+          "winner": null,
+          "castlingRights": {
+            "whiteKingSide": true,
+            "whiteQueenSide": true,
+            "blackKingSide": true,
+            "blackQueenSide": true
+          }
+        }
+      ]
+    },
+    "createdAt": "2026-12-14T08:39:23.646Z",
+    "isActive": false,
+    "startedAt": null,
+    "completedAt": "2026-12-14T08:39:23.657Z",
+    "completionReason": "draw_agreed",
+    "drawOfferBy": null,
+    "whiteTimeRemainingMs": 300000,
+    "blackTimeRemainingMs": 300000,
+    "turnStartedAt": null
+  },
+  {
+    "id": "f347314a-0dbb-4f4b-a6f8-8476e8d8e59a",
+    "mode": "blitz",
+    "duration": 5,
+    "whitePlayerId": "b5efc932-3094-4232-a6f4-8f75376df860-resign-white",
+    "blackPlayerId": "b5efc932-3094-4232-a6f4-8f75376df860-resign-black",
+    "whiteNickname": "Белые",
+    "blackNickname": "Чёрные",
+    "state": {
+      "board": [
+        [
+          {
+            "type": "rook",
+            "color": "black"
+          },
+          {
+            "type": "knight",
+            "color": "black"
+          },
+          {
+            "type": "bishop",
+            "color": "black"
+          },
+          {
+            "type": "queen",
+            "color": "black"
+          },
+          {
+            "type": "king",
+            "color": "black"
+          },
+          {
+            "type": "bishop",
+            "color": "black"
+          },
+          {
+            "type": "knight",
+            "color": "black"
+          },
+          {
+            "type": "rook",
+            "color": "black"
+          }
+        ],
+        [
+          {
+            "type": "pawn",
+            "color": "black"
+          },
+          {
+            "type": "pawn",
+            "color": "black"
+          },
+          {
+            "type": "pawn",
+            "color": "black"
+          },
+          {
+            "type": "pawn",
+            "color": "black"
+          },
+          {
+            "type": "pawn",
+            "color": "black"
+          },
+          {
+            "type": "pawn",
+            "color": "black"
+          },
+          {
+            "type": "pawn",
+            "color": "black"
+          },
+          {
+            "type": "pawn",
+            "color": "black"
+          }
+        ],
+        [
+          null,
+          null,
+          null,
+          null,
+          null,
+          null,
+          null,
+          null
+        ],
+        [
+          null,
+          null,
+          null,
+          null,
+          null,
+          null,
+          null,
+          null
+        ],
+        [
+          null,
+          null,
+          null,
+          null,
+          null,
+          null,
+          null,
+          null
+        ],
+        [
+          null,
+          null,
+          null,
+          null,
+          null,
+          null,
+          null,
+          null
+        ],
+        [
+          {
+            "type": "pawn",
+            "color": "white"
+          },
+          {
+            "type": "pawn",
+            "color": "white"
+          },
+          {
+            "type": "pawn",
+            "color": "white"
+          },
+          {
+            "type": "pawn",
+            "color": "white"
+          },
+          {
+            "type": "pawn",
+            "color": "white"
+          },
+          {
+            "type": "pawn",
+            "color": "white"
+          },
+          {
+            "type": "pawn",
+            "color": "white"
+          },
+          {
+            "type": "pawn",
+            "color": "white"
+          }
+        ],
+        [
+          {
+            "type": "rook",
+            "color": "white"
+          },
+          {
+            "type": "knight",
+            "color": "white"
+          },
+          {
+            "type": "bishop",
+            "color": "white"
+          },
+          {
+            "type": "queen",
+            "color": "white"
+          },
+          {
+            "type": "king",
+            "color": "white"
+          },
+          {
+            "type": "bishop",
+            "color": "white"
+          },
+          {
+            "type": "knight",
+            "color": "white"
+          },
+          {
+            "type": "rook",
+            "color": "white"
+          }
+        ]
+      ],
+      "currentTurn": "white",
+      "winner": "black",
+      "castlingRights": {
+        "whiteKingSide": true,
+        "whiteQueenSide": true,
+        "blackKingSide": true,
+        "blackQueenSide": true
+      },
+      "history": [
+        {
+          "ply": 0,
+          "move": null,
+          "board": [
+            [
+              {
+                "type": "rook",
+                "color": "black"
+              },
+              {
+                "type": "knight",
+                "color": "black"
+              },
+              {
+                "type": "bishop",
+                "color": "black"
+              },
+              {
+                "type": "queen",
+                "color": "black"
+              },
+              {
+                "type": "king",
+                "color": "black"
+              },
+              {
+                "type": "bishop",
+                "color": "black"
+              },
+              {
+                "type": "knight",
+                "color": "black"
+              },
+              {
+                "type": "rook",
+                "color": "black"
+              }
+            ],
+            [
+              {
+                "type": "pawn",
+                "color": "black"
+              },
+              {
+                "type": "pawn",
+                "color": "black"
+              },
+              {
+                "type": "pawn",
+                "color": "black"
+              },
+              {
+                "type": "pawn",
+                "color": "black"
+              },
+              {
+                "type": "pawn",
+                "color": "black"
+              },
+              {
+                "type": "pawn",
+                "color": "black"
+              },
+              {
+                "type": "pawn",
+                "color": "black"
+              },
+              {
+                "type": "pawn",
+                "color": "black"
+              }
+            ],
+            [
+              null,
+              null,
+              null,
+              null,
+              null,
+              null,
+              null,
+              null
+            ],
+            [
+              null,
+              null,
+              null,
+              null,
+              null,
+              null,
+              null,
+              null
+            ],
+            [
+              null,
+              null,
+              null,
+              null,
+              null,
+              null,
+              null,
+              null
+            ],
+            [
+              null,
+              null,
+              null,
+              null,
+              null,
+              null,
+              null,
+              null
+            ],
+            [
+              {
+                "type": "pawn",
+                "color": "white"
+              },
+              {
+                "type": "pawn",
+                "color": "white"
+              },
+              {
+                "type": "pawn",
+                "color": "white"
+              },
+              {
+                "type": "pawn",
+                "color": "white"
+              },
+              {
+                "type": "pawn",
+                "color": "white"
+              },
+              {
+                "type": "pawn",
+                "color": "white"
+              },
+              {
+                "type": "pawn",
+                "color": "white"
+              },
+              {
+                "type": "pawn",
+                "color": "white"
+              }
+            ],
+            [
+              {
+                "type": "rook",
+                "color": "white"
+              },
+              {
+                "type": "knight",
+                "color": "white"
+              },
+              {
+                "type": "bishop",
+                "color": "white"
+              },
+              {
+                "type": "queen",
+                "color": "white"
+              },
+              {
+                "type": "king",
+                "color": "white"
+              },
+              {
+                "type": "bishop",
+                "color": "white"
+              },
+              {
+                "type": "knight",
+                "color": "white"
+              },
+              {
+                "type": "rook",
+                "color": "white"
+              }
+            ]
+          ],
+          "currentTurn": "white",
+          "winner": null,
+          "castlingRights": {
+            "whiteKingSide": true,
+            "whiteQueenSide": true,
+            "blackKingSide": true,
+            "blackQueenSide": true
+          }
+        }
+      ]
+    },
+    "createdAt": "2026-12-14T08:39:23.663Z",
+    "isActive": false,
+    "startedAt": null,
+    "completedAt": "2026-12-14T08:39:23.668Z",
+    "completionReason": "resignation",
+    "drawOfferBy": null,
+    "whiteTimeRemainingMs": 300000,
+    "blackTimeRemainingMs": 300000,
+    "turnStartedAt": null
+  }
+]
