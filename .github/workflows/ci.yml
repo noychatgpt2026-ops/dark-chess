@@ -53,3 +53,10 @@ jobs:
         run: npx tsx server/src/social/gameManager/test-gameManager.ts
       - name: Test persistent game storage
         run: npx tsx server/src/social/gameManager/test-gameStorage.ts
+      - name: Test restoration after server restart
+        shell: bash
+        run: |
+          test_dir="$(mktemp -d)"
+          trap 'rm -rf "$test_dir"' EXIT
+          npx tsx server/src/social/gameManager/test-gameStorage-restart.ts write "$test_dir"
+          npx tsx server/src/social/gameManager/test-gameStorage-restart.ts read "$test_dir"
