@@ -1541,10 +1541,8 @@ if (publicProfileUserId != currentUserId)
               ),
             ],
           ),
-          heading('ЛИЧНЫЕ ПРИГЛАШЕНИЯ'),
-          if (incoming.isEmpty)
-            emptyText('Личных приглашений пока нет.')
-          else
+          if (incoming.isNotEmpty) ...[
+            heading('ЛИЧНЫЕ ПРИГЛАШЕНИЯ'),
             ...incoming.map((invitation) {
               return Card(
                 color: const Color(0xFF263440),
@@ -1582,10 +1580,9 @@ if (publicProfileUserId != currentUserId)
                 ),
               );
             }),
-          heading('ОТКРЫТЫЕ ЗАЯВКИ ДРУГИХ ИГРОКОВ'),
-          if (publicRequests.isEmpty)
-            emptyText('Открытых заявок других игроков пока нет.')
-          else
+          ],
+          if (publicRequests.isNotEmpty) ...[
+            heading('ОТКРЫТЫЕ ЗАЯВКИ ДРУГИХ ИГРОКОВ'),
             ...publicRequests.map((request) {
               return Card(
                 color: const Color(0xFF263440),
@@ -1603,10 +1600,9 @@ if (publicProfileUserId != currentUserId)
                 ),
               );
             }),
-          heading('ВАШИ ЗАЯВКИ'),
-          if (myPublicRequests.isEmpty)
-            emptyText('У вас нет открытых заявок.')
-          else
+          ],
+          if (myPublicRequests.isNotEmpty) ...[
+            heading('ВАШИ ЗАЯВКИ'),
             ...myPublicRequests.map((request) {
               return Card(
                 color: const Color(0xFF202830),
@@ -1627,6 +1623,7 @@ if (publicProfileUserId != currentUserId)
                 ),
               );
             }),
+          ],
           const SizedBox(height: 8),
           OutlinedButton.icon(
             onPressed: showPublicRequestDialog,
