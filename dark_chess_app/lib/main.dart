@@ -569,10 +569,6 @@ class _ChessHomePageState extends State<ChessHomePage>
       'type': 'select_game',
       'gameId': gameId,
     });
-    sendMessage({
-      'type': 'get_game_chat',
-      'gameId': gameId,
-    });
   }
 
   Future<void> openGameChat() async {
