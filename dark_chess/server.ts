@@ -2045,10 +2045,8 @@ if (message.type === "cancel_public_request") {
       }
 
       sendGameState(currentManagedGame.id);
-
-      if (game.winner) {
-        await broadcastOnlinePlayers();
-      }
+      // Обновляем время последнего хода в рейтинге у всех подключённых игроков.
+      await broadcastOnlinePlayers();
     });
 
     return;
