@@ -2743,9 +2743,15 @@ void showInvitationDialog() {
                                 Positioned(
                                   left: 0,
                                   top: i * overlap,
-                                  child: SizedBox(
+                                  child: Container(
                                     width: width - 8,
                                     height: pieceHeight,
+                                    decoration: BoxDecoration(
+                                      color: capturedColor == 'black'
+                                          ? const Color(0xFF59636F)
+                                          : Colors.transparent,
+                                      borderRadius: BorderRadius.circular(4),
+                                    ),
                                     child: Align(
                                       alignment: Alignment.center,
                                       child: Text(
