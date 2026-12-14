@@ -1678,6 +1678,13 @@ if (message.type === "cancel_public_request") {
   selectedGameBySocket.set(socket, currentGameId);
 
   sendGameStateToSocket(socket, currentGameId, userId);
+  const chatState = await getGameChatForPlayer(currentGameId, userId);
+  send(socket, {
+    type: "game_chat",
+    gameId: currentGameId,
+    messages: chatState.messages,
+    unreadCount: chatState.unreadCount
+  });
   return;
 }
     // Чат привязан к конкретной партии и доступен только её участникам.
