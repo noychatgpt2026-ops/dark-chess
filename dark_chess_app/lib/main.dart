@@ -1103,7 +1103,7 @@ class _ChessHomePageState extends State<ChessHomePage>
               Text(
                 title,
                 style: const TextStyle(
-                  fontSize: 19,
+                  fontSize: 16,
                   fontWeight: FontWeight.bold,
                 ),
               ),
@@ -2754,10 +2754,10 @@ void showInvitationDialog() {
                     children: [
                       for (var i = 0; i < visibleStackCount; i++)
                         Positioned(
-                          left: i * 10.0,
+                          left: i * 8.0,
                           top: 1,
                           child: SizedBox(
-                            width: 20,
+                            width: 16,
                             height: 23,
                             child: Center(
                               child: Text(
@@ -3282,7 +3282,7 @@ void showInvitationDialog() {
         : 'Соперник';
 
     final capturedPanelWidth =
-        (boardSize * 0.10).clamp(30.0, 44.0).toDouble();
+        (boardSize * 0.10).clamp(38.0, 48.0).toDouble();
     final boardDisplaySize =
         boardSize - capturedPanelWidth * 2 - 4;
     final ownCaptureColor = playerColor ?? 'white';
