@@ -2729,7 +2729,7 @@ void showInvitationDialog() {
                         final symbol =
                             symbols['${capturedColor}_${group.key}'] ?? '';
                         const pieceHeight = 24.0;
-                        const overlap = 12.0;
+                        const overlap = 16.8; // Перекрытие 30% высоты фигуры.
                         final stackHeight =
                             pieceHeight + (group.value - 1) * overlap;
 
