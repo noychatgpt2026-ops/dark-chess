@@ -77,6 +77,11 @@ class _ChessHomePageState extends State<ChessHomePage>
 
   // Публичные профили и список онлайн-игроков.
   List<Map<String, dynamic>> onlinePlayers = [];
+  List<Map<String, dynamic>> leaderboardPlayers = [];
+  bool isLoadingLeaderboard = false;
+  bool showLeaderboardPage = false;
+  String leaderboardMode = 'blitz';
+  final TextEditingController leaderboardSearchController = TextEditingController();
   List<Map<String, dynamic>> invitations = [];
   List<Map<String, dynamic>> publicRequests = [];
   List<Map<String, dynamic>> myPublicRequests = [];
@@ -750,6 +755,16 @@ class _ChessHomePageState extends State<ChessHomePage>
                 showHistoryPosition(selectedPly);
               }
             }
+            break;
+
+          case 'leaderboard':
+            final players = message['players'];
+            leaderboardPlayers = players is List
+                ? players.whereType<Map>()
+                    .map((player) => Map<String, dynamic>.from(player))
+                    .toList()
+                : [];
+            isLoadingLeaderboard = false;
             break;
 
           case 'online_players':
@@ -1735,6 +1750,130 @@ void showInvitationDialog() {
     },
   );
 }
+
+  void requestLeaderboard() {
+    if (!isAuthenticated || channel == null) return;
+    setState(() => isLoadingLeaderboard = true);
+    sendMessage({'type': 'get_leaderboard'});
+  }
+
+  void openLeaderboard() {
+    setState(() {
+      showLeaderboardPage = true;
+      errorMessage = '';
+    });
+    requestLeaderboard();
+  }
+
+  String describeLastMove(dynamic value) {
+    if (value == null || value.toString().isEmpty) return 'Нет данных';
+    final date = DateTime.tryParse(value.toString())?.toLocal();
+    if (date == null) return 'Нет данных';
+    final difference = DateTime.now().difference(date);
+    if (difference.inSeconds < 60) return 'Только что';
+    if (difference.inMinutes < 60) return '${difference.inMinutes} мин. назад';
+    if (difference.inHours < 24) return '${difference.inHours} ч. назад';
+    if (difference.inDays == 1) return 'Вчера';
+    if (difference.inDays < 7) return '${difference.inDays} дн. назад';
+    return '${date.day.toString().padLeft(2, '0')}.${date.month.toString().padLeft(2, '0')}.${date.year}';
+  }
+
+  Widget buildLeaderboard(double width) {
+    final ratingKey = leaderboardMode == 'blitz'
+        ? 'blitzRating'
+        : 'correspondenceRating';
+    final sorted = [...leaderboardPlayers]
+      ..sort((a, b) => ((b[ratingKey] as num?)?.toInt() ?? 1200)
+          .compareTo((a[ratingKey] as num?)?.toInt() ?? 1200));
+    final query = leaderboardSearchController.text.trim().toLowerCase();
+    final filtered = sorted.where((player) =>
+      (player['nickname']?.toString() ?? '').toLowerCase().contains(query)
+    ).toList();
+
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        Row(children: [
+          IconButton(
+            tooltip: 'Назад',
+            onPressed: () => setState(() => showLeaderboardPage = false),
+            icon: const Icon(Icons.arrow_back),
+          ),
+          const Expanded(child: Text('РЕЙТИНГ', style: TextStyle(
+            fontSize: 18, fontWeight: FontWeight.bold, letterSpacing: 1.2,
+          ))),
+          IconButton(tooltip: 'Обновить', onPressed: requestLeaderboard,
+            icon: const Icon(Icons.refresh)),
+        ]),
+        const SizedBox(height: 8),
+        SegmentedButton<String>(
+          segments: const [
+            ButtonSegment(value: 'blitz', label: Text('Блиц')),
+            ButtonSegment(value: 'correspondence', label: Text('Заочные')),
+          ],
+          selected: {leaderboardMode},
+          onSelectionChanged: (value) => setState(() => leaderboardMode = value.first),
+        ),
+        const SizedBox(height: 12),
+        TextField(
+          controller: leaderboardSearchController,
+          onChanged: (_) => setState(() {}),
+          decoration: InputDecoration(
+            hintText: 'Поиск по никнейму',
+            prefixIcon: const Icon(Icons.search),
+            suffixIcon: leaderboardSearchController.text.isEmpty ? null : IconButton(
+              icon: const Icon(Icons.clear),
+              onPressed: () { leaderboardSearchController.clear(); setState(() {}); },
+            ),
+            border: const OutlineInputBorder(),
+          ),
+        ),
+        const SizedBox(height: 10),
+        if (isLoadingLeaderboard && leaderboardPlayers.isEmpty)
+          const Padding(padding: EdgeInsets.all(28), child: Center(child: CircularProgressIndicator()))
+        else if (filtered.isEmpty)
+          Padding(padding: const EdgeInsets.all(24), child: Center(child: Text(
+            leaderboardPlayers.isEmpty ? 'Пока нет игроков.' : 'Игроки не найдены.',
+            style: const TextStyle(color: Colors.white60),
+          )))
+        else
+          ...filtered.map((player) {
+            final originalIndex = sorted.indexOf(player) + 1;
+            final avatar = player['avatar']?.toString();
+            final nickname = player['nickname']?.toString() ?? 'Игрок';
+            final isOnline = player['isOnline'] == true;
+            final rating = (player[ratingKey] as num?)?.toInt() ?? 1200;
+            return Card(
+              color: const Color(0xFF1B242E),
+              child: ListTile(
+                onTap: () {
+                  final id = player['userId']?.toString();
+                  if (id != null && id.isNotEmpty) requestPublicProfile(id);
+                },
+                leading: Row(mainAxisSize: MainAxisSize.min, children: [
+                  SizedBox(width: 30, child: Text('$originalIndex.',
+                    style: const TextStyle(color: Colors.white54, fontWeight: FontWeight.bold))),
+                  CircleAvatar(
+                    backgroundImage: avatar != null && avatar.startsWith('http') ? NetworkImage(avatar) : null,
+                    child: avatar == null || !avatar.startsWith('http') ? const Icon(Icons.person) : null,
+                  ),
+                ]),
+                title: Text(nickname, maxLines: 1, overflow: TextOverflow.ellipsis,
+                  style: const TextStyle(fontWeight: FontWeight.w600)),
+                subtitle: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+                  Text(isOnline ? '● В сети' : '○ Не в сети',
+                    style: TextStyle(fontSize: 12, color: isOnline ? const Color(0xFF55C6A9) : Colors.white54)),
+                  Text('Последний ход: ${describeLastMove(player['lastMoveAt'])}',
+                    style: const TextStyle(fontSize: 11, color: Colors.white54)),
+                ]),
+                trailing: Text('$rating', style: const TextStyle(
+                  color: Color(0xFF55C6A9), fontSize: 17, fontWeight: FontWeight.bold)),
+              ),
+            );
+          }),
+      ],
+    );
+  }
 
   void requestOnlinePlayers() {
     if (!isAuthenticated || channel == null) return;
@@ -3462,9 +3601,9 @@ void showInvitationDialog() {
         SizedBox(
           width: boardSize,
           child: ElevatedButton.icon(
-            onPressed: showOnlinePlayers,
-            icon: const Icon(Icons.people),
-            label: const Text('Игроки онлайн'),
+            onPressed: openLeaderboard,
+            icon: const Icon(Icons.emoji_events),
+            label: const Text('Рейтинг игроков'),
             style: ElevatedButton.styleFrom(
               backgroundColor: const Color(0xFF285D52),
               foregroundColor: Colors.white,
@@ -3516,9 +3655,9 @@ void showInvitationDialog() {
         SizedBox(
           width: boardSize,
           child: ElevatedButton.icon(
-            onPressed: showOnlinePlayers,
+            onPressed: openLeaderboard,
             icon: const Icon(Icons.person_search),
-            label: const Text('Найти игрока'),
+            label: const Text('Найти игрока в рейтинге'),
           ),
         ),
         if (errorMessage.isNotEmpty) ...[
@@ -3546,6 +3685,7 @@ void showInvitationDialog() {
     moveHintController.dispose();
     loginController.dispose();
     passwordController.dispose();
+    leaderboardSearchController.dispose();
     subscription?.cancel();
     channel?.sink.close();
     super.dispose();
@@ -3577,6 +3717,11 @@ void showInvitationDialog() {
             ),
           ],
         ),
+        leading: showLeaderboardPage ? IconButton(
+          tooltip: 'Назад',
+          onPressed: () => setState(() => showLeaderboardPage = false),
+          icon: const Icon(Icons.arrow_back),
+        ) : null,
         actions: [
           if (currentUserNickname != null && currentUserNickname!.isNotEmpty)
             Padding(
@@ -3619,9 +3764,11 @@ void showInvitationDialog() {
               child: Center(
                 child: ConstrainedBox(
                   constraints: const BoxConstraints(maxWidth: 720),
-                  child: currentGameId == null
-                      ? buildLobby(boardSize)
-                      : buildGameScreen(boardSize),
+                  child: showLeaderboardPage
+                      ? buildLeaderboard(boardSize)
+                      : currentGameId == null
+                          ? buildLobby(boardSize)
+                          : buildGameScreen(boardSize),
                 ),
               ),
             );
