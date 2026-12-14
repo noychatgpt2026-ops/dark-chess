@@ -68,7 +68,7 @@ async function run(): Promise<void> {
     );
 
     assert(
-      engine.makeMove(blitz.state, { row: 6, col: 4 }, { row: 4, col: 4 }),
+      engine.makeMove(blitz.state, { row: 7, col: 1 }, { row: 5, col: 2 }),
       "Белые делают первый ход после активации"
     );
 
