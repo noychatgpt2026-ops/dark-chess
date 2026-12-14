@@ -723,85 +723,100 @@ wss.on("connection", (socket) => {
       return;
     }
 
-    const token = existingToken ?? await createSession(accountId);
-
-    if (socket.readyState !== WebSocket.OPEN) {
-      return;
-    }
-
-    const profile = await getOrCreateProfile({
-      id: accountId,
-      login: accountLogin
-    } as Parameters<typeof getOrCreateProfile>[0]);
-
-    if (socket.readyState !== WebSocket.OPEN) {
-      return;
-    }
-
-    userId = accountId;
+    // Резервируем аккаунт до первого await: второе соединение
+    // того же аккаунта уже не сможет пройти проверку параллельно.
     activeUserIds.add(accountId);
 
-    onlineUsers.set(accountId, {
-      socket,
-      login: accountLogin,
-      nickname: profile.nickname,
-      avatar: profile.avatar
-    });
+    let joined = false;
 
-    console.log(`Авторизован пользователь ${accountLogin}`);
+    try {
+      const token = existingToken ?? await createSession(accountId);
 
-    send(socket, {
-      type: "auth_success",
-      userId: accountId,
-      login: accountLogin,
-      token,
-      profile: {
-        userId: profile.userId,
-        nickname: profile.nickname,
-        avatar: profile.avatar,
-        createdAt: profile.createdAt,
-        nicknameHistory: profile.nicknameHistory
+      if (socket.readyState !== WebSocket.OPEN) {
+        return;
       }
-    });
 
-    const games = attachUserToGames(accountId, socket);
+      const profile = await getOrCreateProfile({
+        id: accountId,
+        login: accountLogin
+      } as Parameters<typeof getOrCreateProfile>[0]);
 
-    // Автоматически выбираем только активную партию.
-    // Завершённые партии не восстанавливаются как текущая игра.
-    currentGameId = games.find(
-      managedGame =>
-        managedGame.state.winner == null &&
-        managedGame.completedAt == null
-    )?.id ?? null;
+      if (socket.readyState !== WebSocket.OPEN) {
+        return;
+      }
 
-    if (currentGameId) {
-      selectedGameBySocket.set(socket, currentGameId);
-    } else {
-      selectedGameBySocket.delete(socket);
+      userId = accountId;
+      joined = true;
+
+      onlineUsers.set(accountId, {
+        socket,
+        login: accountLogin,
+        nickname: profile.nickname,
+        avatar: profile.avatar
+      });
+
+      console.log(`Авторизован пользователь ${accountLogin}`);
+
+      send(socket, {
+        type: "auth_success",
+        userId: accountId,
+        login: accountLogin,
+        token,
+        profile: {
+          userId: profile.userId,
+          nickname: profile.nickname,
+          avatar: profile.avatar,
+          createdAt: profile.createdAt,
+          nicknameHistory: profile.nicknameHistory
+        }
+      });
+
+      const games = attachUserToGames(accountId, socket);
+
+      // Автоматически выбираем только активную партию.
+      // Завершённые партии не восстанавливаются как текущая игра.
+      currentGameId = games.find(
+        managedGame =>
+          managedGame.state.winner == null &&
+          managedGame.completedAt == null
+      )?.id ?? null;
+
+      if (currentGameId) {
+        selectedGameBySocket.set(socket, currentGameId);
+      } else {
+        selectedGameBySocket.delete(socket);
+      }
+
+      send(socket, {
+        type: "lobby",
+        message: "Вы в сети. Выберите одну из своих партий."
+      });
+
+      sendMyGames(socket, accountId);
+
+      const invitations = await getUserInvitations(accountId);
+
+      send(socket, {
+        type: "invitations",
+        invitations
+      });
+
+      await sendPublicRequests(socket, accountId);
+
+      if (currentGameId) {
+        sendGameState(currentGameId);
+      }
+
+      await broadcastOnlinePlayers();
+    } finally {
+      // Если вход не завершился, освобождаем резервирование.
+      // При успешном входе activeUserIds очищается обработчиком close.
+      if (!joined) {
+        activeUserIds.delete(accountId);
+      }
     }
-
-    send(socket, {
-      type: "lobby",
-      message: "Вы в сети. Выберите одну из своих партий."
-    });
-
-   sendMyGames(socket, accountId);
-
-const invitations = await getUserInvitations(accountId);
-
-send(socket, {
-  type: "invitations",
-  invitations
-});
-
-await sendPublicRequests(socket, accountId);
-
-if (currentGameId) {
-  sendGameState(currentGameId);
-}
-
-    await broadcastOnlinePlayers();
   }
+ 
 
   // ------------------------------------------------
   // Получение текущей партии
