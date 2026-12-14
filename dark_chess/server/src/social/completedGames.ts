@@ -26,6 +26,7 @@ export interface CompletedGame {
   completedAt: string;
   finalGame: GameState;
   movesCount: number;
+  lastMoveAtByPlayer?: Record<string, string | null>;
 }
 
 const dataDirectory = join(process.cwd(), "data");
@@ -69,6 +70,10 @@ export async function saveCompletedGame(
     games.push(game);
     await saveGames(games);
   });
+}
+
+export async function getAllCompletedGames(): Promise<CompletedGame[]> {
+  return loadGames();
 }
 
 export async function getCompletedGame(
