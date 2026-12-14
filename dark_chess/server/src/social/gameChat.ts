@@ -4,7 +4,7 @@ import { join } from "node:path";
 import {
   withFileLock,
   writeJsonAtomically
-} from "../../storage/jsonFile";
+} from "../storage/jsonFile";
 
 export interface GameChatMessage {
   id: string;
