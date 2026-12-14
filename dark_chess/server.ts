@@ -1694,9 +1694,13 @@ if (message.type === "cancel_public_request") {
         return;
       }
 
-      const chatGame = getManagedGame(message.gameId);
-      const chatColor = chatGame ? getPlayerColor(chatGame, userId) : null;
-      if (!chatGame || !chatColor) {
+      // Завершённые партии после перезапуска доступны из архива.
+      const chatGame = getManagedGame(message.gameId) ??
+        await getCompletedGame(message.gameId);
+      const isParticipant = chatGame !== null &&
+        (chatGame.whitePlayerId === userId ||
+          chatGame.blackPlayerId === userId);
+      if (!chatGame || !isParticipant) {
         send(socket, { type: "error", message: "Чат этой партии вам недоступен." });
         return;
       }
