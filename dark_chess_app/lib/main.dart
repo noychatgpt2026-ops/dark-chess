@@ -78,6 +78,12 @@ class _ChessHomePageState extends State<ChessHomePage>
   // ID партии, которую пользователь сейчас просматривает.
   String? currentGameId;
 
+  // Переписка текущей партии.
+  final TextEditingController gameChatController = TextEditingController();
+  List<Map<String, dynamic>> gameChatMessages = [];
+  int gameChatUnreadCount = 0;
+  bool gameChatDialogOpen = false;
+
   // Публичные профили и список онлайн-игроков.
   List<Map<String, dynamic>> onlinePlayers = [];
   List<Map<String, dynamic>> leaderboardPlayers = [];
@@ -563,6 +569,142 @@ class _ChessHomePageState extends State<ChessHomePage>
     });
   }
 
+  Future<void> openGameChat() async {
+    final gameId = currentGameId;
+    if (gameId == null) return;
+
+    gameChatDialogOpen = true;
+    sendMessage({'type': 'get_game_chat', 'gameId': gameId});
+
+    await showDialog<void>(
+      context: context,
+      builder: (dialogContext) => StatefulBuilder(
+        builder: (context, updateDialog) => AlertDialog(
+          backgroundColor: const Color(0xFF171F29),
+          title: const Text('Чат партии'),
+          content: SizedBox(
+            width: 420,
+            height: 360,
+            child: Column(
+              children: [
+                Expanded(
+                  child: gameChatMessages.isEmpty
+                      ? const Center(
+                          child: Text('Сообщений пока нет.',
+                              style: TextStyle(color: Colors.white60)),
+                        )
+                      : ListView.builder(
+                          reverse: false,
+                          itemCount: gameChatMessages.length,
+                          itemBuilder: (context, index) {
+                            final item = gameChatMessages[index];
+                            final mine = item['authorId'] == currentUserId;
+                            final time = DateTime.tryParse(
+                              item['createdAt']?.toString() ?? '',
+                            )?.toLocal();
+                            return Align(
+                              alignment: mine
+                                  ? Alignment.centerRight
+                                  : Alignment.centerLeft,
+                              child: Container(
+                                constraints: const BoxConstraints(maxWidth: 300),
+                                margin: const EdgeInsets.symmetric(vertical: 4),
+                                padding: const EdgeInsets.all(9),
+                                decoration: BoxDecoration(
+                                  color: mine
+                                      ? const Color(0xFF285D52)
+                                      : const Color(0xFF293541),
+                                  borderRadius: BorderRadius.circular(9),
+                                ),
+                                child: Column(
+                                  crossAxisAlignment: CrossAxisAlignment.start,
+                                  children: [
+                                    Text(
+                                      mine ? 'Вы' : (item['authorNickname']?.toString() ?? 'Игрок'),
+                                      style: const TextStyle(
+                                        fontSize: 11,
+                                        color: Color(0xFF55C6A9),
+                                        fontWeight: FontWeight.bold,
+                                      ),
+                                    ),
+                                    const SizedBox(height: 3),
+                                    Text(item['text']?.toString() ?? ''),
+                                    if (time != null)
+                                      Align(
+                                        alignment: Alignment.bottomRight,
+                                        child: Text(
+                                          '${time.hour.toString().padLeft(2, '0')}:${time.minute.toString().padLeft(2, '0')}',
+                                          style: const TextStyle(
+                                            fontSize: 10,
+                                            color: Colors.white54,
+                                          ),
+                                        ),
+                                      ),
+                                  ],
+                                ),
+                              ),
+                            );
+                          },
+                        ),
+                ),
+                const SizedBox(height: 10),
+                Row(
+                  children: [
+                    Expanded(
+                      child: TextField(
+                        controller: gameChatController,
+                        maxLength: 1000,
+                        minLines: 1,
+                        maxLines: 3,
+                        decoration: const InputDecoration(
+                          hintText: 'Сообщение...',
+                          counterText: '',
+                          border: OutlineInputBorder(),
+                        ),
+                        onSubmitted: (_) {
+                          final text = gameChatController.text.trim();
+                          if (text.isEmpty || currentGameId != gameId) return;
+                          sendMessage({
+                            'type': 'send_game_chat',
+                            'gameId': gameId,
+                            'text': text,
+                          });
+                          gameChatController.clear();
+                        },
+                      ),
+                    ),
+                    IconButton(
+                      tooltip: 'Отправить',
+                      onPressed: () {
+                        final text = gameChatController.text.trim();
+                        if (text.isEmpty || currentGameId != gameId) return;
+                        sendMessage({
+                          'type': 'send_game_chat',
+                          'gameId': gameId,
+                          'text': text,
+                        });
+                        gameChatController.clear();
+                        updateDialog(() {});
+                      },
+                      icon: const Icon(Icons.send, color: Color(0xFF55C6A9)),
+                    ),
+                  ],
+                ),
+              ],
+            ),
+          ),
+          actions: [
+            TextButton(
+              onPressed: () => Navigator.pop(dialogContext),
+              child: const Text('Закрыть'),
+            ),
+          ],
+        ),
+      ),
+    );
+    gameChatDialogOpen = false;
+  }
+
   void handleMessage(dynamic rawData) {
     try {
       final decoded = jsonDecode(rawData.toString());
@@ -768,6 +910,30 @@ class _ChessHomePageState extends State<ChessHomePage>
               lastHistoryGameId = incomingGameId;
               lastHistoryRequestLength = historyLength;
               shouldRequestHistory = true;
+            }
+            break;
+
+          case 'game_chat':
+            if (message['gameId']?.toString() != currentGameId) break;
+            final rawMessages = message['messages'];
+            gameChatMessages = rawMessages is List
+                ? rawMessages
+                    .whereType<Map>()
+                    .map((item) => Map<String, dynamic>.from(item))
+                    .toList()
+                : [];
+            gameChatUnreadCount =
+                (message['unreadCount'] as num?)?.toInt() ?? 0;
+            if (gameChatDialogOpen && currentGameId != null) {
+              // Пока окно открыто, входящие сообщения сразу отмечаются прочитанными.
+              WidgetsBinding.instance.addPostFrameCallback((_) {
+                if (mounted && gameChatDialogOpen && currentGameId != null) {
+                  sendMessage({
+                    'type': 'get_game_chat',
+                    'gameId': currentGameId,
+                  });
+                }
+              });
             }
             break;
 
@@ -3695,6 +3861,38 @@ void showInvitationDialog() {
             ),
           ),
         ],
+        const SizedBox(height: 10),
+        SizedBox(
+          width: boardSize,
+          child: OutlinedButton.icon(
+            onPressed: openGameChat,
+            icon: Stack(
+              clipBehavior: Clip.none,
+              children: [
+                const Icon(Icons.chat_bubble_outline),
+                if (gameChatUnreadCount > 0)
+                  Positioned(
+                    right: -7,
+                    top: -6,
+                    child: Container(
+                      padding: const EdgeInsets.all(3),
+                      decoration: const BoxDecoration(
+                        color: Colors.red,
+                        shape: BoxShape.circle,
+                      ),
+                      constraints: const BoxConstraints(minWidth: 16, minHeight: 16),
+                      child: Text(
+                        gameChatUnreadCount > 9 ? '9+' : '$gameChatUnreadCount',
+                        textAlign: TextAlign.center,
+                        style: const TextStyle(fontSize: 9, color: Colors.white),
+                      ),
+                    ),
+                  ),
+              ],
+            ),
+            label: const Text('Чат'),
+          ),
+        ),
         const SizedBox(height: 16),
 
         // Сверху всегда противник; часы соответствуют его цвету.
@@ -3848,6 +4046,7 @@ void showInvitationDialog() {
     loginController.dispose();
     passwordController.dispose();
     leaderboardSearchController.dispose();
+    gameChatController.dispose();
     subscription?.cancel();
     channel?.sink.close();
     super.dispose();
