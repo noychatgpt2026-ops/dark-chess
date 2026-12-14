@@ -143,6 +143,7 @@ class _ChessHomePageState extends State<ChessHomePage>
   int? selectedRow;
   int? selectedCol;
   Set<String> highlightedSquares = {};
+  Set<String> castlingMoves = {};
 
   late final AnimationController moveHintController;
 
@@ -712,6 +713,7 @@ class _ChessHomePageState extends State<ChessHomePage>
 
             final rawBoard = message['board'];
             final rawVisible = message['visible'];
+            final rawCastlingMoves = message['castlingMoves'];
 
             if (rawBoard is! List || rawVisible is! List) break;
 
@@ -724,6 +726,18 @@ class _ChessHomePageState extends State<ChessHomePage>
               8,
               (row) => List<bool>.from(rawVisible[row] as List),
             );
+            castlingMoves = rawCastlingMoves is List
+                ? rawCastlingMoves.map((move) => move.toString()).toSet()
+                : <String>{};
+            for (final move in castlingMoves) {
+              final coordinates = move.split(',');
+              if (coordinates.length != 2) continue;
+              final row = int.tryParse(coordinates[0]);
+              final col = int.tryParse(coordinates[1]);
+              if (row != null && col != null && row >= 0 && row < 8 && col >= 0 && col < 8) {
+                liveVisible[row][col] = true;
+              }
+            }
 
             if (!isReviewing &&
                 previousGameId == incomingGameId &&
@@ -2570,6 +2584,9 @@ void showInvitationDialog() {
               );
             }
           }
+        }
+        if (fromCol == 4 && fromRow == (color == 'white' ? 7 : 0)) {
+          result.addAll(castlingMoves);
         }
         break;
     }
