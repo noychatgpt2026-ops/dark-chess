@@ -1,0 +1,2154 @@
+import { createServer } from "node:http";
+import { WebSocket, WebSocketServer } from "ws";
+
+import { Color } from "./server/src/engine/board";
+import { Position } from "./server/src/engine/moves";
+
+import {
+  registerAccount,
+  loginAccount,
+  getAccountById,
+  findAccountByLogin
+} from "./server/src/auth/accounts";
+
+import {
+  createSession,
+  validateSession
+} from "./server/src/auth/sessions";
+
+import {
+  getOrCreateProfile,
+  getProfile,
+  changeNickname
+} from "./server/src/social/profiles";
+
+import {
+  getStatistics,
+  recordGameResult,
+  GameMode
+} from "./server/src/social/statistics";
+import {
+  getPlayerGames,
+  getCompletedGame,
+  saveCompletedGame
+} from "./server/src/social/completedGames";
+
+import {
+  createInvitation,
+  getUserInvitations,
+  respondToInvitation,
+  cancelInvitation
+} from "./server/src/social/invitations";
+
+import {
+  createPublicRequest,
+  getPublicRequests,
+  getMyPublicRequests,
+  joinPublicRequest,
+  cancelPublicRequest
+} from "./server/src/social/publicRequests";
+
+import {
+  initializeGameManager,
+  createManagedGame,
+  activateManagedGame,
+  getManagedGame,
+  getPlayerManagedGames,
+  getPlayerColor,
+  completeManagedGame,
+  finishManagedGame,
+  setManagedGameDrawOffer,
+  saveManagedGames,
+  removeManagedGame,
+  getManagedGameClock,
+  advanceManagedGameClock,
+  expireManagedGameIfNeeded,
+  getAllManagedGames
+} from "./server/src/social/gameManager/gameManager";
+
+import {
+  registerGameConnections,
+  connectPlayerToGame,
+  getGameConnection,
+  disconnectPlayerFromGame,
+  removeGameConnections
+} from "./server/src/social/gameManager/gameConnections";
+
+import {
+  makeMove,
+  getGameView,
+  getGameHistory,
+  GameState
+} from "./server/src/engine/game";
+
+const httpServer = createServer();
+
+const wss = new WebSocketServer({
+  server: httpServer
+});
+
+const activeUserIds = new Set<string>();
+const aliveSockets = new WeakSet<WebSocket>();
+
+interface OnlineUser {
+  socket: WebSocket;
+  login: string;
+  nickname: string;
+  avatar: string | null;
+}
+
+const onlineUsers = new Map<string, OnlineUser>();
+
+// Запоминаем выбранную партию отдельно для каждого WebSocket-соединения.
+const selectedGameBySocket = new WeakMap<WebSocket, string>();
+
+// Все операции, меняющие позицию или проверяющие флаг, выполняются
+// последовательно для каждой партии. Это не даёт таймеру увидеть
+// уже переключённый ход со временем предыдущего игрока.
+const gameOperationQueues = new Map<string, Promise<void>>();
+const pendingMoveCounts = new Map<string, number>();
+
+async function withGameOperationLock<T>(
+  gameId: string,
+  operation: () => Promise<T>
+): Promise<T> {
+  const previous = gameOperationQueues.get(gameId) ?? Promise.resolve();
+
+  let release!: () => void;
+  const current = new Promise<void>((resolve) => {
+    release = resolve;
+  });
+
+  gameOperationQueues.set(gameId, current);
+  await previous;
+
+  try {
+    return await operation();
+  } finally {
+    release();
+    if (gameOperationQueues.get(gameId) === current) {
+      gameOperationQueues.delete(gameId);
+    }
+  }
+}
+
+function send(socket: WebSocket, data: object): void {
+  if (socket.readyState === WebSocket.OPEN) {
+    socket.send(JSON.stringify(data));
+  }
+}
+
+// --------------------------------------------------
+// Завершение партии: архив и рейтинг Эло (K = 32)
+// --------------------------------------------------
+
+async function finalizeCompletedGame(gameId: string): Promise<void> {
+  const managedGame = getManagedGame(gameId);
+
+  if (!managedGame || !managedGame.completedAt) return;
+
+  const game = managedGame.state;
+  const winner = game.winner;
+  const winnerId = winner === "white"
+    ? managedGame.whitePlayerId
+    : winner === "black"
+      ? managedGame.blackPlayerId
+      : null;
+
+  const completedAt = managedGame.completedAt;
+  const archivedGame = await getCompletedGame(gameId);
+
+  if (!archivedGame) {
+    await saveCompletedGame({
+      id: gameId,
+      mode: managedGame.mode,
+      whitePlayerId: managedGame.whitePlayerId,
+      blackPlayerId: managedGame.blackPlayerId,
+      whiteNickname: managedGame.whiteNickname,
+      blackNickname: managedGame.blackNickname,
+      winnerId,
+      result: winner === "white"
+        ? "white_win"
+        : winner === "black"
+          ? "black_win"
+          : "draw",
+      completionReason: managedGame.completionReason ?? "king_captured",
+      startedAt: managedGame.startedAt ?? managedGame.createdAt,
+      completedAt,
+      finalGame: game,
+      movesCount: Math.max(0, game.history.length - 1)
+    });
+  }
+
+  const [whiteStats, blackStats] = await Promise.all([
+    getStatistics(managedGame.whitePlayerId),
+    getStatistics(managedGame.blackPlayerId)
+  ]);
+
+  const whiteExisting = whiteStats.ratingHistory.find(
+    item => item.gameId === gameId
+  );
+  const blackExisting = blackStats.ratingHistory.find(
+    item => item.gameId === gameId
+  );
+
+  const whiteRatingBefore = whiteExisting
+    ? whiteExisting.ratingAfter - whiteExisting.change
+    : whiteStats[managedGame.mode].rating;
+  const blackRatingBefore = blackExisting
+    ? blackExisting.ratingAfter - blackExisting.change
+    : blackStats[managedGame.mode].rating;
+
+  const expectedWhite = 1 / (
+    1 + Math.pow(10, (blackRatingBefore - whiteRatingBefore) / 400)
+  );
+  const whiteScore = winner === "white"
+    ? 1
+    : winner === "black"
+      ? 0
+      : 0.5;
+  const whiteChange = Math.round(32 * (whiteScore - expectedWhite));
+  const blackChange = -whiteChange;
+  const whiteResult = winner === null
+    ? "draw"
+    : winner === "white" ? "win" : "loss";
+  const blackResult = winner === null
+    ? "draw"
+    : winner === "black" ? "win" : "loss";
+
+  if (!whiteExisting) {
+    await recordGameResult(
+      managedGame.whitePlayerId,
+      gameId,
+      managedGame.mode as GameMode,
+      whiteResult,
+      whiteChange
+    );
+  }
+
+  if (!blackExisting) {
+    await recordGameResult(
+      managedGame.blackPlayerId,
+      gameId,
+      managedGame.mode as GameMode,
+      blackResult,
+      blackChange
+    );
+  }
+
+  console.log(
+    `Результат партии ${gameId} записан: ` +
+    (winner === "white"
+      ? "победили белые"
+      : winner === "black"
+        ? "победили чёрные"
+        : "ничья") +
+    `, изменение рейтинга ${whiteChange}/${blackChange}.`
+  );
+}
+
+function isPosition(value: unknown): value is Position {
+  if (typeof value !== "object" || value === null) {
+    return false;
+  }
+
+  const position = value as Record<string, unknown>;
+
+  return (
+    Number.isInteger(position.row) &&
+    Number.isInteger(position.col) &&
+    Number(position.row) >= 0 &&
+    Number(position.row) < 8 &&
+    Number(position.col) >= 0 &&
+    Number(position.col) < 8
+  );
+}
+
+// --------------------------------------------------
+// Онлайн-игроки
+// --------------------------------------------------
+
+async function sendOnlinePlayers(socket: WebSocket) {
+  const result = await Promise.all(
+    Array.from(onlineUsers.entries()).map(async ([userId, user]) => {
+      const statistics = await getStatistics(userId);
+
+      return {
+        userId,
+        login: user.login,
+        nickname: user.nickname,
+        avatar: user.avatar,
+        blitzRating: statistics.blitz.rating,
+        correspondenceRating: statistics.correspondence.rating
+      };
+    })
+  );
+
+  send(socket, {
+    type: "online_players",
+    players: result
+  });
+}
+
+async function broadcastOnlinePlayers() {
+  const sockets = Array.from(onlineUsers.values())
+    .map(user => user.socket);
+
+  await Promise.all(
+    sockets.map(socket => sendOnlinePlayers(socket))
+  );
+}
+
+async function sendPublicRequests(
+  socket: WebSocket,
+  targetUserId: string
+) {
+  const [requests, myRequests] = await Promise.all([
+    getPublicRequests(targetUserId),
+    getMyPublicRequests(targetUserId)
+  ]);
+
+  const requestsWithProfiles = await Promise.all(
+    requests.map(async (request) => {
+      const profile = await getProfile(request.fromUserId);
+
+      return {
+        ...request,
+        fromNickname: profile?.nickname ?? "Игрок"
+      };
+    })
+  );
+
+  send(socket, {
+    type: "public_requests",
+    requests: requestsWithProfiles,
+    myRequests
+  });
+}
+
+async function broadcastPublicRequests() {
+  await Promise.all(
+    Array.from(onlineUsers.entries()).map(
+      ([targetUserId, user]) =>
+        sendPublicRequests(user.socket, targetUserId)
+    )
+  );
+}
+
+// --------------------------------------------------
+// Публичные профили
+// --------------------------------------------------
+
+async function sendPublicProfile(
+  socket: WebSocket,
+  targetUserId: string
+) {
+  const profile = await getProfile(targetUserId);
+
+  if (!profile) {
+    send(socket, {
+      type: "error",
+      message: "Профиль не найден."
+    });
+    return;
+  }
+
+  const [statistics, games] = await Promise.all([
+    getStatistics(targetUserId),
+    getPlayerGames(targetUserId)
+  ]);
+
+  send(socket, {
+    type: "public_profile",
+    profile,
+    statistics,
+    games
+  });
+}
+
+// --------------------------------------------------
+// Список партий пользователя
+// --------------------------------------------------
+
+function sendMyGames(socket: WebSocket, accountId: string) {
+  // Передаём и завершённые партии: клиенту это нужно, чтобы не закрывать
+  // выбранную финальную доску при обновлении списка или переподключении.
+  // В лобби активный список фильтруется отдельно на стороне клиента.
+  const games = getPlayerManagedGames(accountId);
+
+  const result = games.map(managedGame => {
+    const color = getPlayerColor(managedGame, accountId);
+
+    const opponentNickname = color === "white"
+      ? managedGame.blackNickname
+      : managedGame.whiteNickname;
+
+    return {
+      gameId: managedGame.id,
+      mode: managedGame.mode,
+      duration: managedGame.duration,
+      opponentNickname,
+      color,
+      currentTurn: managedGame.state.currentTurn,
+      yourTurn: managedGame.state.currentTurn === color,
+      winner: managedGame.state.winner,
+      startedAt: managedGame.startedAt,
+      completedAt: managedGame.completedAt,
+      clock: getManagedGameClock(managedGame.id)
+    };
+  });
+
+  send(socket, {
+    type: "my_games",
+    games: result
+  });
+}
+
+function broadcastGameLists(gameId: string) {
+  const managedGame = getManagedGame(gameId);
+
+  if (!managedGame) {
+    return;
+  }
+
+  for (const color of ["white", "black"] as Color[]) {
+    const socket = getGameConnection(gameId, color);
+
+    if (!socket) {
+      continue;
+    }
+
+    const accountId = color === "white"
+      ? managedGame.whitePlayerId
+      : managedGame.blackPlayerId;
+
+    sendMyGames(socket, accountId);
+  }
+}
+
+// --------------------------------------------------
+// Состояние отдельной партии
+// --------------------------------------------------
+
+function sendGameState(gameId: string) {
+  const managedGame = getManagedGame(gameId);
+
+  if (!managedGame) {
+    return;
+  }
+
+  const game = managedGame.state;
+
+  for (const color of ["white", "black"] as Color[]) {
+    const socket = getGameConnection(gameId, color);
+
+    if (!socket) {
+      continue;
+    }
+
+    const view = getGameView(game, color, managedGame.completedAt !== null);
+
+    send(socket, {
+      type: "game_state",
+      gameId,
+      color,
+      board: view.board,
+      visible: view.visible,
+      currentTurn: game.currentTurn,
+      winner: game.winner,
+      completedAt: managedGame.completedAt,
+      completionReason: managedGame.completionReason,
+      drawOfferBy: managedGame.drawOfferBy,
+      isActive: managedGame.isActive,
+      historyLength: game.history.length,
+      clock: getManagedGameClock(gameId)
+    });
+  }
+
+  broadcastGameLists(gameId);
+}
+
+function sendGameClock(gameId: string) {
+  const managedGame = getManagedGame(gameId);
+  if (!managedGame) return;
+
+  const clock = getManagedGameClock(gameId);
+  if (!clock) return;
+
+  for (const color of ["white", "black"] as Color[]) {
+    const socket = getGameConnection(gameId, color);
+    if (socket) {
+      send(socket, {
+        type: "clock_tick",
+        gameId,
+        clock
+      });
+    }
+  }
+}
+
+function sendGameStateToSocket(
+  socket: WebSocket,
+  gameId: string,
+  accountId: string
+) {
+  const managedGame = getManagedGame(gameId);
+  if (!managedGame) return;
+
+  const color = getPlayerColor(managedGame, accountId);
+  if (!color) return;
+
+  const view = getGameView(managedGame.state, color, managedGame.completedAt !== null);
+
+  send(socket, {
+    type: "game_state",
+    gameId,
+    color,
+    board: view.board,
+    visible: view.visible,
+    currentTurn: managedGame.state.currentTurn,
+    winner: managedGame.state.winner,
+    completedAt: managedGame.completedAt,
+    completionReason: managedGame.completionReason,
+    drawOfferBy: managedGame.drawOfferBy,
+    isActive: managedGame.isActive,
+    historyLength: managedGame.state.history.length,
+    clock: getManagedGameClock(gameId)
+  });
+}
+
+// --------------------------------------------------
+// История отдельной партии
+// --------------------------------------------------
+
+function sendGameHistory(
+  socket: WebSocket,
+  gameId: string,
+  color: Color
+) {
+  const managedGame = getManagedGame(gameId);
+
+  if (!managedGame) {
+    send(socket, {
+      type: "error",
+      message: "Партия не найдена."
+    });
+    return;
+  }
+
+  const history = getGameHistory(managedGame.state);
+
+  const entries = history.map((entry, index) => {
+    const historicalGame: GameState = {
+      board: entry.board,
+      currentTurn: entry.currentTurn,
+      winner: entry.winner,
+      castlingRights: { ...entry.castlingRights },
+      history: []
+    };
+
+    const view = getGameView(historicalGame, color, managedGame.completedAt !== null);
+
+    const previousView = index > 0
+      ? getGameView(
+          {
+            board: history[index - 1].board,
+            currentTurn: history[index - 1].currentTurn,
+            winner: history[index - 1].winner,
+            castlingRights: {
+              ...history[index - 1].castlingRights
+            },
+            history: []
+          },
+          color,
+          managedGame.completedAt !== null
+        )
+      : null;
+
+    let safeMove: {
+      color: Color;
+      from?: Position;
+      to?: Position;
+      capturedPiece?: {
+        type: string;
+        color: Color;
+      } | null;
+    } | null = null;
+
+    if (entry.move) {
+      const move = entry.move;
+
+      if (move.color === color) {
+        safeMove = {
+          color: move.color,
+          from: { ...move.from },
+          to: { ...move.to },
+          capturedPiece: move.capturedPiece
+            ? { ...move.capturedPiece }
+            : null
+        };
+      } else {
+        safeMove = {
+          color: move.color
+        };
+
+        if (
+          previousView?.visible[move.from.row][move.from.col]
+        ) {
+          safeMove.from = { ...move.from };
+        }
+
+        if (view.visible[move.to.row][move.to.col]) {
+          safeMove.to = { ...move.to };
+        }
+
+        if (
+          previousView?.visible[move.to.row][move.to.col]
+        ) {
+          safeMove.capturedPiece = move.capturedPiece
+            ? { ...move.capturedPiece }
+            : null;
+        }
+      }
+    }
+
+    return {
+      ply: entry.ply,
+      move: safeMove,
+      board: view.board,
+      visible: view.visible,
+      currentTurn: entry.currentTurn,
+      winner: entry.winner
+    };
+  });
+
+  send(socket, {
+    type: "game_history",
+    gameId,
+    entries
+  });
+}
+
+// --------------------------------------------------
+// Подключение пользователя к сохранённым партиям
+// --------------------------------------------------
+
+function attachUserToGames(accountId: string, socket: WebSocket) {
+  // Не восстанавливаем подключения к завершённым партиям.
+  const games = getPlayerManagedGames(accountId).filter(
+    managedGame =>
+      managedGame.state.winner == null &&
+      managedGame.completedAt == null
+  );
+
+  for (const managedGame of games) {
+    const color = getPlayerColor(managedGame, accountId);
+
+    if (!color) {
+      continue;
+    }
+
+    registerGameConnections(managedGame.id);
+    connectPlayerToGame(managedGame.id, color, socket);
+
+    const opponentColor: Color = color === "white" ? "black" : "white";
+    const opponentSocket = getGameConnection(managedGame.id, opponentColor);
+    const opponentNickname = opponentColor === "white"
+      ? managedGame.whiteNickname
+      : managedGame.blackNickname;
+
+    send(socket, {
+      type: "opponent_connection",
+      gameId: managedGame.id,
+      status: opponentSocket ? "connected" : "disconnected",
+      playerColor: opponentColor,
+      nickname: opponentNickname
+    });
+
+    if (opponentSocket) {
+      const reconnectingNickname = color === "white"
+        ? managedGame.whiteNickname
+        : managedGame.blackNickname;
+
+      send(opponentSocket, {
+        type: "opponent_connection",
+        gameId: managedGame.id,
+        status: "connected",
+        playerColor: color,
+        nickname: reconnectingNickname
+      });
+    }
+  }
+
+  return games;
+}
+
+// --------------------------------------------------
+// WebSocket
+// --------------------------------------------------
+
+wss.on("connection", (socket) => {
+  console.log("Новое WebSocket-соединение");
+
+  aliveSockets.add(socket);
+  socket.on("pong", () => {
+    aliveSockets.add(socket);
+  });
+
+  let userId: string | null = null;
+  let currentGameId: string | null = null;
+  let authenticating = false;
+
+  send(socket, {
+    type: "auth_required",
+    message: "Войдите в аккаунт или зарегистрируйтесь."
+  });
+
+  // ------------------------------------------------
+  // Авторизация и восстановление партий
+  // ------------------------------------------------
+
+  async function joinGame(
+    accountId: string,
+    accountLogin: string,
+    existingToken?: string
+  ) {
+    if (activeUserIds.has(accountId)) {
+      send(socket, {
+        type: "error",
+        message: "Этот аккаунт уже подключён."
+      });
+
+      socket.close();
+      return;
+    }
+
+    const token = existingToken ?? await createSession(accountId);
+
+    if (socket.readyState !== WebSocket.OPEN) {
+      return;
+    }
+
+    const profile = await getOrCreateProfile({
+      id: accountId,
+      login: accountLogin
+    } as Parameters<typeof getOrCreateProfile>[0]);
+
+    if (socket.readyState !== WebSocket.OPEN) {
+      return;
+    }
+
+    userId = accountId;
+    activeUserIds.add(accountId);
+
+    onlineUsers.set(accountId, {
+      socket,
+      login: accountLogin,
+      nickname: profile.nickname,
+      avatar: profile.avatar
+    });
+
+    console.log(`Авторизован пользователь ${accountLogin}`);
+
+    send(socket, {
+      type: "auth_success",
+      userId: accountId,
+      login: accountLogin,
+      token,
+      profile: {
+        userId: profile.userId,
+        nickname: profile.nickname,
+        avatar: profile.avatar,
+        createdAt: profile.createdAt,
+        nicknameHistory: profile.nicknameHistory
+      }
+    });
+
+    const games = attachUserToGames(accountId, socket);
+
+    // Автоматически выбираем только активную партию.
+    // Завершённые партии не восстанавливаются как текущая игра.
+    currentGameId = games.find(
+      managedGame =>
+        managedGame.state.winner == null &&
+        managedGame.completedAt == null
+    )?.id ?? null;
+
+    if (currentGameId) {
+      selectedGameBySocket.set(socket, currentGameId);
+    } else {
+      selectedGameBySocket.delete(socket);
+    }
+
+    send(socket, {
+      type: "lobby",
+      message: "Вы в сети. Выберите одну из своих партий."
+    });
+
+   sendMyGames(socket, accountId);
+
+const invitations = await getUserInvitations(accountId);
+
+send(socket, {
+  type: "invitations",
+  invitations
+});
+
+await sendPublicRequests(socket, accountId);
+
+if (currentGameId) {
+  sendGameState(currentGameId);
+}
+
+    await broadcastOnlinePlayers();
+  }
+
+  // ------------------------------------------------
+  // Получение текущей партии
+  // ------------------------------------------------
+
+  function getCurrentManagedGame() {
+    if (!userId) {
+      return null;
+    }
+
+    const candidateGameIds = [
+      selectedGameBySocket.get(socket),
+      currentGameId
+    ];
+
+    for (const gameId of candidateGameIds) {
+      if (!gameId) {
+        continue;
+      }
+
+      const managedGame = getManagedGame(gameId);
+
+      if (!managedGame) {
+        continue;
+      }
+
+      const color = getPlayerColor(managedGame, userId);
+
+      const isCompleted =
+        managedGame.state.winner != null ||
+        managedGame.completedAt != null;
+
+      if (
+        !color ||
+        (!isCompleted && getGameConnection(gameId, color) !== socket)
+      ) {
+        continue;
+      }
+
+      currentGameId = gameId;
+      selectedGameBySocket.set(socket, gameId);
+
+      return { managedGame, color };
+    }
+
+    // Если партия создана для уже подключённого игрока, его локальный
+    // currentGameId мог остаться пустым или указывать на прежнюю партию.
+    for (const managedGame of getPlayerManagedGames(userId)) {
+      const color = getPlayerColor(managedGame, userId);
+
+      if (color && getGameConnection(managedGame.id, color) === socket) {
+        currentGameId = managedGame.id;
+        selectedGameBySocket.set(socket, managedGame.id);
+
+        return { managedGame, color };
+      }
+    }
+
+    return null;
+  }
+
+  // ------------------------------------------------
+  // Обработка сообщений
+  // ------------------------------------------------
+
+  socket.on("message", async (data) => {
+    let parsed: unknown;
+
+    try {
+      parsed = JSON.parse(data.toString());
+    } catch {
+      send(socket, {
+        type: "error",
+        message: "Некорректный формат сообщения."
+      });
+      return;
+    }
+
+    if (
+      typeof parsed !== "object" ||
+      parsed === null ||
+      Array.isArray(parsed)
+    ) {
+      send(socket, {
+        type: "error",
+        message: "Сообщение должно быть объектом."
+      });
+      return;
+    }
+
+    const message = parsed as {
+      type?: unknown;
+      login?: unknown;
+      password?: unknown;
+      token?: unknown;
+      from?: unknown;
+      to?: unknown;
+      promotion?: unknown;
+      userId?: unknown;
+      nickname?: unknown;
+      gameId?: unknown;
+      mode?: unknown;
+      duration?: unknown;
+      invitationId?: unknown;
+      accept?: unknown;
+requestId?: unknown;
+    };
+
+    // ----------------------------------------------
+    // Авторизация
+    // ----------------------------------------------
+
+    if (!userId) {
+      if (authenticating) {
+        send(socket, {
+          type: "error",
+          message: "Предыдущий запрос авторизации ещё обрабатывается."
+        });
+        return;
+      }
+
+      authenticating = true;
+
+      try {
+        if (
+          message.type === "register" ||
+          message.type === "login"
+        ) {
+          if (
+            typeof message.login !== "string" ||
+            typeof message.password !== "string"
+          ) {
+            send(socket, {
+              type: "error",
+              message: "Укажите логин и пароль."
+            });
+            return;
+          }
+
+          if (message.type === "register") {
+            const result = await registerAccount(
+              message.login,
+              message.password
+            );
+
+            if (!result.success || !result.account) {
+              send(socket, {
+                type: "error",
+                message: result.message
+              });
+              return;
+            }
+
+            await joinGame(
+              result.account.id,
+              result.account.login
+            );
+
+            return;
+          }
+
+          const account = await loginAccount(
+            message.login,
+            message.password
+          );
+
+          if (!account) {
+            send(socket, {
+              type: "error",
+              message: "Неверный логин или пароль."
+            });
+            return;
+          }
+
+          await joinGame(account.id, account.login);
+          return;
+        }
+
+        if (message.type === "authenticate") {
+          if (typeof message.token !== "string") {
+            send(socket, {
+              type: "error",
+              message: "Отсутствует токен авторизации."
+            });
+            return;
+          }
+
+          const accountId = await validateSession(message.token);
+
+          if (!accountId) {
+            send(socket, {
+              type: "error",
+              message: "Сессия недействительна или истекла. Войдите снова."
+            });
+            return;
+          }
+
+          const account = await getAccountById(accountId);
+
+          if (!account) {
+            send(socket, {
+              type: "error",
+              message: "Аккаунт не найден. Войдите снова."
+            });
+            return;
+          }
+
+          await joinGame(
+            account.id,
+            account.login,
+            message.token
+          );
+
+          return;
+        }
+
+        send(socket, {
+          type: "error",
+          message: "Сначала необходимо войти или зарегистрироваться."
+        });
+      } catch (error) {
+        console.error("Ошибка авторизации:", error);
+
+        send(socket, {
+          type: "error",
+          message: "Не удалось выполнить авторизацию. Попробуйте ещё раз."
+        });
+      } finally {
+        authenticating = false;
+      }
+
+      return;
+    }
+
+    // ----------------------------------------------
+    // Список онлайн-игроков
+    // ----------------------------------------------
+
+    if (message.type === "get_online_players") {
+      await sendOnlinePlayers(socket);
+      return;
+    }
+
+    // ----------------------------------------------
+    // Публичный профиль
+    // ----------------------------------------------
+
+    if (message.type === "get_profile") {
+      if (typeof message.userId !== "string") {
+        send(socket, {
+          type: "error",
+          message: "Не указан пользователь."
+        });
+        return;
+      }
+
+      await sendPublicProfile(socket, message.userId);
+      return;
+    }
+
+    // ----------------------------------------------
+    // Смена никнейма
+    // ----------------------------------------------
+
+    if (message.type === "change_nickname") {
+      if (typeof message.nickname !== "string") {
+        send(socket, {
+          type: "error",
+          message: "Укажите новый никнейм."
+        });
+        return;
+      }
+
+      const result = await changeNickname(
+        userId,
+        message.nickname
+      );
+
+      if (!result.success || !result.profile) {
+        send(socket, {
+          type: "error",
+          message: result.message
+        });
+        return;
+      }
+
+      const onlineUser = onlineUsers.get(userId);
+
+      if (onlineUser) {
+        onlineUser.nickname = result.profile.nickname;
+      }
+
+      send(socket, {
+        type: "profile_updated",
+        profile: result.profile
+      });
+
+      await broadcastOnlinePlayers();
+      return;
+    }
+
+    // ----------------------------------------------
+    // Запрос своих партий
+    // ----------------------------------------------
+
+    if (message.type === "get_invitations") {
+  const userInvitations = await getUserInvitations(userId);
+
+  const invitationsWithProfiles = await Promise.all(
+    userInvitations.map(async (invitation) => {
+      const senderProfile = await getProfile(invitation.fromUserId);
+
+      return {
+        ...invitation,
+        fromNickname: senderProfile?.nickname ?? "Игрок"
+      };
+    })
+  );
+
+  send(socket, {
+    type: "invitations",
+    invitations: invitationsWithProfiles
+  });
+
+  return;
+
+
+}
+
+if (message.type === "create_invitation") {
+  if (
+    typeof message.userId !== "string" ||
+   typeof message.mode !== "string" ||
+!["blitz", "correspondence"].includes(message.mode) ||
+    typeof message.duration !== "number"
+  ) {
+    send(socket, {
+      type: "error",
+      message: "Некорректные данные приглашения."
+    });
+    return;
+  }
+
+  try {
+    const targetAccount = await getAccountById(message.userId);
+
+    if (!targetAccount) {
+      send(socket, {
+        type: "error",
+        message: "Игрок с таким логином не найден."
+      });
+      return;
+    }
+
+    const invitation = await createInvitation(
+      userId,
+      targetAccount.id,
+       message.mode as "blitz" | "correspondence",
+      message.duration
+    );
+
+    send(socket, {
+      type: "invitation_created",
+      invitation
+    });
+
+    const recipient = onlineUsers.get(targetAccount.id);
+
+    if (recipient && recipient.socket.readyState === WebSocket.OPEN) {
+      send(recipient.socket, {
+        type: "invitations",
+        invitations: await getUserInvitations(targetAccount.id)
+      });
+    }
+
+    send(socket, {
+      type: "invitations",
+      invitations: await getUserInvitations(userId)
+    });
+  } catch (error) {
+    send(socket, {
+      type: "error",
+      message: error instanceof Error
+        ? error.message
+        : "Не удалось создать приглашение."
+    });
+  }
+
+  return;
+}
+
+    if (message.type === "respond_invitation") {
+      if (
+        typeof message.invitationId !== "string" ||
+        typeof message.accept !== "boolean"
+      ) {
+        send(socket, {
+          type: "error",
+          message: "Некорректный ответ на приглашение."
+        });
+        return;
+      }
+
+      try {
+        const invitation = await respondToInvitation(
+          message.invitationId,
+          userId,
+          message.accept
+        );
+
+if (invitation.status === "accepted") {
+  const fromProfile = await getProfile(invitation.fromUserId);
+  const toProfile = await getProfile(invitation.toUserId);
+
+  if (!fromProfile || !toProfile) {
+    throw new Error("Не удалось получить профили игроков.");
+  }
+
+  const game = await createManagedGame(
+    invitation.fromUserId,
+    invitation.toUserId,
+    fromProfile.nickname,
+    toProfile.nickname,
+    invitation.mode,
+    invitation.duration
+  );
+
+  const fromPlayer = onlineUsers.get(invitation.fromUserId);
+const toPlayer = onlineUsers.get(invitation.toUserId);
+
+if (fromPlayer) {
+  connectPlayerToGame(game.id, "white", fromPlayer.socket);
+  selectedGameBySocket.set(fromPlayer.socket, game.id);
+}
+
+if (toPlayer) {
+  connectPlayerToGame(game.id, "black", toPlayer.socket);
+  selectedGameBySocket.set(toPlayer.socket, game.id);
+}
+
+currentGameId = game.id;
+selectedGameBySocket.set(socket, game.id);
+sendGameState(game.id);
+}
+
+send(socket, {
+          type: "invitation_updated",
+          invitation
+        });
+
+        const sender = onlineUsers.get(invitation.fromUserId);
+
+        if (sender && sender.socket.readyState === WebSocket.OPEN) {
+          send(sender.socket, {
+            type: "invitations",
+            invitations: await getUserInvitations(invitation.fromUserId)
+          });
+        }
+
+        send(socket, {
+          type: "invitations",
+          invitations: await getUserInvitations(userId)
+        });
+      } catch (error) {
+        send(socket, {
+          type: "error",
+          message: error instanceof Error
+            ? error.message
+            : "Не удалось обработать приглашение."
+        });
+      }
+
+      return;
+    }
+
+    
+    
+
+    // ----------------------------------------------
+    // Переключение между партиями
+    // ----------------------------------------------
+
+    if (message.type === "cancel_invitation") {
+      if (typeof message.invitationId !== "string") {
+        send(socket, {
+          type: "error",
+          message: "Не указан номер приглашения."
+        });
+        return;
+      }
+
+      try {
+        const invitation = await cancelInvitation(
+          message.invitationId,
+          userId
+        );
+
+        send(socket, {
+          type: "invitation_updated",
+          invitation
+        });
+
+        const recipient = onlineUsers.get(invitation.toUserId);
+
+        if (recipient && recipient.socket.readyState === WebSocket.OPEN) {
+          send(recipient.socket, {
+            type: "invitations",
+            invitations: await getUserInvitations(invitation.toUserId)
+          });
+        }
+
+        send(socket, {
+          type: "invitations",
+          invitations: await getUserInvitations(userId)
+        });
+      } catch (error) {
+        send(socket, {
+          type: "error",
+          message: error instanceof Error
+            ? error.message
+            : "Не удалось отменить приглашение."
+        });
+      }
+
+      return;
+    }
+
+// ----------------------------------------------
+// Открытые заявки на игру
+// ----------------------------------------------
+
+if (message.type === "get_public_requests") {
+  await sendPublicRequests(socket, userId);
+  return;
+}
+
+if (message.type === "create_public_request") {
+  if (
+    typeof message.mode !== "string" ||
+    !["blitz", "correspondence"].includes(message.mode) ||
+    typeof message.duration !== "number"
+  ) {
+    send(socket, {
+      type: "error",
+      message: "Некорректные данные открытой заявки."
+    });
+    return;
+  }
+
+  try {
+    const request = await createPublicRequest(
+      userId,
+      message.mode as "blitz" | "correspondence",
+      message.duration
+    );
+
+    send(socket, {
+      type: "public_request_created",
+      request
+    });
+
+    await broadcastPublicRequests();
+  } catch (error) {
+    send(socket, {
+      type: "error",
+      message: error instanceof Error
+        ? error.message
+        : "Не удалось создать заявку."
+    });
+  }
+
+  return;
+}
+
+if (message.type === "join_public_request") {
+  if (typeof message.requestId !== "string") {
+    send(socket, {
+      type: "error",
+      message: "Не указана открытая заявка."
+    });
+    return;
+  }
+
+  try {
+    const availableRequests = await getPublicRequests(userId);
+    const targetRequest = availableRequests.find(
+      request => request.id === message.requestId
+    );
+
+    if (!targetRequest) {
+      throw new Error("Открытая заявка не найдена или уже недоступна.");
+    }
+
+    const owner = onlineUsers.get(targetRequest.fromUserId);
+
+    if (!owner || owner.socket.readyState !== WebSocket.OPEN) {
+      throw new Error("Автор заявки сейчас не в сети.");
+    }
+
+    const [ownerProfile, joiningProfile] = await Promise.all([
+      getProfile(targetRequest.fromUserId),
+      getProfile(userId)
+    ]);
+
+    if (!ownerProfile || !joiningProfile) {
+      throw new Error("Не удалось получить профили игроков.");
+    }
+
+    const request = await joinPublicRequest(
+      message.requestId,
+      userId
+    );
+
+    const game = await createManagedGame(
+      request.fromUserId,
+      userId,
+      ownerProfile.nickname,
+      joiningProfile.nickname,
+      request.mode,
+      request.duration
+    );
+
+    connectPlayerToGame(game.id, "white", owner.socket);
+    connectPlayerToGame(game.id, "black", socket);
+
+    selectedGameBySocket.set(owner.socket, game.id);
+    selectedGameBySocket.set(socket, game.id);
+    currentGameId = game.id;
+
+    sendGameState(game.id);
+
+    send(socket, {
+      type: "public_request_joined",
+      request
+    });
+
+    await broadcastPublicRequests();
+  } catch (error) {
+    send(socket, {
+      type: "error",
+      message: error instanceof Error
+        ? error.message
+        : "Не удалось присоединиться к заявке."
+    });
+  }
+
+  return;
+}
+
+if (message.type === "cancel_public_request") {
+  if (typeof message.requestId !== "string") {
+    send(socket, {
+      type: "error",
+      message: "Не указана заявка для отмены."
+    });
+    return;
+  }
+
+  try {
+    const request = await cancelPublicRequest(
+      message.requestId,
+      userId
+    );
+
+    send(socket, {
+      type: "public_request_cancelled",
+      request
+    });
+
+    await broadcastPublicRequests();
+  } catch (error) {
+    send(socket, {
+      type: "error",
+      message: error instanceof Error
+        ? error.message
+        : "Не удалось отменить заявку."
+    });
+  }
+
+  return;
+}
+
+    // ----------------------------------------------
+    // Отмена незапущенной партии
+    // ----------------------------------------------
+
+    if (message.type === "cancel_game") {
+      if (typeof message.gameId !== "string") {
+        send(socket, {
+          type: "error",
+          message: "Не указан номер партии."
+        });
+        return;
+      }
+
+      const draftGame = getManagedGame(message.gameId);
+
+      if (!draftGame || !getPlayerColor(draftGame, userId)) {
+        send(socket, {
+          type: "error",
+          message: "Партия не найдена или вы не являетесь её участником."
+        });
+        return;
+      }
+
+      if (draftGame.isActive) {
+        send(socket, {
+          type: "error",
+          message: "Уже начавшуюся партию отменить нельзя."
+        });
+        return;
+      }
+
+      const opponentId = draftGame.whitePlayerId === userId
+        ? draftGame.blackPlayerId
+        : draftGame.whitePlayerId;
+
+      const removed = await removeManagedGame(draftGame.id);
+
+      if (!removed) {
+        send(socket, {
+          type: "error",
+          message: "Не удалось отменить партию."
+        });
+        return;
+      }
+
+      removeGameConnections(draftGame.id);
+
+      if (currentGameId === draftGame.id) {
+        currentGameId = null;
+      }
+
+      const cancellationNotice = {
+        type: "game_cancelled",
+        gameId: draftGame.id,
+        message: "Партия отменена до начала."
+      };
+
+      send(socket, cancellationNotice);
+
+      const opponent = onlineUsers.get(opponentId);
+      if (opponent && opponent.socket.readyState === WebSocket.OPEN) {
+        send(opponent.socket, cancellationNotice);
+        sendMyGames(opponent.socket, opponentId);
+      }
+
+      sendMyGames(socket, userId);
+      return;
+    }
+
+    if (message.type === "select_game") {
+  if (typeof message.gameId !== "string") {
+    send(socket, {
+      type: "error",
+      message: "Не указан номер партии."
+    });
+    return;
+  }
+
+  const managedGame = getManagedGame(message.gameId);
+
+  if (!managedGame || !getPlayerColor(managedGame, userId)) {
+    send(socket, {
+      type: "error",
+      message: "Партия не найдена или вы не являетесь её участником."
+    });
+    return;
+  }
+
+  // Разрешаем открывать как активные, так и завершённые партии.
+  currentGameId = message.gameId;
+  selectedGameBySocket.set(socket, currentGameId);
+
+  sendGameStateToSocket(socket, currentGameId, userId);
+  return;
+}
+    // ----------------------------------------------
+    // Проверка выбранной партии
+    // ----------------------------------------------
+
+    const current = getCurrentManagedGame();
+
+    if (!current) {
+      send(socket, {
+        type: "error",
+        message: "Выберите партию или дождитесь приглашения."
+      });
+      return;
+    }
+
+    const { managedGame, color } = current;
+
+    // ----------------------------------------------
+    // История ходов
+    // ----------------------------------------------
+
+    if (message.type === "get_history") {
+      sendGameHistory(socket, managedGame.id, color);
+      return;
+    }
+
+    // ----------------------------------------------
+    // Управление активной партией
+    // ----------------------------------------------
+
+    const isGameAction = [
+      "resign",
+      "offer_draw",
+      "withdraw_draw_offer",
+      "accept_draw",
+      "decline_draw"
+    ].includes(String(message.type));
+
+    if (isGameAction) {
+      await withGameOperationLock(managedGame.id, async () => {
+        const currentManagedGame = getManagedGame(managedGame.id);
+
+        if (
+          !currentManagedGame ||
+          currentManagedGame.completedAt ||
+          currentManagedGame.state.winner
+        ) {
+          send(socket, {
+            type: "error",
+            action: message.type,
+            message: "Эта партия уже завершена."
+          });
+          return;
+        }
+
+        if (!currentManagedGame.isActive) {
+          send(socket, {
+            type: "error",
+            action: message.type,
+            message: "Управление результатом доступно после начала партии."
+          });
+          return;
+        }
+
+        const expired = await expireManagedGameIfNeeded(
+          currentManagedGame.id,
+          Date.now()
+        );
+
+        if (expired) {
+          await finalizeCompletedGame(currentManagedGame.id);
+          sendGameState(currentManagedGame.id);
+          await broadcastOnlinePlayers();
+          return;
+        }
+
+        switch (message.type) {
+          case "resign": {
+            const opponentColor: Color =
+              color === "white" ? "black" : "white";
+
+            await finishManagedGame(
+              currentManagedGame.id,
+              opponentColor,
+              "resignation"
+            );
+            await finalizeCompletedGame(currentManagedGame.id);
+            sendGameState(currentManagedGame.id);
+            await broadcastOnlinePlayers();
+            return;
+          }
+
+          case "offer_draw": {
+            if (currentManagedGame.drawOfferBy !== null) {
+              send(socket, {
+                type: "error",
+                action: "offer_draw",
+                message: "Предложение ничьей уже ожидает ответа."
+              });
+              return;
+            }
+
+            await setManagedGameDrawOffer(currentManagedGame.id, color);
+            sendGameState(currentManagedGame.id);
+            return;
+          }
+
+          case "withdraw_draw_offer": {
+            if (currentManagedGame.drawOfferBy !== color) {
+              send(socket, {
+                type: "error",
+                action: "withdraw_draw_offer",
+                message: "У вас нет действующего предложения ничьей."
+              });
+              return;
+            }
+
+            await setManagedGameDrawOffer(currentManagedGame.id, null);
+            sendGameState(currentManagedGame.id);
+            return;
+          }
+
+          case "decline_draw": {
+            if (
+              currentManagedGame.drawOfferBy === null ||
+              currentManagedGame.drawOfferBy === color
+            ) {
+              send(socket, {
+                type: "error",
+                action: "decline_draw",
+                message: "Нет предложения ничьей от соперника."
+              });
+              return;
+            }
+
+            const offerer = currentManagedGame.drawOfferBy;
+            await setManagedGameDrawOffer(currentManagedGame.id, null);
+            sendGameState(currentManagedGame.id);
+
+            const offererSocket = getGameConnection(
+              currentManagedGame.id,
+              offerer
+            );
+            if (offererSocket) {
+              send(offererSocket, {
+                type: "draw_offer_declined",
+                gameId: currentManagedGame.id
+              });
+            }
+            return;
+          }
+
+          case "accept_draw": {
+            if (
+              currentManagedGame.drawOfferBy === null ||
+              currentManagedGame.drawOfferBy === color
+            ) {
+              send(socket, {
+                type: "error",
+                action: "accept_draw",
+                message: "Нет предложения ничьей от соперника."
+              });
+              return;
+            }
+
+            await finishManagedGame(
+              currentManagedGame.id,
+              null,
+              "draw_agreed"
+            );
+            await finalizeCompletedGame(currentManagedGame.id);
+            sendGameState(currentManagedGame.id);
+            await broadcastOnlinePlayers();
+            return;
+          }
+        }
+      });
+
+      return;
+    }
+
+    // ----------------------------------------------
+    // Ход
+    // ----------------------------------------------
+
+    if (message.type !== "move") {
+      send(socket, {
+        type: "error",
+        message: "Неизвестная команда."
+      });
+      return;
+    }
+
+    // Не ставим в очередь ход, который был отправлен до наступления
+    // очереди игрока. Повторная проверка ниже защищает от гонок.
+    if (managedGame.state.currentTurn !== color) {
+      send(socket, {
+        type: "error",
+        action: "move",
+        message: "Сейчас ход другого игрока."
+      });
+      return;
+    }
+
+    const moveReceivedAt = Date.now();
+    pendingMoveCounts.set(
+      managedGame.id,
+      (pendingMoveCounts.get(managedGame.id) ?? 0) + 1
+    );
+
+    await withGameOperationLock(managedGame.id, async () => {
+      const pendingCount = pendingMoveCounts.get(managedGame.id) ?? 0;
+      if (pendingCount <= 1) {
+        pendingMoveCounts.delete(managedGame.id);
+      } else {
+        pendingMoveCounts.set(managedGame.id, pendingCount - 1);
+      }
+
+      const currentManagedGame = getManagedGame(managedGame.id);
+
+      if (
+        !currentManagedGame ||
+        currentManagedGame.completedAt ||
+        currentManagedGame.state.winner
+      ) {
+        send(socket, {
+          type: "error",
+          action: "move",
+          message: "Эта партия уже завершена или больше не существует."
+        });
+        return;
+      }
+
+      const game = currentManagedGame.state;
+
+      // Проверка флага выполняется внутри общей очереди партии.
+      // Пока обрабатывается ход, секундный таймер не может проверить
+      // часы на промежуточном состоянии доски.
+      const clockExpired = await expireManagedGameIfNeeded(
+        currentManagedGame.id,
+        moveReceivedAt
+      );
+
+      if (clockExpired) {
+        await completeManagedGame(currentManagedGame.id);
+        await finalizeCompletedGame(currentManagedGame.id);
+        sendGameState(currentManagedGame.id);
+        await broadcastOnlinePlayers();
+        return;
+      }
+
+      if (game.winner) {
+        send(socket, {
+          type: "error",
+          action: "move",
+          message: "Эта партия уже завершена."
+        });
+        return;
+      }
+
+      if (game.currentTurn !== color) {
+        send(socket, {
+          type: "error",
+          action: "move",
+          message: "Сейчас ход другого игрока."
+        });
+        return;
+      }
+
+      if (
+        !isPosition(message.from) ||
+        !isPosition(message.to)
+      ) {
+        send(socket, {
+          type: "error",
+          action: "move",
+          message: "Некорректные координаты."
+        });
+        return;
+      }
+
+      const piece = game.board[message.from.row][message.from.col];
+
+      if (!piece || piece.color !== color) {
+        send(socket, {
+          type: "error",
+          action: "move",
+          message: "Нельзя ходить чужой фигурой."
+        });
+        return;
+      }
+
+      const promotionValues = [
+        "queen",
+        "rook",
+        "bishop",
+        "knight"
+      ] as const;
+
+      if (
+        message.promotion !== undefined &&
+        !promotionValues.includes(
+          message.promotion as typeof promotionValues[number]
+        )
+      ) {
+        send(socket, {
+          type: "error",
+          action: "move",
+          message: "Недопустимый тип превращения пешки."
+        });
+        return;
+      }
+
+      const success = makeMove(
+        game,
+        message.from,
+        message.to,
+        message.promotion as
+          | typeof promotionValues[number]
+          | undefined
+      );
+
+      if (!success) {
+        send(socket, {
+          type: "error",
+          action: "move",
+          message: "Недопустимый ход."
+        });
+        return;
+      }
+
+      if (currentManagedGame.isActive) {
+        await advanceManagedGameClock(
+          currentManagedGame.id,
+          color,
+          moveReceivedAt
+        );
+      }
+
+      // Предложение действует до ответа или хода игрока,
+      // которому оно адресовано.
+      if (
+        currentManagedGame.drawOfferBy !== null &&
+        currentManagedGame.drawOfferBy !== color
+      ) {
+        const offererColor = currentManagedGame.drawOfferBy;
+        await setManagedGameDrawOffer(currentManagedGame.id, null);
+
+        const offererSocket = getGameConnection(
+          currentManagedGame.id,
+          offererColor
+        );
+        if (offererSocket) {
+          send(offererSocket, {
+            type: "draw_offer_expired",
+            gameId: currentManagedGame.id
+          });
+        }
+      }
+
+      await saveManagedGames();
+
+      // Черновая партия становится активной только после четырёх ходов.
+      // Первый отсчёт начинается после второго хода каждого игрока.
+      if (
+        !currentManagedGame.isActive &&
+        game.history.length >= 5
+      ) {
+        await activateManagedGame(currentManagedGame.id);
+      }
+
+      console.log(
+        `${currentManagedGame.id} ${color}: ` +
+        `${message.from.row},${message.from.col} -> ` +
+        `${message.to.row},${message.to.col}`
+      );
+
+      if (game.winner) {
+        const completed = await completeManagedGame(
+          currentManagedGame.id
+        );
+
+        if (completed) {
+          try {
+            await finalizeCompletedGame(currentManagedGame.id);
+          } catch (error) {
+            console.error("Не удалось записать результат партии:", error);
+            send(socket, {
+              type: "error",
+              message: "Партия завершена, но не удалось сохранить статистику. Сообщите об этой ошибке."
+            });
+          }
+        }
+      }
+
+      sendGameState(currentManagedGame.id);
+
+      if (game.winner) {
+        await broadcastOnlinePlayers();
+      }
+    });
+
+    return;
+  });
+
+  // ------------------------------------------------
+  // Отключение пользователя
+  // ------------------------------------------------
+
+  socket.on("close", async () => {
+    if (!userId) {
+      return;
+    }
+
+    const currentOnlineUser = onlineUsers.get(userId);
+
+    // Старое соединение не должно удалить состояние нового соединения
+    // того же аккаунта, если события close пришли не по порядку.
+    if (!currentOnlineUser || currentOnlineUser.socket !== socket) {
+      return;
+    }
+
+    console.log(`Отключился пользователь ${userId}`);
+
+    onlineUsers.delete(userId);
+
+    try {
+      const games = getPlayerManagedGames(userId);
+
+      for (const managedGame of games) {
+        if (!managedGame.isActive) {
+          const opponentId = managedGame.whitePlayerId === userId
+            ? managedGame.blackPlayerId
+            : managedGame.whitePlayerId;
+
+          const removed = await removeManagedGame(managedGame.id);
+
+          if (removed) {
+            removeGameConnections(managedGame.id);
+
+            const opponent = onlineUsers.get(opponentId);
+            if (opponent && opponent.socket.readyState === WebSocket.OPEN) {
+              send(opponent.socket, {
+                type: "game_cancelled",
+                gameId: managedGame.id,
+                message: "Соперник покинул партию до её начала."
+              });
+              sendMyGames(opponent.socket, opponentId);
+            }
+          }
+        } else {
+          // Активная партия сохраняется; отключается только соединение игрока.
+          const disconnectedColor = getPlayerColor(managedGame, userId);
+          const opponentColor: Color | null = disconnectedColor
+            ? (disconnectedColor === "white" ? "black" : "white")
+            : null;
+
+          disconnectPlayerFromGame(managedGame.id, socket);
+
+          if (opponentColor) {
+            const opponentSocket = getGameConnection(
+              managedGame.id,
+              opponentColor
+            );
+
+            if (opponentSocket) {
+              const disconnectedNickname = disconnectedColor === "white"
+                ? managedGame.whiteNickname
+                : managedGame.blackNickname;
+
+              send(opponentSocket, {
+                type: "opponent_connection",
+                gameId: managedGame.id,
+                status: "disconnected",
+                playerColor: disconnectedColor,
+                nickname: disconnectedNickname
+              });
+            }
+          }
+        }
+      }
+    } finally {
+      // Не разрешаем повторный вход, пока очистка старого соединения
+      // не завершена: иначе можно удалить черновую партию уже после входа.
+      activeUserIds.delete(userId);
+      await broadcastOnlinePlayers();
+    }
+  });
+
+  socket.on("error", (error) => {
+    console.log("Ошибка WebSocket:", error.message);
+  });
+});
+
+// --------------------------------------------------
+// Запуск сервера
+// --------------------------------------------------
+
+let clockCheckRunning = false;
+
+initializeGameManager()
+  .then(() => {
+    httpServer.listen(3000, () => {
+      console.log("Шахматный сервер запущен на порту 3000");
+
+      // Heartbeat обнаруживает оборванные сетевые соединения.
+      // После terminate срабатывает обычная очистка и клиент может войти снова.
+      setInterval(() => {
+        for (const socket of wss.clients) {
+          if (socket.readyState !== WebSocket.OPEN) {
+            socket.terminate();
+            continue;
+          }
+
+          if (!aliveSockets.has(socket)) {
+            socket.terminate();
+            continue;
+          }
+
+          aliveSockets.delete(socket);
+          socket.ping();
+        }
+      }, 30_000);
+
+      setInterval(async () => {
+        if (clockCheckRunning) return;
+        clockCheckRunning = true;
+
+        try {
+          for (const listedGame of getAllManagedGames()) {
+            await withGameOperationLock(listedGame.id, async () => {
+              // Если ход уже пришёл и ждёт своей очереди, не объявляем
+              // поражение по таймеру раньше обработки этого хода.
+              if ((pendingMoveCounts.get(listedGame.id) ?? 0) > 0) {
+                return;
+              }
+
+              const managedGame = getManagedGame(listedGame.id);
+              if (
+                !managedGame ||
+                !managedGame.isActive ||
+                managedGame.completedAt
+              ) {
+                return;
+              }
+
+              const timeoutCheckAt = Date.now();
+              const expired = await expireManagedGameIfNeeded(
+                managedGame.id,
+                timeoutCheckAt
+              );
+
+              if (expired) {
+                await completeManagedGame(managedGame.id);
+                await finalizeCompletedGame(managedGame.id);
+                sendGameState(managedGame.id);
+                await broadcastOnlinePlayers();
+              } else {
+                sendGameClock(managedGame.id);
+              }
+            });
+          }
+        } catch (error) {
+          console.error("Ошибка обновления игровых часов:", error);
+        } finally {
+          clockCheckRunning = false;
+        }
+      }, 1000);
+    });
+  })
+  .catch((error) => {
+    console.error("Не удалось восстановить партии:", error);
+    process.exitCode = 1;
+  });

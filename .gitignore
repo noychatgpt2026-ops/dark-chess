@@ -1,0 +1,40 @@
+﻿# Node.js
+node_modules/
+npm-debug.log*
+yarn-debug.log*
+pnpm-debug.log*
+
+# Environment and secrets
+.env
+.env.*
+!.env.example
+*.pem
+*.key
+*.p12
+*.pfx
+*.jks
+*.keystore
+key.properties
+
+# Flutter / Dart
+.dart_tool/
+.flutter-plugins
+.flutter-plugins-dependencies
+.packages
+.pub-cache/
+build/
+
+# IDE and system files
+.idea/
+.vscode/
+.DS_Store
+Thumbs.db
+*.log
+
+# Local databases and temporary data
+*.db
+*.sqlite
+*.sqlite3
+tmp/
+temp/
+**/backups/

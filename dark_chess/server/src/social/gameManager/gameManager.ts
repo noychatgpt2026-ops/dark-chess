@@ -1,0 +1,464 @@
+
+import { randomUUID } from "node:crypto";
+
+import {
+  createGame,
+  GameState
+} from "../../engine/game";
+
+import { Color } from "../../engine/board";
+import { GameMode } from "../statistics";
+
+import {
+  loadActiveGames,
+  saveActiveGames
+} from "./gameStorage";
+
+export type GameCompletionReason =
+  | "king_captured"
+  | "resignation"
+  | "draw_agreed"
+  | "timeout";
+
+export interface ManagedGame {
+  id: string;
+  mode: GameMode;
+  duration: number;
+
+  whitePlayerId: string;
+  blackPlayerId: string;
+
+  whiteNickname: string;
+  blackNickname: string;
+
+  state: GameState;
+
+  createdAt: string;
+  isActive: boolean;
+  startedAt: string | null;
+  completedAt: string | null;
+  completionReason: GameCompletionReason | null;
+  drawOfferBy: Color | null;
+
+  whiteTimeRemainingMs: number;
+  blackTimeRemainingMs: number;
+  turnStartedAt: string | null;
+}
+
+export interface ManagedGameClock {
+  whiteTimeRemainingMs: number;
+  blackTimeRemainingMs: number;
+  currentTurn: Color;
+  isRunning: boolean;
+  serverTime: string;
+}
+
+function durationToMilliseconds(mode: GameMode, duration: number): number {
+  return duration * (mode === "blitz" ? 60_000 : 86_400_000);
+}
+
+function getClockValues(game: ManagedGame, now: number) {
+  let white = game.whiteTimeRemainingMs;
+  let black = game.blackTimeRemainingMs;
+
+  if (game.isActive && !game.completedAt && !game.state.winner && game.turnStartedAt) {
+    const started = Date.parse(game.turnStartedAt);
+    const elapsed = Number.isFinite(started) ? Math.max(0, now - started) : 0;
+
+    if (game.state.currentTurn === "white") {
+      white = Math.max(0, white - elapsed);
+    } else {
+      black = Math.max(0, black - elapsed);
+    }
+  }
+
+  return {
+    whiteTimeRemainingMs: Math.max(0, white),
+    blackTimeRemainingMs: Math.max(0, black)
+  };
+}
+
+const games = new Map<string, ManagedGame>();
+
+let initialized = false;
+let mutationQueue: Promise<void> = Promise.resolve();
+
+function withMutationLock<T>(
+  operation: () => Promise<T>
+): Promise<T> {
+  const result = mutationQueue.then(operation, operation);
+
+  mutationQueue = result.then(
+    () => undefined,
+    () => undefined
+  );
+
+  return result;
+}
+
+async function persistGames(): Promise<void> {
+  await saveActiveGames(Array.from(games.values()));
+}
+
+export async function initializeGameManager(): Promise<void> {
+  await withMutationLock(async () => {
+    if (initialized) return;
+
+    const savedGames = await loadActiveGames();
+
+    games.clear();
+
+    for (const savedGame of savedGames) {
+      if (savedGame.completedAt) continue;
+
+      // Совместимость с партиями, сохранёнными старой версией.
+      const legacyGame = savedGame as ManagedGame & {
+        createdAt?: string;
+        isActive?: boolean;
+      };
+
+      const createdAt =
+        legacyGame.createdAt ??
+        legacyGame.startedAt ??
+        new Date().toISOString();
+
+      const isActive =
+        typeof legacyGame.isActive === "boolean"
+          ? legacyGame.isActive
+          : (legacyGame.state?.history?.length ?? 0) >= 5;
+
+      const durationMs = durationToMilliseconds(
+        legacyGame.mode,
+        legacyGame.duration
+      );
+
+      const game: ManagedGame = {
+        ...legacyGame,
+        createdAt,
+        isActive,
+        startedAt: isActive
+          ? legacyGame.startedAt ?? createdAt
+          : null,
+        completionReason:
+          legacyGame.completionReason ??
+          (legacyGame.completedAt
+            ? (legacyGame.state?.winner ? "king_captured" : null)
+            : null),
+        drawOfferBy: legacyGame.drawOfferBy ?? null,
+        whiteTimeRemainingMs:
+          typeof legacyGame.whiteTimeRemainingMs === "number"
+            ? legacyGame.whiteTimeRemainingMs
+            : durationMs,
+        blackTimeRemainingMs:
+          typeof legacyGame.blackTimeRemainingMs === "number"
+            ? legacyGame.blackTimeRemainingMs
+            : durationMs,
+        turnStartedAt: isActive
+          ? legacyGame.turnStartedAt ?? new Date().toISOString()
+          : null
+      };
+
+      games.set(game.id, game);
+    }
+
+    initialized = true;
+
+    await persistGames();
+  });
+}
+
+export async function createManagedGame(
+  whitePlayerId: string,
+  blackPlayerId: string,
+  whiteNickname: string,
+  blackNickname: string,
+  mode: GameMode,
+  duration: number
+): Promise<ManagedGame> {
+  return withMutationLock(async () => {
+    if (!initialized) {
+      throw new Error("Менеджер партий не инициализирован.");
+    }
+
+    if (whitePlayerId === blackPlayerId) {
+      throw new Error("Нельзя играть самому с собой.");
+    }
+
+    const now = new Date().toISOString();
+    const id = randomUUID();
+
+    const game: ManagedGame = {
+      id,
+      mode,
+      duration,
+      whitePlayerId,
+      blackPlayerId,
+      whiteNickname,
+      blackNickname,
+      state: createGame(),
+      createdAt: now,
+      isActive: false,
+      startedAt: null,
+      completedAt: null,
+      completionReason: null,
+      drawOfferBy: null,
+      whiteTimeRemainingMs: durationToMilliseconds(mode, duration),
+      blackTimeRemainingMs: durationToMilliseconds(mode, duration),
+      turnStartedAt: null
+    };
+
+    games.set(id, game);
+
+    try {
+      await persistGames();
+    } catch (error) {
+      games.delete(id);
+      throw error;
+    }
+
+    return game;
+  });
+}
+
+/**
+ * Активирует партию после двух ходов каждого игрока.
+ * Начальная позиция занимает history[0], поэтому history.length >= 5
+ * означает, что оба игрока сделали по два хода.
+ */
+export async function activateManagedGame(
+  gameId: string
+): Promise<ManagedGame | null> {
+  return withMutationLock(async () => {
+    const game = games.get(gameId);
+
+    if (!game || game.completedAt || game.isActive) {
+      return game ?? null;
+    }
+
+    if (game.state.history.length < 5) {
+      return game;
+    }
+
+    const now = new Date().toISOString();
+    game.isActive = true;
+    game.startedAt = now;
+    game.turnStartedAt = now;
+
+    await persistGames();
+
+    return game;
+  });
+}
+
+export function getManagedGameClock(
+  gameId: string,
+  now = Date.now()
+): ManagedGameClock | null {
+  const game = games.get(gameId);
+  if (!game) return null;
+
+  return {
+    ...getClockValues(game, now),
+    currentTurn: game.state.currentTurn,
+    isRunning:
+      game.isActive &&
+      !game.completedAt &&
+      !game.state.winner &&
+      game.turnStartedAt !== null,
+    serverTime: new Date(now).toISOString()
+  };
+}
+
+/**
+ * Списывает время завершившегося хода и запускает часы следующего игрока.
+ * Вызывается только после принятого сервером хода.
+ */
+export async function advanceManagedGameClock(
+  gameId: string,
+  moverColor: Color,
+  now = Date.now()
+): Promise<ManagedGame | null> {
+  return withMutationLock(async () => {
+    const game = games.get(gameId);
+    if (!game || !game.isActive || game.completedAt || game.state.winner) {
+      return game ?? null;
+    }
+
+    const started = game.turnStartedAt
+      ? Date.parse(game.turnStartedAt)
+      : now;
+    const elapsed = Number.isFinite(started)
+      ? Math.max(0, now - started)
+      : 0;
+
+    if (moverColor === "white") {
+      game.whiteTimeRemainingMs = Math.max(
+        0,
+        game.whiteTimeRemainingMs - elapsed
+      );
+    } else {
+      game.blackTimeRemainingMs = Math.max(
+        0,
+        game.blackTimeRemainingMs - elapsed
+      );
+    }
+
+    game.turnStartedAt = new Date(now).toISOString();
+    await persistGames();
+    return game;
+  });
+}
+
+/**
+ * Проверяет истечение времени независимо от подключения игроков.
+ * При флаге победителем становится соперник текущего игрока.
+ */
+export async function expireManagedGameIfNeeded(
+  gameId: string,
+  now = Date.now()
+): Promise<boolean> {
+  return withMutationLock(async () => {
+    const game = games.get(gameId);
+    if (
+      !game ||
+      !game.isActive ||
+      game.completedAt ||
+      game.state.winner ||
+      !game.turnStartedAt
+    ) {
+      return false;
+    }
+
+    const started = Date.parse(game.turnStartedAt);
+    const elapsed = Number.isFinite(started)
+      ? Math.max(0, now - started)
+      : 0;
+    const remaining = game.state.currentTurn === "white"
+      ? game.whiteTimeRemainingMs
+      : game.blackTimeRemainingMs;
+
+    if (elapsed < remaining) return false;
+
+    if (game.state.currentTurn === "white") {
+      game.whiteTimeRemainingMs = 0;
+      game.state.winner = "black";
+    } else {
+      game.blackTimeRemainingMs = 0;
+      game.state.winner = "white";
+    }
+
+    game.turnStartedAt = null;
+    game.completedAt = new Date(now).toISOString();
+    game.completionReason = "timeout";
+    game.drawOfferBy = null;
+    await persistGames();
+    return true;
+  });
+}
+
+export function getManagedGame(
+  gameId: string
+): ManagedGame | null {
+  return games.get(gameId) ?? null;
+}
+
+export function getPlayerManagedGames(
+  userId: string
+): ManagedGame[] {
+  return Array.from(games.values()).filter(game =>
+    game.whitePlayerId === userId ||
+    game.blackPlayerId === userId
+  );
+}
+
+export function getPlayerColor(
+  game: ManagedGame,
+  userId: string
+): Color | null {
+  if (game.whitePlayerId === userId) return "white";
+  if (game.blackPlayerId === userId) return "black";
+
+  return null;
+}
+
+export async function completeManagedGame(
+  gameId: string,
+  reason: GameCompletionReason = "king_captured"
+): Promise<ManagedGame | null> {
+  return withMutationLock(async () => {
+    const game = games.get(gameId);
+
+    if (!game || !game.state.winner) {
+      return null;
+    }
+
+    if (!game.completedAt) {
+      game.completedAt = new Date().toISOString();
+      game.turnStartedAt = null;
+      game.completionReason = reason;
+      game.drawOfferBy = null;
+      await persistGames();
+    }
+
+    return game;
+  });
+}
+
+export async function finishManagedGame(
+  gameId: string,
+  winner: Color | null,
+  reason: GameCompletionReason
+): Promise<ManagedGame | null> {
+  return withMutationLock(async () => {
+    const game = games.get(gameId);
+
+    if (!game || game.completedAt) {
+      return null;
+    }
+
+    game.state.winner = winner;
+    game.completedAt = new Date().toISOString();
+    game.turnStartedAt = null;
+    game.completionReason = reason;
+    game.drawOfferBy = null;
+
+    await persistGames();
+    return game;
+  });
+}
+
+export async function setManagedGameDrawOffer(
+  gameId: string,
+  offerBy: Color | null
+): Promise<ManagedGame | null> {
+  return withMutationLock(async () => {
+    const game = games.get(gameId);
+    if (!game || game.completedAt) return null;
+
+    game.drawOfferBy = offerBy;
+    await persistGames();
+    return game;
+  });
+}
+
+export async function saveManagedGames(): Promise<void> {
+  await withMutationLock(persistGames);
+}
+
+export async function removeManagedGame(
+  gameId: string
+): Promise<boolean> {
+  return withMutationLock(async () => {
+    const removed = games.delete(gameId);
+
+    if (removed) {
+      await persistGames();
+    }
+
+    return removed;
+  });
+}
+
+export function getAllManagedGames(): ManagedGame[] {
+  return Array.from(games.values());
+}
