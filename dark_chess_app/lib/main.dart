@@ -2293,7 +2293,7 @@ void showInvitationDialog() {
           'row': toRow,
           'col': toCol,
         },
-        if (promotion case final promotionValue?) 'promotion': promotionValue,
+        'promotion': ?promotion,
       });
     } catch (error) {
       if (!mounted) return;
