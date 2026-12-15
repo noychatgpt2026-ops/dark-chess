@@ -582,6 +582,10 @@ function sendGameState(gameId: string) {
       currentTurn: game.currentTurn,
       winner: game.winner,
       completedAt: managedGame.completedAt,
+      draftExpiresAt: managedGame.draftExpiresAt,
+      draftRemainingMs: managedGame.isActive
+        ? null
+        : Math.max(0, Date.parse(managedGame.draftExpiresAt) - Date.now()),
       completionReason: managedGame.completionReason,
       drawOfferBy: managedGame.drawOfferBy,
       isActive: managedGame.isActive,
@@ -662,6 +666,10 @@ async function sendGameStateToSocket(
       currentTurn: managedGame.state.currentTurn,
       winner: managedGame.state.winner,
       completedAt: managedGame.completedAt,
+      draftExpiresAt: managedGame.draftExpiresAt,
+      draftRemainingMs: color && !managedGame.isActive
+        ? Math.max(0, Date.parse(managedGame.draftExpiresAt) - Date.now())
+        : null,
       completionReason: managedGame.completionReason,
       drawOfferBy: color ? managedGame.drawOfferBy : null,
       isActive: color ? managedGame.isActive : false,
@@ -2687,11 +2695,42 @@ initializeGameManager()
               }
 
               const managedGame = getManagedGame(listedGame.id);
+              if (!managedGame || managedGame.completedAt) {
+                return;
+              }
+
+              // Срок черновика идёт независимо от присутствия игроков и
+              // не связан со сроком жизни приглашения/открытой заявки.
               if (
-                !managedGame ||
-                !managedGame.isActive ||
-                managedGame.completedAt
+                !managedGame.isActive &&
+                Date.parse(managedGame.draftExpiresAt) <= Date.now()
               ) {
+                const expiredDraftId = managedGame.id;
+                const players = [
+                  { color: "white" as const, id: managedGame.whitePlayerId },
+                  { color: "black" as const, id: managedGame.blackPlayerId }
+                ];
+                await removeManagedGame(expiredDraftId);
+                plannedMoves.delete(expiredDraftId);
+                for (const player of players) {
+                  const playerSocket = getGameConnection(
+                    expiredDraftId,
+                    player.color
+                  );
+                  if (playerSocket) {
+                    send(playerSocket, {
+                      type: "game_cancelled",
+                      gameId: expiredDraftId,
+                      message: "Срок черновика истёк. Партия удалена."
+                    });
+                    sendMyGames(playerSocket, player.id);
+                  }
+                }
+                removeGameConnections(expiredDraftId);
+                return;
+              }
+
+              if (!managedGame.isActive) {
                 return;
               }
 
