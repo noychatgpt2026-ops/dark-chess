@@ -318,22 +318,14 @@ async function run(): Promise<void> {
     const whiteAfterBlockingMove = await white.waitFor(
       message => message.type === "game_state" &&
         message.gameId === gameId &&
-        message.historyLength >= 6,
+        message.historyLength >= 6 &&
+        message.currentTurn === "black",
       "white pawn occupies the planned destination"
     );
     const blackPremoveCancellation = await black.waitFor(
       message => message.type === "premove_cancelled" &&
         message.gameId === gameId,
       "server cancels premove invalidated by opponent move"
-    );
-    console.log(
-      "DEBUG premove cancellation state:",
-      JSON.stringify({
-        d5: whiteAfterBlockingMove.board?.[3]?.[3],
-        currentTurn: whiteAfterBlockingMove.currentTurn,
-        historyLength: whiteAfterBlockingMove.historyLength,
-        reason: blackPremoveCancellation.reason
-      })
     );
     assert(
       whiteAfterBlockingMove.board?.[3]?.[3]?.type === "pawn" &&
