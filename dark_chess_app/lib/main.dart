@@ -293,7 +293,9 @@ class _ChessHomePageState extends State<ChessHomePage>
         (_) => List<dynamic>.filled(8, null),
       );
       firstBoard[7][4] = {'type': 'king', 'color': 'white'};
+      firstBoard[7][0] = {'type': 'rook', 'color': 'white'};
       firstBoard[0][4] = {'type': 'king', 'color': 'black'};
+      firstBoard[0][0] = {'type': 'rook', 'color': 'black'};
 
       final secondBoard = List.generate(
         8,
