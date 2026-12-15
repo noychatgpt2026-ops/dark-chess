@@ -30,6 +30,17 @@ async function run(): Promise<void> {
       1
     );
 
+    const blitzRequest = await requests.createPublicRequest(
+      "blitz-request-owner",
+      "blitz",
+      5
+    );
+    assert(
+      Date.parse(blitzRequest.expiresAt ?? "") -
+        Date.parse(blitzRequest.createdAt) === 5 * 60_000,
+      "Блиц-заявка получает TTL, равный выбранному времени всей партии"
+    );
+
     const expiry = Date.parse(request.expiresAt ?? "");
     const created = Date.parse(request.createdAt);
     assert(
