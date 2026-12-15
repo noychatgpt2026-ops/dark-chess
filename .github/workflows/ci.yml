@@ -50,6 +50,24 @@ jobs:
         run: npm ci
       - name: Type-check
         run: npx tsc --noEmit
+      - name: Test chess movement and game rules
+        run: |
+          npx tsx test-moves.ts
+          npx tsx test-pawns-king.ts
+          npx tsx test-game-rules.ts
+          npx tsx test-castling.ts
+          npx tsx test-promotion.ts
+      - name: Test fog of war and visibility blockers
+        run: |
+          npx tsx test-fog.ts
+          npx tsx test-fog-move.ts
+          npx tsx test-fog-pawn.ts
+          npx tsx test-all-visibility.ts
+          npx tsx test-blockers.ts
+      - name: Test move history and visibility
+        run: |
+          npx tsx test-history.ts
+          npx tsx test-history-visibility.ts
       - name: Test clock calculations and timeout handling
         run: npx tsx server/src/social/gameManager/test-gameClock.ts
       - name: Test game manager and draft activation
