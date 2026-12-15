@@ -283,7 +283,8 @@ export function canMakeMove(
     currentTurn: piece.color,
     winner: game.winner,
     castlingRights: copyCastlingRights(game.castlingRights),
-    history: game.history
+    // Проверочный ход не должен добавлять запись в историю настоящей партии.
+    history: [...game.history]
   };
   return makeMove(simulatedGame, from, to, promotion);
 }
