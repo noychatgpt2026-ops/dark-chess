@@ -76,6 +76,8 @@ class _ChessHomePageState extends State<ChessHomePage>
 
   // Список партий пользователя, полученный от сервера.
   List<Map<String, dynamic>> myGames = [];
+  List<Map<String, dynamic>> allGames = [];
+  String gamesTableTab = 'my';
 
   // ID партии, которую пользователь сейчас просматривает.
   String? currentGameId;
@@ -530,7 +532,7 @@ class _ChessHomePageState extends State<ChessHomePage>
 
   void requestMyGames() {
     if (!isAuthenticated) return;
-    sendMessage({'type': 'get_my_games'});
+    sendMessage({'type': 'get_game_tables'});
   }
 
   void selectGame(String gameId) {
@@ -775,11 +777,25 @@ class _ChessHomePageState extends State<ChessHomePage>
             currentUserId = message['userId']?.toString();
             connectionStatus = 'Аккаунт подтверждён';
             errorMessage = '';
+            sendMessage({'type': 'get_game_tables'});
             break;
 
           case 'lobby':
             connectionStatus =
                 message['message']?.toString() ?? 'Вы в сети.';
+            break;
+
+          case 'game_tables':
+            final receivedMine = message['myGames'];
+            final receivedAll = message['allGames'];
+            myGames = receivedMine is List
+                ? receivedMine.whereType<Map>()
+                    .map((item) => Map<String, dynamic>.from(item)).toList()
+                : [];
+            allGames = receivedAll is List
+                ? receivedAll.whereType<Map>()
+                    .map((item) => Map<String, dynamic>.from(item)).toList()
+                : [];
             break;
 
           case 'my_games':
@@ -3572,91 +3588,164 @@ void showInvitationDialog() {
     );
   }
 
-  Widget buildMyGamesList({
-    required double width,
-    required bool onlyMyTurn,
-  }) {
-    final games = onlyMyTurn
-        ? gamesWhereMyTurn
-        : myGames.where((game) {
-            return game['completedAt'] == null &&
-                game['winner'] == null;
-          }).toList();
+  String gameDateLabel(dynamic value) {
+    final date = DateTime.tryParse(value?.toString() ?? '')?.toLocal();
+    if (date == null) return '—';
+    return '${date.day.toString().padLeft(2, '0')}.${date.month.toString().padLeft(2, '0')}.${date.year} '
+        '${date.hour.toString().padLeft(2, '0')}:${date.minute.toString().padLeft(2, '0')}';
+  }
 
+  String gameDurationLabel(dynamic value) {
+    final ms = (value as num?)?.toInt() ?? 0;
+    if (ms <= 0) return '—';
+    final seconds = ms ~/ 1000;
+    if (seconds >= 86400) return '${seconds ~/ 86400} д';
+    if (seconds >= 3600) return '${seconds ~/ 3600} ч';
+    if (seconds >= 60) return '${seconds ~/ 60} мин';
+    return '$seconds с';
+  }
+
+  Widget buildGamesTable(double width) {
+    final games = gamesTableTab == 'my' ? myGames : allGames;
     if (games.isEmpty) {
-      if (onlyMyTurn) return const SizedBox.shrink();
-
       return Container(
         width: width,
         padding: const EdgeInsets.all(18),
         decoration: BoxDecoration(
           color: const Color(0xFF1B242E),
           borderRadius: BorderRadius.circular(12),
-          border: Border.all(
-            color: const Color(0xFF344650),
-          ),
+          border: Border.all(color: const Color(0xFF344650)),
         ),
-        child: const Column(
-          children: [
-            Icon(
-              Icons.sports_esports_outlined,
-              size: 35,
-              color: Colors.white38,
-            ),
-            SizedBox(height: 10),
-            Text(
-              'У вас пока нет активных партий.',
-              textAlign: TextAlign.center,
-              style: TextStyle(color: Colors.white70),
-            ),
-            SizedBox(height: 5),
-            Text(
-              'Когда вы примете приглашение или начнёте партию, '
-              'она появится здесь.',
-              textAlign: TextAlign.center,
-              style: TextStyle(
-                color: Colors.white38,
-                fontSize: 12,
-              ),
-            ),
-          ],
+        child: const Text(
+          'Пока нет партий для отображения.',
+          textAlign: TextAlign.center,
+          style: TextStyle(color: Colors.white70),
         ),
       );
     }
 
     return Container(
       width: width,
-      padding: const EdgeInsets.all(12),
+      padding: const EdgeInsets.all(8),
       decoration: BoxDecoration(
         color: const Color(0xFF1B242E),
         borderRadius: BorderRadius.circular(12),
-        border: Border.all(
-          color: const Color(0xFF344650),
+        border: Border.all(color: const Color(0xFF344650)),
+      ),
+      child: SingleChildScrollView(
+        scrollDirection: Axis.horizontal,
+        child: DataTable(
+          columnSpacing: 18,
+          headingRowHeight: 42,
+          dataRowMinHeight: 48,
+          dataRowMaxHeight: 58,
+          columns: const [
+            DataColumn(label: Text('Цвет')),
+            DataColumn(label: Text('Дата / время')),
+            DataColumn(label: Text('Игроки')),
+            DataColumn(label: Text('Режим')),
+            DataColumn(label: Text('Результат')),
+            DataColumn(label: Text('Победитель')),
+            DataColumn(label: Text('Длительность')),
+            DataColumn(label: Text('Статус')),
+          ],
+          rows: games.map((game) {
+            final gameId = game['gameId']?.toString() ?? '';
+            final color = game['color']?.toString();
+            final isSelected = gameId == currentGameId;
+            final isFinished = game['completedAt'] != null ||
+                game['winner'] != null;
+            final canOpen = !isFinished &&
+                game['color'] == null
+                ? false
+                : true;
+            final players = '${game['whiteNickname'] ?? 'Игрок'} — '
+                '${game['blackNickname'] ?? 'Игрок'}';
+            final mode = game['mode'] == 'blitz' ? 'Блиц' : 'Заочная';
+            final duration = gameDurationLabel(game['elapsedMs']);
+            final result = game['result']?.toString() ?? '—';
+            final winnerName = game['winnerNickname']?.toString() ?? '—';
+            final status = game['status']?.toString() ?? '—';
+
+            return DataRow(
+              selected: isSelected,
+              onSelectChanged: canOpen && gameId.isNotEmpty && !isSelected
+                  ? (_) => selectGame(gameId)
+                  : null,
+              cells: [
+                DataCell(Text(
+                  color == 'white' ? '♙' : color == 'black' ? '♟' : '—',
+                  style: TextStyle(
+                    fontSize: 22,
+                    color: color == 'white' ? Colors.white : Colors.white70,
+                  ),
+                )),
+                DataCell(Text(gameDateLabel(game['createdAt']))),
+                DataCell(Text(players)),
+                DataCell(Text(mode)),
+                DataCell(Text(result)),
+                DataCell(Text(winnerName)),
+                DataCell(Text(duration)),
+                DataCell(Text(status)),
+              ],
+            );
+          }).toList(),
         ),
       ),
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.stretch,
-        children: [
-          Text(
-            onlyMyTurn
-                ? 'ВАШ ХОД В ДРУГИХ ПАРТИЯХ'
-                : 'ВАШИ АКТИВНЫЕ ПАРТИИ',
-            style: const TextStyle(
-              fontSize: 12,
-              letterSpacing: 1.3,
-              color: Colors.white54,
-              fontWeight: FontWeight.bold,
+    );
+  }
+
+  Widget buildMyGamesList({
+    required double width,
+    required bool onlyMyTurn,
+  }) {
+    if (onlyMyTurn) {
+      final games = gamesWhereMyTurn;
+      if (games.isEmpty) return const SizedBox.shrink();
+      return Container(
+        width: width,
+        padding: const EdgeInsets.all(12),
+        decoration: BoxDecoration(
+          color: const Color(0xFF1B242E),
+          borderRadius: BorderRadius.circular(12),
+          border: Border.all(color: const Color(0xFF344650)),
+        ),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: [
+            const Text(
+              'ВАШ ХОД В ДРУГИХ ПАРТИЯХ',
+              style: TextStyle(
+                fontSize: 12,
+                letterSpacing: 1.3,
+                color: Colors.white54,
+                fontWeight: FontWeight.bold,
+              ),
             ),
-          ),
-          const SizedBox(height: 8),
-          ...games.map((game) {
-            return buildGameCard(
-              game,
-              compact: onlyMyTurn,
-            );
-          }),
-        ],
-      ),
+            const SizedBox(height: 8),
+            ...games.map((game) => buildGameCard(game, compact: true)),
+          ],
+        ),
+      );
+    }
+
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        SegmentedButton<String>(
+          segments: const [
+            ButtonSegment(value: 'my', label: Text('Мои')),
+            ButtonSegment(value: 'all', label: Text('Все')),
+          ],
+          selected: {gamesTableTab},
+          onSelectionChanged: (selection) {
+            setState(() => gamesTableTab = selection.first);
+            if (gamesTableTab == 'all' && allGames.isEmpty) requestMyGames();
+          },
+        ),
+        const SizedBox(height: 10),
+        buildGamesTable(width),
+      ],
     );
   }
 
