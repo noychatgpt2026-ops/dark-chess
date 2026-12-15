@@ -48,6 +48,7 @@ class _ChessHomePageState extends State<ChessHomePage>
   bool isDisposing = false;
   bool movePending = false;
   bool promotionPending = false;
+  Map<String, dynamic>? plannedPremove;
   Map<String, dynamic>? moveAnimation;
   int moveAnimationSequence = 0;
 
@@ -536,6 +537,7 @@ class _ChessHomePageState extends State<ChessHomePage>
   }
 
   void selectGame(String gameId) {
+    plannedPremove = null;
     if (!isAuthenticated || channel == null) return;
     if (gameId == currentGameId) return;
 
@@ -877,6 +879,40 @@ class _ChessHomePageState extends State<ChessHomePage>
             connectionStatus = 'Партия отменена';
             break;
 
+          case 'premove_set':
+            if (message['gameId']?.toString() == currentGameId) {
+              setState(() {
+                plannedPremove = {
+                  'from': Map<String, dynamic>.from(message['from'] as Map),
+                  'to': Map<String, dynamic>.from(message['to'] as Map),
+                  'piece': Map<String, dynamic>.from(message['piece'] as Map),
+                };
+                selectedRow = null;
+                selectedCol = null;
+                highlightedSquares.clear();
+                errorMessage = 'Ход заранее запланирован.';
+              });
+            }
+            break;
+
+          case 'premove_cancelled':
+            if (message['gameId']?.toString() == currentGameId) {
+              setState(() {
+                plannedPremove = null;
+                errorMessage = message['reason']?.toString() ?? 'План хода отменён.';
+              });
+            }
+            break;
+
+          case 'premove_executed':
+            if (message['gameId']?.toString() == currentGameId) {
+              setState(() {
+                plannedPremove = null;
+                errorMessage = 'Запланированный ход выполнен.';
+              });
+            }
+            break;
+
           case 'game_state':
             final previousGameId = currentGameId;
             final previousHistoryLength = historyLength;
@@ -897,6 +933,10 @@ class _ChessHomePageState extends State<ChessHomePage>
             }
 
             if (incomingGameId != currentGameId) break;
+
+            if (previousGameId != incomingGameId) {
+              plannedPremove = null;
+            }
 
             playerColor = message['color']?.toString();
             currentTurn = message['currentTurn']?.toString() ?? 'white';
@@ -2490,6 +2530,17 @@ void showInvitationDialog() {
     );
   }
 
+  void cancelPlannedMove() {
+    if (plannedPremove == null || currentGameId == null) return;
+    sendMessage({
+      'type': 'cancel_premove',
+      'gameId': currentGameId,
+    });
+    setState(() {
+      plannedPremove = null;
+    });
+  }
+
   void sendMove(
     int fromRow,
     int fromCol,
@@ -2508,6 +2559,8 @@ void showInvitationDialog() {
     }
 
     if (movePending || promotionPending) return;
+
+    if (plannedPremove != null) cancelPlannedMove();
 
     if (isReviewing) {
       setState(() {
@@ -2604,6 +2657,13 @@ void showInvitationDialog() {
   Future<void> onSquareTap(int row, int col) async {
     if (promotionPending || currentGameReadOnly) return;
 
+    if (plannedPremove != null) {
+      cancelPlannedMove();
+      selectedRow = null;
+      selectedCol = null;
+      highlightedSquares.clear();
+    }
+
     if (playerColor == null ||
         gameCompleted ||
         shownWinner != null ||
@@ -2640,6 +2700,38 @@ void showInvitationDialog() {
 
     final fromRow = selectedRow!;
     final fromCol = selectedCol!;
+
+    if (currentTurn != playerColor) {
+      final plannedPiece = board[fromRow][fromCol];
+      if (plannedPiece == null) return;
+
+      String? plannedPromotion;
+      if (plannedPiece['type'] == 'pawn') {
+        final promotionRow = playerColor == 'white' ? 0 : 7;
+        if (row == promotionRow) {
+          setState(() => promotionPending = true);
+          plannedPromotion = await choosePromotion(playerColor!);
+          if (!mounted) return;
+          setState(() => promotionPending = false);
+          if (plannedPromotion == null) return;
+        }
+      }
+
+      sendMessage({
+        'type': 'set_premove',
+        'gameId': currentGameId,
+        'from': {'row': fromRow, 'col': fromCol},
+        'to': {'row': row, 'col': col},
+        'promotion': ?plannedPromotion,
+      });
+      setState(() {
+        selectedRow = null;
+        selectedCol = null;
+        highlightedSquares.clear();
+      });
+      return;
+    }
+
     final movingPiece = board[fromRow][fromCol];
 
     String? promotion;
@@ -2992,6 +3084,52 @@ void showInvitationDialog() {
                               color: const Color(0xFF8CFFD5)
                                   .withValues(alpha: pulse),
                               shape: BoxShape.circle,
+                            ),
+                          ),
+                        ),
+                      );
+                    },
+                  ),
+                ),
+              ),
+            if (plannedPremove != null &&
+                plannedPremove!['to'] is Map &&
+                (plannedPremove!['to'] as Map)['row'] == row &&
+                (plannedPremove!['to'] as Map)['col'] == col &&
+                isVisible)
+              Positioned.fill(
+                child: IgnorePointer(
+                  child: AnimatedBuilder(
+                    animation: moveHintController,
+                    builder: (context, child) {
+                      final opacity = 0.35 + moveHintController.value * 0.65;
+                      final plannedPiece = plannedPremove!['piece'] as Map?;
+                      final plannedSymbol = plannedPiece == null
+                          ? ''
+                          : symbols['${plannedPiece['color']}_${plannedPiece['type']}'] ?? '';
+                      final white = plannedPiece?['color'] == 'white';
+                      return DecoratedBox(
+                        decoration: BoxDecoration(
+                          border: Border.all(
+                            color: const Color(0xFFFFD54F).withValues(alpha: opacity),
+                            width: 3,
+                          ),
+                          color: const Color(0xFFFFD54F).withValues(alpha: 0.10 * opacity),
+                        ),
+                        child: Center(
+                          child: Opacity(
+                            opacity: opacity,
+                            child: Text(
+                              plannedSymbol,
+                              style: TextStyle(
+                                fontSize: 39,
+                                color: white
+                                    ? const Color(0xFFF9F7EC)
+                                    : const Color(0xFF171B20),
+                                shadows: const [
+                                  Shadow(color: Colors.black54, blurRadius: 3),
+                                ],
+                              ),
                             ),
                           ),
                         ),
