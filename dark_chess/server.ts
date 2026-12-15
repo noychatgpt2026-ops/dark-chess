@@ -510,6 +510,7 @@ function sendGameState(gameId: string) {
       type: "game_state",
       gameId,
       color,
+      chatAllowed: true,
       board: view.board,
       visible: view.visible,
       castlingMoves: getCastlingMoves(game, color),
@@ -589,6 +590,7 @@ async function sendGameStateToSocket(
       type: "game_state",
       gameId,
       color,
+      chatAllowed: color !== null,
       board: view.board,
       visible: view.visible,
       castlingMoves: color ? getCastlingMoves(managedGame.state, color) : [],
@@ -614,6 +616,9 @@ async function sendGameStateToSocket(
     type: "game_state",
     gameId,
     color: null,
+    chatAllowed:
+      archivedGame.whitePlayerId === accountId ||
+      archivedGame.blackPlayerId === accountId,
     board: view.board,
     visible: view.visible,
     castlingMoves: [],
