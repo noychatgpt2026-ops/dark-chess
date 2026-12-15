@@ -59,6 +59,7 @@ class ChessHomePage extends StatefulWidget {
     this.showTestGameBoard = false,
     this.testPlayerColor = 'white',
     this.testHiddenSquare = false,
+    this.testInteractiveBoard = false,
   });
 
   final bool enableServerConnection;
@@ -66,6 +67,7 @@ class ChessHomePage extends StatefulWidget {
   final bool showTestGameBoard;
   final String testPlayerColor;
   final bool testHiddenSquare;
+  final bool testInteractiveBoard;
 
   @override
   State<ChessHomePage> createState() => _ChessHomePageState();
