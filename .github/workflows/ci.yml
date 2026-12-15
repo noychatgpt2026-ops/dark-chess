@@ -50,8 +50,18 @@ jobs:
         run: npx tsc --noEmit
       - name: Test clock calculations and timeout handling
         run: npx tsx server/src/social/gameManager/test-gameClock.ts
-      - name: Test game manager
+      - name: Test game manager and draft activation
         run: npx tsx server/src/social/gameManager/test-gameManager.ts
+      - name: Test game connection lifecycle
+        run: npx tsx server/src/social/gameManager/test-gameConnections.ts
+      - name: Test game outcomes
+        run: npx tsx server/src/social/gameManager/test-gameOutcome.ts
+      - name: Test premove legality
+        run: npx tsx server/src/social/gameManager/test-premove.ts
+      - name: Test private game chat storage
+        run: npx tsx server/src/social/test-gameChat.ts
+      - name: Test game participant access
+        run: npx tsx server/src/social/test-gameAccess.ts
       - name: Test persistent game storage
         run: npx tsx server/src/social/gameManager/test-gameStorage.ts
       - name: Test public request expiration
