@@ -13,9 +13,11 @@ class DarkChessApp extends StatelessWidget {
   const DarkChessApp({
     super.key,
     this.enableServerConnection = true,
+    this.initiallyAuthenticated = false,
   });
 
   final bool enableServerConnection;
+  final bool initiallyAuthenticated;
 
   @override
   Widget build(BuildContext context) {
@@ -29,7 +31,10 @@ class DarkChessApp extends StatelessWidget {
           secondary: Color(0xFF55C6A9),
         ),
       ),
-      home: ChessHomePage(enableServerConnection: enableServerConnection),
+      home: ChessHomePage(
+        enableServerConnection: enableServerConnection,
+        initiallyAuthenticated: initiallyAuthenticated,
+      ),
     );
   }
 }
@@ -38,9 +43,11 @@ class ChessHomePage extends StatefulWidget {
   const ChessHomePage({
     super.key,
     this.enableServerConnection = true,
+    this.initiallyAuthenticated = false,
   });
 
   final bool enableServerConnection;
+  final bool initiallyAuthenticated;
 
   @override
   State<ChessHomePage> createState() => _ChessHomePageState();
@@ -257,6 +264,8 @@ class _ChessHomePageState extends State<ChessHomePage>
   @override
   void initState() {
     super.initState();
+    isAuthenticated = widget.initiallyAuthenticated;
+    authReady = widget.initiallyAuthenticated;
 
     moveHintController = AnimationController(
       vsync: this,
