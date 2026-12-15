@@ -397,7 +397,11 @@ async function run(): Promise<void> {
     const tables = await spectator.waitFor(
       message => message.type === "game_tables" &&
         Array.isArray(message.allGames) &&
-        message.allGames.some((row: ServerMessage) => row.gameId === gameId),
+        message.allGames.some((row: ServerMessage) =>
+          row.gameId === gameId &&
+          row.status === "Завершена" &&
+          row.result === "1–0"
+        ),
       "completed game appears in all games table"
     );
     assert(
