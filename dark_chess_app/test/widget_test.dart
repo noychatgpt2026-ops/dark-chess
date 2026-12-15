@@ -508,6 +508,7 @@ void main() {
       8,
       (_) => List<bool>.filled(8, true),
     );
+    var simulatedNow = DateTime.utc(2026, 1, 1);
 
     await tester.pumpWidget(
       DarkChessApp(
@@ -515,6 +516,7 @@ void main() {
         initiallyAuthenticated: true,
         showTestGameBoard: true,
         testInteractiveBoard: true,
+        testNow: () => simulatedNow,
         testIncomingMessage: {
           'type': 'game_state',
           'gameId': 'widget-test-game',
@@ -545,6 +547,7 @@ void main() {
     expect(find.text('0 мин 10 с'), findsOneWidget);
     expect(find.text('3д 00ч'), findsNWidgets(2));
 
+    simulatedNow = simulatedNow.add(const Duration(seconds: 2));
     await tester.pump(const Duration(seconds: 2));
 
     final updatedDraftText =
