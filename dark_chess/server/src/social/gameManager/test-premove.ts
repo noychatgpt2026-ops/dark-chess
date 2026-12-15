@@ -49,8 +49,8 @@ assert(
   "Второй подготовительный ход"
 );
 assert(
-  makeMove(blocked, { row: 4, col: 4 }, { row: 3, col: 3 }),
-  "Белые занимают клетку, которая была целью возможного плана"
+  makeMove(blocked, { row: 4, col: 4 }, { row: 3, col: 4 }),
+  "Белые занимают клетку, на которую планировала пойти чёрная пешка"
 );
 assert(
   !canMakeMove(blocked, { row: 1, col: 4 }, { row: 3, col: 4 }),
