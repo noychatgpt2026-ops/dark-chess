@@ -695,4 +695,56 @@ void main() {
     await tester.pump();
   });
 
+  testWidgets('shows other games where it is my turn below the board',
+      (WidgetTester tester) async {
+    tester.view.physicalSize = const Size(1000, 1600);
+    tester.view.devicePixelRatio = 1;
+    addTearDown(tester.view.resetPhysicalSize);
+    addTearDown(tester.view.resetDevicePixelRatio);
+
+    final sentMessages = <Map<String, dynamic>>[];
+
+    await tester.pumpWidget(
+      DarkChessApp(
+        enableServerConnection: false,
+        initiallyAuthenticated: true,
+        showTestGameBoard: true,
+        testInteractiveBoard: true,
+        testIncomingMessage: {
+          'type': 'game_tables',
+          'myGames': [
+            {
+              'gameId': 'other-game',
+              'opponentNickname': 'Карл',
+              'yourTurn': true,
+              'winner': null,
+              'completedAt': null,
+              'mode': 'blitz',
+            },
+          ],
+          'allGames': [],
+        },
+        testMessageHandler: sentMessages.add,
+      ),
+    );
+    await tester.pump();
+
+    expect(find.text('ВАШ ХОД В ДРУГИХ ПАРТИЯХ'), findsOneWidget);
+    expect(find.text('Карл'), findsOneWidget);
+    expect(find.text('Ваш ход · Блиц'), findsOneWidget);
+
+    await tester.tap(find.text('Карл'));
+    await tester.pump();
+
+    expect(
+      sentMessages.any((message) =>
+          message['type'] == 'select_game' &&
+          message['gameId'] == 'other-game'),
+      isTrue,
+    );
+
+    await tester.pumpWidget(const SizedBox.shrink());
+    await tester.pump();
+  });
+
 }
