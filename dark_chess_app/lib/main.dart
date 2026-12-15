@@ -21,6 +21,7 @@ class DarkChessApp extends StatelessWidget {
     this.testPlannedPremove = false,
     this.testOpponentTurn = false,
     this.testMessageHandler,
+    this.testIncomingMessage,
   });
 
   final bool enableServerConnection;
@@ -32,6 +33,7 @@ class DarkChessApp extends StatelessWidget {
   final bool testPlannedPremove;
   final bool testOpponentTurn;
   final void Function(Map<String, dynamic>)? testMessageHandler;
+  final Map<String, dynamic>? testIncomingMessage;
 
   @override
   Widget build(BuildContext context) {
@@ -55,6 +57,7 @@ class DarkChessApp extends StatelessWidget {
         testPlannedPremove: testPlannedPremove,
         testOpponentTurn: testOpponentTurn,
         testMessageHandler: testMessageHandler,
+        testIncomingMessage: testIncomingMessage,
       ),
     );
   }
@@ -391,6 +394,13 @@ class _ChessHomePageState extends State<ChessHomePage>
 
     if (widget.enableServerConnection) {
       connectToServer();
+    }
+
+    final initialMessage = widget.testIncomingMessage;
+    if (initialMessage != null) {
+      WidgetsBinding.instance.addPostFrameCallback((_) {
+        if (mounted) handleMessage(jsonEncode(initialMessage));
+      });
     }
   }
 
