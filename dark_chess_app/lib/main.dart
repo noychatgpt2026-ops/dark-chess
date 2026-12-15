@@ -2479,7 +2479,8 @@ void showInvitationDialog() {
       channel == null ||
       playerColor == null ||
       currentGameId == null ||
-      gameCompleted
+      gameCompleted ||
+      currentGameReadOnly
     ) {
       return;
     }
@@ -2579,7 +2580,7 @@ void showInvitationDialog() {
   }
 
   Future<void> onSquareTap(int row, int col) async {
-    if (promotionPending) return;
+    if (promotionPending || currentGameReadOnly) return;
 
     if (playerColor == null ||
         gameCompleted ||
