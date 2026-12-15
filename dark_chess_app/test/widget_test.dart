@@ -69,4 +69,41 @@ void main() {
     await tester.pump();
   });
 
+  testWidgets('renders the chessboard and navigates through move history',
+      (WidgetTester tester) async {
+    await tester.view.setPhysicalSize(const Size(1000, 1400));
+    await tester.view.setDevicePixelRatio(1);
+    addTearDown(tester.view.resetPhysicalSize);
+    addTearDown(tester.view.resetDevicePixelRatio);
+
+    await tester.pumpWidget(
+      const DarkChessApp(
+        enableServerConnection: false,
+        initiallyAuthenticated: true,
+        showTestGameBoard: true,
+      ),
+    );
+    await tester.pump();
+
+    expect(find.text('ИСТОРИЯ ПАРТИИ'), findsOneWidget);
+    expect(find.text('0 / 1'), findsOneWidget);
+    expect(find.text('R'), findsOneWidget);
+    expect(find.byTooltip('Следующая позиция'), findsOneWidget);
+
+    await tester.tap(find.byTooltip('Следующая позиция'));
+    await tester.pump();
+
+    expect(find.text('1 / 1'), findsOneWidget);
+    expect(find.text('R'), findsNothing);
+
+    await tester.tap(find.byTooltip('Предыдущая позиция'));
+    await tester.pump();
+
+    expect(find.text('0 / 1'), findsOneWidget);
+    expect(find.text('R'), findsOneWidget);
+
+    await tester.pumpWidget(const SizedBox.shrink());
+    await tester.pump();
+  });
+
 }
