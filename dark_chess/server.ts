@@ -575,6 +575,7 @@ function sendGameState(gameId: string) {
       type: "game_state",
       gameId,
       color,
+      mode: managedGame.mode,
       chatAllowed: true,
       board: view.board,
       visible: view.visible,
@@ -659,6 +660,7 @@ async function sendGameStateToSocket(
       type: "game_state",
       gameId,
       color,
+      mode: managedGame.mode,
       chatAllowed: color !== null,
       board: view.board,
       visible: view.visible,
@@ -689,6 +691,7 @@ async function sendGameStateToSocket(
     type: "game_state",
     gameId,
     color: null,
+    mode: archivedGame.mode,
     chatAllowed:
       archivedGame.whitePlayerId === accountId ||
       archivedGame.blackPlayerId === accountId,
