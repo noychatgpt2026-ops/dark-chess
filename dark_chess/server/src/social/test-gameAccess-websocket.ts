@@ -326,6 +326,15 @@ async function run(): Promise<void> {
         message.gameId === gameId,
       "server cancels premove invalidated by opponent move"
     );
+    console.log(
+      "DEBUG premove cancellation state:",
+      JSON.stringify({
+        d5: whiteAfterBlockingMove.board?.[3]?.[3],
+        currentTurn: whiteAfterBlockingMove.currentTurn,
+        historyLength: whiteAfterBlockingMove.historyLength,
+        reason: blackPremoveCancellation.reason
+      })
+    );
     assert(
       whiteAfterBlockingMove.board?.[3]?.[3]?.type === "pawn" &&
         whiteAfterBlockingMove.board?.[3]?.[3]?.color === "white",
