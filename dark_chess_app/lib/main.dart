@@ -3879,7 +3879,8 @@ void showInvitationDialog() {
           child: Row(
             children: [
               Expanded(
-                child: ElevatedButton.icon(
+                child: IconButton(
+                  tooltip: 'Назад к списку партий',
                   onPressed: () {
                     setState(() {
                       currentGameId = null;
@@ -3887,13 +3888,13 @@ void showInvitationDialog() {
                       selectedRow = null;
                       selectedCol = null;
                       highlightedSquares.clear();
+                      currentGameReadOnly = false;
                       errorMessage = '';
                     });
                     requestMyGames();
                   },
-                  icon: const Icon(Icons.arrow_back),
-                  label: const Text('К списку партий'),
-                  style: ElevatedButton.styleFrom(
+                  icon: const Icon(Icons.arrow_back, size: 28),
+                  style: IconButton.styleFrom(
                     backgroundColor: const Color(0xFF285D52),
                     foregroundColor: Colors.white,
                     padding: const EdgeInsets.symmetric(vertical: 12),
@@ -3901,10 +3902,25 @@ void showInvitationDialog() {
                 ),
               ),
               const SizedBox(width: 8),
-              IconButton(
-                tooltip: 'Обновить список партий',
-                onPressed: requestMyGames,
-                icon: const Icon(Icons.refresh),
+              Expanded(
+                child: OutlinedButton.icon(
+                  onPressed: currentGameReadOnly ? null : openGameChat,
+                  icon: const Icon(Icons.chat_bubble_outline),
+                  label: const Text('Чат'),
+                ),
+              ),
+              const SizedBox(width: 8),
+              Expanded(
+                child: IconButton(
+                  tooltip: 'Обновить список партий',
+                  onPressed: requestMyGames,
+                  icon: const Icon(Icons.refresh),
+                  style: IconButton.styleFrom(
+                    backgroundColor: const Color(0xFF285D52),
+                    foregroundColor: Colors.white,
+                    padding: const EdgeInsets.symmetric(vertical: 12),
+                  ),
+                ),
               ),
             ],
           ),
@@ -3926,38 +3942,7 @@ void showInvitationDialog() {
           ),
         ],
         const SizedBox(height: 10),
-        SizedBox(
-          width: boardSize,
-          child: OutlinedButton.icon(
-            onPressed: currentGameReadOnly ? null : openGameChat,
-            icon: Stack(
-              clipBehavior: Clip.none,
-              children: [
-                const Icon(Icons.chat_bubble_outline),
-                if (gameChatUnreadCount > 0)
-                  Positioned(
-                    right: -7,
-                    top: -6,
-                    child: Container(
-                      padding: const EdgeInsets.all(3),
-                      decoration: const BoxDecoration(
-                        color: Colors.red,
-                        shape: BoxShape.circle,
-                      ),
-                      constraints: const BoxConstraints(minWidth: 16, minHeight: 16),
-                      child: Text(
-                        gameChatUnreadCount > 9 ? '9+' : '$gameChatUnreadCount',
-                        textAlign: TextAlign.center,
-                        style: const TextStyle(fontSize: 9, color: Colors.white),
-                      ),
-                    ),
-                  ),
-              ],
-            ),
-            label: const Text('Чат'),
-          ),
-        ),
-        const SizedBox(height: 16),
+
 
         // Сверху всегда противник; часы соответствуют его цвету.
         SizedBox(
