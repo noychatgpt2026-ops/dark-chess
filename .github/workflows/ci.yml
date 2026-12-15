@@ -28,6 +28,8 @@ jobs:
         run: flutter pub get
       - name: Analyze
         run: flutter analyze
+      - name: Run Flutter widget tests
+        run: flutter test
 
   backend:
     name: TypeScript and server tests
