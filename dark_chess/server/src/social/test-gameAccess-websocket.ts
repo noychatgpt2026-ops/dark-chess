@@ -174,7 +174,6 @@ async function run(): Promise<void> {
   );
 
   let child: ChildProcessWithoutNullStreams | null = null;
-  let serverOutput = "";
   let white: TestClient | null = null;
   let black: TestClient | null = null;
   let spectator: TestClient | null = null;
@@ -193,8 +192,6 @@ async function run(): Promise<void> {
       }
     );
     child = server;
-    server.stdout.on("data", chunk => { serverOutput += chunk.toString(); });
-    server.stderr.on("data", chunk => { serverOutput += chunk.toString(); });
 
     await waitForServer(server);
     const url = "ws://127.0.0.1:3000";
@@ -287,18 +284,6 @@ async function run(): Promise<void> {
       Number(blackAfterPremove.historyLength) >= 4 &&
         whitePremoveResult.gameId === gameId,
       "Чёрный клиент получает историю после автоматического premove"
-    );
-    console.log(
-      "DEBUG draft state after premove:",
-      JSON.stringify({
-        historyLength: whiteAfterPremove.historyLength,
-        isActive: whiteAfterPremove.isActive,
-        currentTurn: whiteAfterPremove.currentTurn,
-        whiteGameStates: white.messages
-          .filter(message => message.type === "game_state" && message.gameId === gameId)
-          .map(message => ({ historyLength: message.historyLength, currentTurn: message.currentTurn, isActive: message.isActive })),
-        serverOutput: serverOutput.slice(-5000)
-      })
     );
     assert(
       Number(whiteAfterPremove.historyLength) === 4 &&
