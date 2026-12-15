@@ -90,7 +90,22 @@ async function run(): Promise<void> {
     damagedGame.whiteTimeRemainingMs = -500;
     damagedGame.blackTimeRemainingMs = null;
     damagedGame.turnStartedAt = "not-a-valid-date";
+    // Активная партия не должна удаляться из-за истёкшего TTL черновика.
+    damagedGame.draftExpiresAt = new Date(Date.now() - 60_000).toISOString();
     storedGames.push(damagedGame);
+
+    const expiredDraft = JSON.parse(JSON.stringify(game));
+    expiredDraft.id = "restart-test-expired-draft";
+    expiredDraft.whitePlayerId = "restart-test-expired-white";
+    expiredDraft.blackPlayerId = "restart-test-expired-black";
+    expiredDraft.isActive = false;
+    expiredDraft.startedAt = null;
+    expiredDraft.turnStartedAt = null;
+    expiredDraft.state.history = [expiredDraft.state.history[0]];
+    expiredDraft.state.currentTurn = "white";
+    expiredDraft.draftExpiresAt = new Date(Date.now() - 60_000).toISOString();
+    storedGames.push(expiredDraft);
+
     await writeFile(storagePath, JSON.stringify(storedGames), "utf8");
 
     console.log("\nWRITE PASS: данные записаны.");
