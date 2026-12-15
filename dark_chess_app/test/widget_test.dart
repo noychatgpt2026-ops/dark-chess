@@ -362,4 +362,44 @@ void main() {
   });
 
 
+  testWidgets('sends a premove request when selecting a destination during opponent turn',
+      (WidgetTester tester) async {
+    tester.view.physicalSize = const Size(1000, 1400);
+    tester.view.devicePixelRatio = 1;
+    addTearDown(tester.view.resetPhysicalSize);
+    addTearDown(tester.view.resetDevicePixelRatio);
+
+    final sentMessages = <Map<String, dynamic>>[];
+
+    await tester.pumpWidget(
+      DarkChessApp(
+        enableServerConnection: false,
+        initiallyAuthenticated: true,
+        showTestGameBoard: true,
+        testInteractiveBoard: true,
+        testMessageHandler: sentMessages.add,
+      ),
+    );
+    await tester.pump();
+
+    final ownKing = find.byKey(const ValueKey('board-square-7-4'));
+    final destination = find.byKey(const ValueKey('board-square-6-4'));
+
+    await tester.tap(ownKing);
+    await tester.pump();
+    await tester.tap(destination);
+    await tester.pump();
+
+    final premove = sentMessages.singleWhere(
+      (message) => message['type'] == 'set_premove',
+    );
+    expect(premove['gameId'], 'widget-test-game');
+    expect(premove['from'], {'row': 7, 'col': 4});
+    expect(premove['to'], {'row': 6, 'col': 4});
+
+    await tester.pumpWidget(const SizedBox.shrink());
+    await tester.pump();
+  });
+
+
 }
