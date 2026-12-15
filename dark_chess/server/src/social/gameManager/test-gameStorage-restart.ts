@@ -151,9 +151,9 @@ async function run(): Promise<void> {
     "После нового запуска найдена ровно одна тестовая партия"
   );
 
-  const correspondence = manager.getManagedGame(
+  const correspondence = manager.getPlayerManagedGames(
     "restart-test-correspondence-white"
-  );
+  )[0] ?? null;
 
   assert(
     correspondence !== null &&
