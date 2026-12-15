@@ -244,9 +244,11 @@ class _ChessHomePageState extends State<ChessHomePage>
       duration: const Duration(milliseconds: 850),
     )..repeat(reverse: true);
 
-    // Обновляем только виджеты часов, не перестраивая всю доску.
+    // Часы обновляются с частотой кадров, чтобы последние 5 секунд
+    // блица отображались с миллисекундной точностью.
+    // ValueListenableBuilder перестраивает только виджеты часов.
     clockRefreshTimer = Timer.periodic(
-      const Duration(milliseconds: 250),
+      const Duration(milliseconds: 16),
       (_) {
         if (mounted && clockDataReceived && clockIsRunning) {
           clockUiTick.value++;
@@ -299,6 +301,13 @@ class _ChessHomePageState extends State<ChessHomePage>
   }
 
   String formatClock(int milliseconds, {required bool correspondence}) {
+    // В блице последние 5 секунд показываем как С.МММ.
+    if (!correspondence && milliseconds <= 5000) {
+      final seconds = milliseconds ~/ 1000;
+      final millis = milliseconds % 1000;
+      return '$seconds.${millis.toString().padLeft(3, '0')}';
+    }
+
     final totalSeconds = (milliseconds / 1000).ceil();
     if (correspondence) {
       final days = totalSeconds ~/ 86400;
