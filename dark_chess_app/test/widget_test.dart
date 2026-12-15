@@ -167,4 +167,45 @@ void main() {
     await tester.pump();
   });
 
+
+  testWidgets('board taps select own pieces and ignore hidden squares',
+      (WidgetTester tester) async {
+    tester.view.physicalSize = const Size(1000, 1400);
+    tester.view.devicePixelRatio = 1;
+    addTearDown(tester.view.resetPhysicalSize);
+    addTearDown(tester.view.resetDevicePixelRatio);
+
+    await tester.pumpWidget(
+      const DarkChessApp(
+        enableServerConnection: false,
+        initiallyAuthenticated: true,
+        showTestGameBoard: true,
+        testInteractiveBoard: true,
+        testHiddenSquare: true,
+      ),
+    );
+    await tester.pump();
+
+    final hiddenSquare = find.byKey(const ValueKey('board-square-3-3'));
+    await tester.tap(hiddenSquare);
+    await tester.pump();
+
+    final ownKingSquare = find.byKey(const ValueKey('board-square-7-4'));
+    var ownKingContainer = tester.widget<Container>(ownKingSquare);
+    var ownKingDecoration = ownKingContainer.decoration as BoxDecoration;
+    expect(ownKingDecoration.border, isNull);
+
+    await tester.tap(ownKingSquare);
+    await tester.pump();
+
+    ownKingContainer = tester.widget<Container>(ownKingSquare);
+    ownKingDecoration = ownKingContainer.decoration as BoxDecoration;
+    expect(ownKingDecoration.border, isNotNull);
+    expect(ownKingDecoration.border, isA<Border>());
+
+    await tester.pumpWidget(const SizedBox.shrink());
+    await tester.pump();
+  });
+
+
 }
