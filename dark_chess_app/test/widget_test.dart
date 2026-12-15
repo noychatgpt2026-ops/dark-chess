@@ -403,4 +403,36 @@ void main() {
   });
 
 
+  testWidgets('displays the planned premove piece on its destination square',
+      (WidgetTester tester) async {
+    tester.view.physicalSize = const Size(1000, 1400);
+    tester.view.devicePixelRatio = 1;
+    addTearDown(tester.view.resetPhysicalSize);
+    addTearDown(tester.view.resetDevicePixelRatio);
+
+    await tester.pumpWidget(
+      const DarkChessApp(
+        enableServerConnection: false,
+        initiallyAuthenticated: true,
+        showTestGameBoard: true,
+        testInteractiveBoard: true,
+        testPlannedPremove: true,
+      ),
+    );
+    await tester.pump();
+
+    final destination = find.byKey(const ValueKey('board-square-6-4'));
+    expect(destination, findsOneWidget);
+    expect(
+      find.descendant(of: destination, matching: find.text('♔')),
+      findsOneWidget,
+    );
+    expect(find.text('Отменить ход заранее'), findsOneWidget);
+
+    await tester.pumpWidget(const SizedBox.shrink());
+    await tester.pump();
+  });
+
+
+
 }
