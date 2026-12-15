@@ -61,3 +61,7 @@ jobs:
           trap 'rm -rf "$test_dir"' EXIT
           npx tsx server/src/social/gameManager/test-gameStorage-restart.ts write "$test_dir"
           npx tsx server/src/social/gameManager/test-gameStorage-restart.ts read "$test_dir"
+      - name: Test reconnect after unexpected disconnect
+        run: npx tsx server/src/auth/test-auth-reconnect.ts
+      - name: Test concurrent authentication
+        run: npx tsx server/src/auth/test-concurrent-auth.ts
