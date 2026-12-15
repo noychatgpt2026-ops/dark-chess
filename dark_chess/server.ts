@@ -2484,6 +2484,24 @@ if (message.type === "cancel_public_request") {
                   gameId: currentManagedGame.id
                 });
               }
+              if (currentManagedGame.isActive) {
+                await advanceManagedGameClock(
+                  currentManagedGame.id,
+                  nextColor,
+                  Date.now()
+                );
+              }
+              await saveManagedGames();
+
+              if (game.winner) {
+                const completed = await completeManagedGame(
+                  currentManagedGame.id
+                );
+                if (completed) {
+                  await finalizeCompletedGame(currentManagedGame.id);
+                }
+              }
+
               console.log(
                 `${currentManagedGame.id} ${nextColor}: premove ` +
                 `${queuedMove.from.row},${queuedMove.from.col} -> ` +
