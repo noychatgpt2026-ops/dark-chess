@@ -462,6 +462,62 @@ function sendMyGames(socket: WebSocket, accountId: string) {
   });
 }
 
+async function sendGameTables(socket: WebSocket, accountId: string) {
+  const managedGames = getAllManagedGames();
+  const archivedGames = await getAllCompletedGames();
+  const toRow = (game: any, archived: boolean, all: boolean) => {
+    const isWhite = game.whitePlayerId === accountId;
+    const isBlack = game.blackPlayerId === accountId;
+    const color = isWhite ? "white" : isBlack ? "black" : null;
+    const winner = archived ? game.finalGame?.winner ?? null : game.state.winner;
+    const completedAt = archived ? game.completedAt : game.completedAt;
+    const startedAt = archived ? game.startedAt : game.startedAt;
+    const createdAt = archived ? game.startedAt : game.createdAt;
+    const endTime = completedAt ? Date.parse(completedAt) : Date.now();
+    const startTime = Date.parse(startedAt ?? createdAt);
+    const elapsedMs = Number.isFinite(startTime) ? Math.max(0, endTime - startTime) : 0;
+    const winnerNickname = winner === "white"
+      ? game.whiteNickname
+      : winner === "black"
+        ? game.blackNickname
+        : null;
+    return {
+      gameId: game.id,
+      createdAt,
+      startedAt,
+      completedAt,
+      whiteNickname: game.whiteNickname,
+      blackNickname: game.blackNickname,
+      opponentNickname: color === "white" ? game.blackNickname : game.whiteNickname,
+      mode: game.mode,
+      duration: game.duration,
+      elapsedMs,
+      color,
+      yourTurn: color !== null && !completedAt && !winner &&
+        (archived ? false : game.state.currentTurn === color),
+      currentTurn: archived ? game.finalGame?.currentTurn : game.state.currentTurn,
+      winner,
+      winnerNickname,
+      result: winner === "white" ? "Победа белых" :
+        winner === "black" ? "Победа чёрных" :
+        completedAt ? "Ничья" : "—",
+      status: completedAt ? "Завершена" : (archived ? "Завершена" : game.isActive ? "Идёт" : "Черновик"),
+      isArchived: archived
+    };
+  };
+
+  const managedRows = managedGames.map(game => toRow(game, false, false));
+  const archivedRows = archivedGames
+    .filter(game => !managedGames.some(active => active.id === game.id))
+    .map(game => toRow(game, true, true));
+  const allGames = [...managedRows, ...archivedRows]
+    .sort((a, b) => Date.parse(b.createdAt ?? "") - Date.parse(a.createdAt ?? ""));
+  const myGames = allGames.filter(game =>
+    game.color === "white" || game.color === "black"
+  );
+  send(socket, { type: "game_tables", myGames, allGames });
+}
+
 function broadcastGameLists(gameId: string) {
   const managedGame = getManagedGame(gameId);
 
@@ -1281,6 +1337,11 @@ requestId?: unknown;
     // ----------------------------------------------
     // Запрос своих партий
     // ----------------------------------------------
+
+    if (message.type === "get_game_tables") {
+      await sendGameTables(socket, userId);
+      return;
+    }
 
     if (message.type === "get_invitations") {
   const userInvitations = await getUserInvitations(userId);
