@@ -45,4 +45,28 @@ void main() {
     await tester.pumpWidget(const SizedBox.shrink());
     await tester.pump();
   });
+  testWidgets('shows the lobby and switches game table tabs',
+      (WidgetTester tester) async {
+    await tester.pumpWidget(
+      const DarkChessApp(
+        enableServerConnection: false,
+        initiallyAuthenticated: true,
+      ),
+    );
+
+    expect(find.text('Рейтинг игроков'), findsOneWidget);
+    expect(find.text('ЗАЯВКИ НА ИГРУ'), findsOneWidget);
+    expect(find.text('Мои'), findsOneWidget);
+    expect(find.text('Все'), findsOneWidget);
+    expect(find.text('Пока нет партий для отображения.'), findsOneWidget);
+
+    await tester.tap(find.text('Все'));
+    await tester.pump();
+
+    expect(find.text('Пока нет партий для отображения.'), findsOneWidget);
+
+    await tester.pumpWidget(const SizedBox.shrink());
+    await tester.pump();
+  });
+
 }
