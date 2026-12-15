@@ -2868,7 +2868,7 @@ void showInvitationDialog() {
     final isSelected = selectedRow == row && selectedCol == col;
 
     final background = !isVisible
-        ? const Color(0xFF111820)
+        ? Colors.black
         : isLight
             ? const Color(0xFFB7C7C4)
             : const Color(0xFF526C70);
@@ -2910,7 +2910,7 @@ void showInvitationDialog() {
         ),
         child: Stack(
           children: [
-            if (col == (playerColor == 'black' ? 7 : 0))
+            if (isVisible && col == (playerColor == 'black' ? 7 : 0))
               Positioned(
                 left: playerColor == 'black' ? null : 3,
                 right: playerColor == 'black' ? 3 : null,
@@ -2927,7 +2927,7 @@ void showInvitationDialog() {
                   ),
                 ),
               ),
-            if (row == (playerColor == 'black' ? 0 : 7))
+            if (isVisible && row == (playerColor == 'black' ? 0 : 7))
               Positioned(
                 right: 3,
                 bottom: 1,
@@ -4080,12 +4080,12 @@ void showInvitationDialog() {
           ),
         ),
         const SizedBox(height: 12),
-        buildRequestsSection(boardSize),
-        const SizedBox(height: 12),
         buildMyGamesList(
           width: boardSize,
           onlyMyTurn: false,
         ),
+        const SizedBox(height: 12),
+        buildRequestsSection(boardSize),
         if (errorMessage.isNotEmpty) ...[
           const SizedBox(height: 12),
           Text(
