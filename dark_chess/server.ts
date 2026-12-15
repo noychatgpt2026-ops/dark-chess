@@ -2254,6 +2254,16 @@ if (message.type === "cancel_public_request") {
 
 let clockCheckRunning = false;
 
+// В production используется интервал 30 секунд; тест может задать короткий интервал.
+const configuredHeartbeatInterval = Number(
+  process.env.DARK_CHESS_HEARTBEAT_INTERVAL_MS
+);
+const heartbeatIntervalMs =
+  Number.isFinite(configuredHeartbeatInterval) &&
+  configuredHeartbeatInterval > 0
+    ? configuredHeartbeatInterval
+    : 30_000;
+
 initializeGameManager()
   .then(() => {
     httpServer.listen(3000, () => {
@@ -2276,7 +2286,7 @@ initializeGameManager()
           aliveSockets.delete(socket);
           socket.ping();
         }
-      }, 30_000);
+      }, heartbeatIntervalMs);
 
       setInterval(async () => {
         if (clockCheckRunning) return;
