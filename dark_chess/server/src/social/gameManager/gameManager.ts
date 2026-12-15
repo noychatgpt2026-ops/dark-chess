@@ -133,6 +133,27 @@ export async function initializeGameManager(): Promise<void> {
         legacyGame.duration
       );
 
+      // Не допускаем зависания часов из-за повреждённой даты или остатка времени.
+      const savedTurnStartedAt =
+        typeof legacyGame.turnStartedAt === "string" &&
+        Number.isFinite(Date.parse(legacyGame.turnStartedAt))
+          ? legacyGame.turnStartedAt
+          : null;
+
+      const restoredWhiteTime =
+        typeof legacyGame.whiteTimeRemainingMs === "number" &&
+        Number.isFinite(legacyGame.whiteTimeRemainingMs) &&
+        legacyGame.whiteTimeRemainingMs >= 0
+          ? legacyGame.whiteTimeRemainingMs
+          : durationMs;
+
+      const restoredBlackTime =
+        typeof legacyGame.blackTimeRemainingMs === "number" &&
+        Number.isFinite(legacyGame.blackTimeRemainingMs) &&
+        legacyGame.blackTimeRemainingMs >= 0
+          ? legacyGame.blackTimeRemainingMs
+          : durationMs;
+
       const game: ManagedGame = {
         ...legacyGame,
         createdAt,
@@ -146,16 +167,10 @@ export async function initializeGameManager(): Promise<void> {
             ? (legacyGame.state?.winner ? "king_captured" : null)
             : null),
         drawOfferBy: legacyGame.drawOfferBy ?? null,
-        whiteTimeRemainingMs:
-          typeof legacyGame.whiteTimeRemainingMs === "number"
-            ? legacyGame.whiteTimeRemainingMs
-            : durationMs,
-        blackTimeRemainingMs:
-          typeof legacyGame.blackTimeRemainingMs === "number"
-            ? legacyGame.blackTimeRemainingMs
-            : durationMs,
+        whiteTimeRemainingMs: restoredWhiteTime,
+        blackTimeRemainingMs: restoredBlackTime,
         turnStartedAt: isActive
-          ? legacyGame.turnStartedAt ?? new Date().toISOString()
+          ? savedTurnStartedAt ?? new Date().toISOString()
           : null,
         lastMoveAtByPlayer: legacyGame.lastMoveAtByPlayer ?? {}
       };
