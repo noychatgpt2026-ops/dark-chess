@@ -273,9 +273,14 @@ export function canMakeMove(
   to: Position,
   promotion?: PromotionPiece
 ): boolean {
+  const piece = game.board[from.row]?.[from.col];
+  if (!piece) return false;
+
   const simulatedGame: GameState = {
     board: copyBoard(game.board),
-    currentTurn: game.currentTurn,
+    // При планировании очередь ещё принадлежит сопернику.
+    // Проверяем ход так, как если бы очередь уже перешла к владельцу фигуры.
+    currentTurn: piece.color,
     winner: game.winner,
     castlingRights: copyCastlingRights(game.castlingRights),
     history: game.history
