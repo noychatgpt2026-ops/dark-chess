@@ -2428,11 +2428,16 @@ if (message.type === "cancel_public_request") {
         await activateManagedGame(currentManagedGame.id);
       }
 
-      // После хода соперника проверяем план следующего игрока.
-      if (!game.winner) {
+      // После каждого хода проверяем план следующего игрока.
+      // Цикл обрабатывает максимум два плана: по одному от каждого игрока.
+      let executedPremoves = 0;
+      while (!game.winner && executedPremoves < 2) {
         const nextColor = game.currentTurn;
         const plans = plannedMoves.get(currentManagedGame.id);
         const queuedMove = plans?.[nextColor];
+        if (!queuedMove) break;
+
+        // Снимаем план до проверки: он выполняется только один раз.
         if (plans) {
           delete plans[nextColor];
           if (Object.keys(plans).length === 0) {
@@ -2440,86 +2445,77 @@ if (message.type === "cancel_public_request") {
           }
         }
 
-        if (queuedMove) {
-          const validationGame = JSON.parse(JSON.stringify(game)) as GameState;
-          const isStillLegal = makeMove(
-            validationGame,
-            queuedMove.from,
-            queuedMove.to,
-            queuedMove.promotion
+        const validationGame = JSON.parse(JSON.stringify(game)) as GameState;
+        const isStillLegal = makeMove(
+          validationGame,
+          queuedMove.from,
+          queuedMove.to,
+          queuedMove.promotion
+        );
+
+        if (!isStillLegal) {
+          const premoveSocket = getGameConnection(
+            currentManagedGame.id,
+            nextColor
           );
+          if (premoveSocket) {
+            send(premoveSocket, {
+              type: "premove_cancelled",
+              gameId: currentManagedGame.id,
+              reason: "Запланированный ход больше невозможен."
+            });
+          }
+          break;
+        }
 
-          if (isStillLegal) {
-            const executed = makeMove(
-              game,
-              queuedMove.from,
-              queuedMove.to,
-              queuedMove.promotion
-            );
+        const executed = makeMove(
+          game,
+          queuedMove.from,
+          queuedMove.to,
+          queuedMove.promotion
+        );
+        if (!executed) break;
 
-            if (executed) {
-              if (currentManagedGame.isActive) {
-                await advanceManagedGameClock(
-                  currentManagedGame.id,
-                  nextColor,
-                  Date.now()
-                );
-              }
-              await saveManagedGames();
+        if (currentManagedGame.isActive) {
+          await advanceManagedGameClock(
+            currentManagedGame.id,
+            nextColor,
+            Date.now()
+          );
+        }
+        await saveManagedGames();
 
-              if (
-                !currentManagedGame.isActive &&
-                game.history.length >= 5
-              ) {
-                await activateManagedGame(currentManagedGame.id);
-              }
+        if (
+          !currentManagedGame.isActive &&
+          game.history.length >= 5
+        ) {
+          await activateManagedGame(currentManagedGame.id);
+        }
 
-              const premoveSocket = getGameConnection(
-                currentManagedGame.id,
-                nextColor
-              );
-              if (premoveSocket) {
-                send(premoveSocket, {
-                  type: "premove_executed",
-                  gameId: currentManagedGame.id
-                });
-              }
-              if (currentManagedGame.isActive) {
-                await advanceManagedGameClock(
-                  currentManagedGame.id,
-                  nextColor,
-                  Date.now()
-                );
-              }
-              await saveManagedGames();
+        const premoveSocket = getGameConnection(
+          currentManagedGame.id,
+          nextColor
+        );
+        if (premoveSocket) {
+          send(premoveSocket, {
+            type: "premove_executed",
+            gameId: currentManagedGame.id
+          });
+        }
 
-              if (game.winner) {
-                const completed = await completeManagedGame(
-                  currentManagedGame.id
-                );
-                if (completed) {
-                  await finalizeCompletedGame(currentManagedGame.id);
-                }
-              }
+        executedPremoves++;
+        console.log(
+          `${currentManagedGame.id} ${nextColor}: premove ` +
+          `${queuedMove.from.row},${queuedMove.from.col} -> ` +
+          `${queuedMove.to.row},${queuedMove.to.col}`
+        );
 
-              console.log(
-                `${currentManagedGame.id} ${nextColor}: premove ` +
-                `${queuedMove.from.row},${queuedMove.from.col} -> ` +
-                `${queuedMove.to.row},${queuedMove.to.col}`
-              );
-            }
-          } else {
-            const premoveSocket = getGameConnection(
-              currentManagedGame.id,
-              nextColor
-            );
-            if (premoveSocket) {
-              send(premoveSocket, {
-                type: "premove_cancelled",
-                gameId: currentManagedGame.id,
-                reason: "Запланированный ход больше невозможен."
-              });
-            }
+        if (game.winner) {
+          const completed = await completeManagedGame(
+            currentManagedGame.id
+          );
+          if (completed) {
+            await finalizeCompletedGame(currentManagedGame.id);
           }
         }
       }
