@@ -51,6 +51,7 @@ class DarkChessApp extends StatelessWidget {
         testHiddenSquare: testHiddenSquare,
         testInteractiveBoard: testInteractiveBoard,
         testPlannedPremove: testPlannedPremove,
+        testOpponentTurn: testOpponentTurn,
         testMessageHandler: testMessageHandler,
       ),
     );
@@ -67,6 +68,8 @@ class ChessHomePage extends StatefulWidget {
     this.testHiddenSquare = false,
     this.testInteractiveBoard = false,
     this.testPlannedPremove = false,
+    this.testOpponentTurn = false,
+    this.testMessageHandler,
   });
 
   final bool enableServerConnection;
@@ -76,6 +79,8 @@ class ChessHomePage extends StatefulWidget {
   final bool testHiddenSquare;
   final bool testInteractiveBoard;
   final bool testPlannedPremove;
+  final bool testOpponentTurn;
+  final void Function(Map<String, dynamic>)? testMessageHandler;
 
   @override
   State<ChessHomePage> createState() => _ChessHomePageState();
@@ -341,7 +346,7 @@ class _ChessHomePageState extends State<ChessHomePage>
       currentGameReadOnly = !widget.testInteractiveBoard;
       currentGameChatAllowed = false;
       playerColor = widget.testPlayerColor;
-      currentTurn = widget.testPlannedPremove
+      currentTurn = widget.testPlannedPremove || widget.testOpponentTurn
           ? 'black'
           : widget.testInteractiveBoard ? 'white' : 'black';
       if (widget.testPlannedPremove) {
