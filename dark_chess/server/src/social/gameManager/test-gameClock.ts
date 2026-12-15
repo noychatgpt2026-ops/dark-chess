@@ -182,6 +182,44 @@ async function run(): Promise<void> {
       "Заочные часы списывают сутки из трёхдневного срока"
     );
 
+    const correspondenceMoveAt = correspondenceStart + 86_400_000;
+    assert(
+      engine.makeMove(
+        correspondence.state,
+        { row: 6, col: 3 },
+        { row: 4, col: 3 }
+      ),
+      "Белые выполняют ход в заочной партии"
+    );
+    await manager.advanceManagedGameClock(
+      correspondence.id,
+      "white",
+      correspondenceMoveAt
+    );
+
+    const nextCorrespondenceClock = manager.getManagedGameClock(
+      correspondence.id,
+      correspondenceMoveAt + 86_400_000
+    );
+    assert(
+      nextCorrespondenceClock?.currentTurn === "black" &&
+      nextCorrespondenceClock.blackTimeRemainingMs === 172_800_000 &&
+      nextCorrespondenceClock.whiteTimeRemainingMs === 259_200_000,
+      "После хода соперник получает полный трёхдневный срок на свой ход"
+    );
+
+    const correspondenceExpired = await manager.expireManagedGameIfNeeded(
+      correspondence.id,
+      correspondenceMoveAt + 3 * 86_400_000
+    );
+    const correspondenceResult = manager.getManagedGame(correspondence.id);
+    assert(
+      correspondenceExpired &&
+      correspondenceResult?.state.winner === "white" &&
+      correspondenceResult.completionReason === "timeout",
+      "Заочный ход завершается по флагу ровно по истечении трёх дней"
+    );
+
     console.log("\\nВсе тесты серверных часов пройдены.");
   } finally {
     await rm(directory, { recursive: true, force: true });
