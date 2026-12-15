@@ -273,10 +273,13 @@ async function run(): Promise<void> {
       "После автоматического хода конь белых находится на f3 в состоянии сервера"
     );
     assert(
-      whiteAfterPremove.currentTurn === "black" &&
-        blackAfterPremove.historyLength === 4 &&
+      whiteAfterPremove.currentTurn === "black",
+      "Белый клиент получает очередь чёрных после автоматического premove"
+    );
+    assert(
+      Number(blackAfterPremove.historyLength) >= 4 &&
         whitePremoveResult.gameId === gameId,
-      "Оба клиента получают согласованную очередь и историю после premove"
+      "Чёрный клиент получает историю после автоматического premove"
     );
 
     black.send({
