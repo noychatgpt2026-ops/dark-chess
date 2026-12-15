@@ -380,7 +380,10 @@ class _ChessHomePageState extends State<ChessHomePage>
       subscription = newChannel.stream.listen(
         handleMessage,
         onError: (error) {
-          if (identical(channel, newChannel)) channel = null;
+          // Позднее событие старого сокета не должно запускать
+          // повторное подключение поверх уже открытого нового сокета.
+          if (!identical(channel, newChannel)) return;
+          channel = null;
           if (!mounted || isDisposing) return;
           pauseClockDisplay();
           setState(() {
@@ -390,7 +393,10 @@ class _ChessHomePageState extends State<ChessHomePage>
           scheduleReconnect();
         },
         onDone: () {
-          if (identical(channel, newChannel)) channel = null;
+          // Игнорируем закрытие предыдущего соединения, если новое
+          // уже успело стать текущим.
+          if (!identical(channel, newChannel)) return;
+          channel = null;
           if (!mounted || isDisposing) return;
           pauseClockDisplay();
           setState(() {
