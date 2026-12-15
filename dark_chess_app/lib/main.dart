@@ -2849,13 +2849,7 @@ void showInvitationDialog() {
         ),
         const Spacer(),
         buildClock(color),
-        Text(
-          isWhite ? 'Белые' : 'Чёрные',
-          style: const TextStyle(
-            color: Colors.white54,
-            fontSize: 12,
-          ),
-        ),
+
       ],
     );
   }
