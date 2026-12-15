@@ -66,6 +66,7 @@ class _ChessHomePageState extends State<ChessHomePage>
   String? winner;
   bool gameCompleted = false;
   bool gameIsActive = false;
+  bool currentGameReadOnly = false;
   String? completionReason;
   String? drawOfferBy;
   String? opponentConnectionStatus;
@@ -537,6 +538,7 @@ class _ChessHomePageState extends State<ChessHomePage>
 
     setState(() {
       currentGameId = gameId;
+      currentGameReadOnly = false;
       movePending = false;
       promotionPending = false;
       historyEntries = [];
@@ -598,7 +600,7 @@ class _ChessHomePageState extends State<ChessHomePage>
 
   Future<void> openGameChat() async {
     final gameId = currentGameId;
-    if (gameId == null) return;
+    if (gameId == null || currentGameReadOnly) return;
 
     gameChatDialogOpen = true;
     sendMessage({'type': 'get_game_chat', 'gameId': gameId});
@@ -880,6 +882,7 @@ class _ChessHomePageState extends State<ChessHomePage>
             winner = message['winner']?.toString();
             gameCompleted = message['completedAt'] != null;
             gameIsActive = message['isActive'] == true;
+            currentGameReadOnly = message['readOnly'] == true;
             completionReason = message['completionReason']?.toString();
             drawOfferBy = message['drawOfferBy']?.toString();
             historyLength = (message['historyLength'] as num?)?.toInt() ?? 0;
@@ -2880,7 +2883,8 @@ void showInvitationDialog() {
     final isWhitePiece =
         piece != null && piece['color'] == 'white';
 
-    final canDrag = isVisible &&
+    final canDrag = !currentGameReadOnly &&
+        isVisible &&
         piece != null &&
         piece['color'] == playerColor &&
         currentTurn == playerColor &&
