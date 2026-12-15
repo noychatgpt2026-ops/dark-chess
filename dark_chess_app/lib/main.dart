@@ -4257,6 +4257,22 @@ void showInvitationDialog() {
         ),
         const SizedBox(height: 8),
 
+        if (plannedPremove != null) ...[
+          const SizedBox(height: 8),
+          SizedBox(
+            width: boardSize,
+            child: OutlinedButton.icon(
+              onPressed: cancelPlannedMove,
+              icon: const Icon(Icons.close, size: 18),
+              label: const Text('Отменить ход заранее'),
+              style: OutlinedButton.styleFrom(
+                foregroundColor: const Color(0xFFFFD54F),
+                side: const BorderSide(color: Color(0xFFFFD54F)),
+              ),
+            ),
+          ),
+        ],
+
         // Снизу всегда текущий пользователь; часы его цвета.
         SizedBox(
           width: boardSize,
