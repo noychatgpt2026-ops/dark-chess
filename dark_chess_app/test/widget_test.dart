@@ -106,4 +106,65 @@ void main() {
     await tester.pumpWidget(const SizedBox.shrink());
     await tester.pump();
   });
+  testWidgets('renders hidden squares as plain black without markers',
+      (WidgetTester tester) async {
+    tester.view.physicalSize = const Size(1000, 1400);
+    tester.view.devicePixelRatio = 1;
+    addTearDown(tester.view.resetPhysicalSize);
+    addTearDown(tester.view.resetDevicePixelRatio);
+
+    await tester.pumpWidget(
+      const DarkChessApp(
+        enableServerConnection: false,
+        initiallyAuthenticated: true,
+        showTestGameBoard: true,
+        testHiddenSquare: true,
+      ),
+    );
+    await tester.pump();
+
+    final hiddenSquare = find.byKey(const ValueKey('board-square-3-3'));
+    expect(hiddenSquare, findsOneWidget);
+    final squareContainer = tester.widget<Container>(hiddenSquare);
+    final decoration = squareContainer.decoration as BoxDecoration;
+    expect(decoration.color, Colors.black);
+    expect(find.descendant(of: hiddenSquare, matching: find.byType(Icon)),
+        findsNothing);
+    expect(find.descendant(of: hiddenSquare, matching: find.text('4')),
+        findsNothing);
+    expect(find.descendant(of: hiddenSquare, matching: find.text('d')),
+        findsNothing);
+
+    await tester.pumpWidget(const SizedBox.shrink());
+    await tester.pump();
+  });
+
+  testWidgets('shows the black king at the bottom for a black player',
+      (WidgetTester tester) async {
+    tester.view.physicalSize = const Size(1000, 1400);
+    tester.view.devicePixelRatio = 1;
+    addTearDown(tester.view.resetPhysicalSize);
+    addTearDown(tester.view.resetDevicePixelRatio);
+
+    await tester.pumpWidget(
+      const DarkChessApp(
+        enableServerConnection: false,
+        initiallyAuthenticated: true,
+        showTestGameBoard: true,
+        testPlayerColor: 'black',
+      ),
+    );
+    await tester.pump();
+
+    final blackKingSquare = find.byKey(const ValueKey('board-square-0-4'));
+    final whiteKingSquare = find.byKey(const ValueKey('board-square-7-4'));
+    expect(blackKingSquare, findsOneWidget);
+    expect(whiteKingSquare, findsOneWidget);
+    expect(tester.getCenter(blackKingSquare).dy,
+        greaterThan(tester.getCenter(whiteKingSquare).dy));
+
+    await tester.pumpWidget(const SizedBox.shrink());
+    await tester.pump();
+  });
+
 }
