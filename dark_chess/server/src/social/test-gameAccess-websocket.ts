@@ -221,6 +221,21 @@ async function run(): Promise<void> {
     );
     assert(!!gameId, "Два авторизованных игрока подключились к одной партии");
 
+    const liveTables = await spectator.waitFor(
+      message => message.type === "game_tables" &&
+        Array.isArray(message.allGames) &&
+        message.allGames.some((row: ServerMessage) =>
+          row.gameId === gameId && row.status === "Черновик"
+        ),
+      "live game table update for a spectator"
+    );
+    assert(
+      liveTables.allGames.some((row: ServerMessage) =>
+        row.gameId === gameId && row.status === "Черновик" && row.color === null
+      ),
+      "Новая партия появляется в таблице «Все» у уже подключённого зрителя"
+    );
+
     white.send({
       type: "move",
       from: { row: 6, col: 3 },
