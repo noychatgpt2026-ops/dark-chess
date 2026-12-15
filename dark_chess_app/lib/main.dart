@@ -123,6 +123,9 @@ class _ChessHomePageState extends State<ChessHomePage>
   String clockTurn = 'white';
   DateTime? clockReceivedAt;
   Timer? clockRefreshTimer;
+  Timer? countdownUiTimer;
+  int? draftRemainingMs;
+  DateTime? draftCountdownReceivedAt;
   final ValueNotifier<int> clockUiTick = ValueNotifier<int>(0);
   int lastHistoryRequestLength = -1;
   String? lastHistoryGameId;
@@ -261,7 +264,70 @@ class _ChessHomePageState extends State<ChessHomePage>
       },
     );
 
+    countdownUiTimer = Timer.periodic(const Duration(seconds: 1), (_) {
+      if (mounted && (draftRemainingMs != null || publicRequests.isNotEmpty || myPublicRequests.isNotEmpty)) {
+        setState(() {});
+      }
+    });
+
     connectToServer();
+  }
+
+  int? get currentDraftRemainingMs {
+    final received = draftRemainingMs;
+    final receivedAt = draftCountdownReceivedAt;
+    if (received == null || receivedAt == null) return null;
+    final elapsed = DateTime.now().difference(receivedAt).inMilliseconds;
+    return (received - elapsed).clamp(0, 1 << 62);
+  }
+
+  int requestRemainingMs(Map<String, dynamic> request) {
+    final expiresAt = DateTime.tryParse(request['expiresAt']?.toString() ?? '');
+    if (expiresAt == null) return 0;
+    final remaining = expiresAt.toLocal().difference(DateTime.now()).inMilliseconds;
+    return remaining > 0 ? remaining : 0;
+  }
+
+  String formatRequestRemaining(int milliseconds, {required bool correspondence}) {
+    if (milliseconds <= 0) return 'истекла';
+    final seconds = (milliseconds / 1000).ceil();
+    if (correspondence) {
+      final days = seconds ~/ 86400;
+      final hours = (seconds % 86400) ~/ 3600;
+      final minutes = (seconds % 3600) ~/ 60;
+      if (days > 0) return '$days д ${hours.toString().padLeft(2, '0')} ч';
+      if (hours > 0) return '$hours ч ${minutes.toString().padLeft(2, '0')} мин';
+      return '$minutes мин ${(seconds % 60).toString().padLeft(2, '0')} с';
+    }
+    final minutes = seconds ~/ 60;
+    final rest = seconds % 60;
+    return '${minutes.toString().padLeft(2, '0')}:${rest.toString().padLeft(2, '0')}';
+  }
+
+  Widget buildDraftCountdown() {
+    final remaining = currentDraftRemainingMs;
+    if (remaining == null || gameIsActive || gameCompleted) return const SizedBox.shrink();
+    final mode = [...myGames, ...allGames].where((game) => game['gameId']?.toString() == currentGameId).toList();
+    final correspondence = mode.isNotEmpty && mode.first['mode'] == 'correspondence';
+    return Container(
+      width: double.infinity,
+      margin: const EdgeInsets.only(bottom: 8),
+      padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
+      decoration: BoxDecoration(
+        color: const Color(0xFF3B3020),
+        borderRadius: BorderRadius.circular(7),
+        border: Border.all(color: const Color(0xFF9A773C)),
+      ),
+      child: Row(
+        children: [
+          const Icon(Icons.hourglass_bottom, size: 18, color: Color(0xFFFFD180)),
+          const SizedBox(width: 8),
+          const Expanded(child: Text('Черновик · до удаления', style: TextStyle(color: Colors.white70))),
+          Text(formatRequestRemaining(remaining, correspondence: correspondence),
+            style: const TextStyle(fontWeight: FontWeight.bold, color: Color(0xFFFFD180))),
+        ],
+      ),
+    );
   }
 
   void pauseClockDisplay() {
@@ -573,6 +639,8 @@ class _ChessHomePageState extends State<ChessHomePage>
       clockDataReceived = false;
       clockTurn = 'white';
       clockReceivedAt = null;
+      draftRemainingMs = null;
+      draftCountdownReceivedAt = null;
 
       liveBoard = List.generate(
         8,
@@ -943,6 +1011,9 @@ class _ChessHomePageState extends State<ChessHomePage>
             winner = message['winner']?.toString();
             gameCompleted = message['completedAt'] != null;
             gameIsActive = message['isActive'] == true;
+            final incomingDraftRemaining = (message['draftRemainingMs'] as num?)?.toInt();
+            draftRemainingMs = incomingDraftRemaining;
+            draftCountdownReceivedAt = incomingDraftRemaining == null ? null : DateTime.now();
             currentGameReadOnly = message['readOnly'] == true;
             currentGameChatAllowed = message['chatAllowed'] == true;
             completionReason = message['completionReason']?.toString();
@@ -1730,9 +1801,14 @@ if (publicProfileUserId != currentUserId)
         ? 'Блиц'
         : 'Заочная партия';
     final duration = request['duration']?.toString() ?? '?';
-    return request['mode']?.toString() == 'blitz'
+    final rules = request['mode']?.toString() == 'blitz'
         ? '$mode · $duration мин каждому'
         : '$mode · $duration дн. на ход';
+    final remaining = formatRequestRemaining(
+      requestRemainingMs(request),
+      correspondence: request['mode']?.toString() == 'correspondence',
+    );
+    return '$rules · осталось $remaining';
   }
 
   void respondToIncomingInvitation(
@@ -1976,7 +2052,9 @@ if (publicProfileUserId != currentUserId)
                   ),
                   subtitle: Text(describeRequest(request)),
                   trailing: ElevatedButton(
-                    onPressed: () => joinOpenRequest(request),
+                    onPressed: requestRemainingMs(request) > 0
+                        ? () => joinOpenRequest(request)
+                        : null,
                     child: const Text('Играть'),
                   ),
                 ),
@@ -4178,6 +4256,7 @@ void showInvitationDialog() {
         const SizedBox(height: 10),
 
 
+        buildDraftCountdown(),
         // Сверху всегда противник; часы соответствуют его цвету.
         SizedBox(
           width: boardSize,
@@ -4339,6 +4418,7 @@ void showInvitationDialog() {
     isDisposing = true;
     onlinePlayersRefreshTimer?.cancel();
     clockRefreshTimer?.cancel();
+    countdownUiTimer?.cancel();
     reconnectTimer?.cancel();
     clockUiTick.dispose();
     moveHintController.dispose();
