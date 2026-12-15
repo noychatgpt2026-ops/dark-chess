@@ -67,6 +67,7 @@ class _ChessHomePageState extends State<ChessHomePage>
   bool gameCompleted = false;
   bool gameIsActive = false;
   bool currentGameReadOnly = false;
+  bool currentGameChatAllowed = false;
   String? completionReason;
   String? drawOfferBy;
   String? opponentConnectionStatus;
@@ -539,6 +540,7 @@ class _ChessHomePageState extends State<ChessHomePage>
     setState(() {
       currentGameId = gameId;
       currentGameReadOnly = false;
+      currentGameChatAllowed = false;
       movePending = false;
       promotionPending = false;
       historyEntries = [];
@@ -600,7 +602,7 @@ class _ChessHomePageState extends State<ChessHomePage>
 
   Future<void> openGameChat() async {
     final gameId = currentGameId;
-    if (gameId == null || currentGameReadOnly) return;
+    if (gameId == null || !currentGameChatAllowed) return;
 
     gameChatDialogOpen = true;
     sendMessage({'type': 'get_game_chat', 'gameId': gameId});
@@ -883,6 +885,7 @@ class _ChessHomePageState extends State<ChessHomePage>
             gameCompleted = message['completedAt'] != null;
             gameIsActive = message['isActive'] == true;
             currentGameReadOnly = message['readOnly'] == true;
+            currentGameChatAllowed = message['chatAllowed'] == true;
             completionReason = message['completionReason']?.toString();
             drawOfferBy = message['drawOfferBy']?.toString();
             historyLength = (message['historyLength'] as num?)?.toInt() ?? 0;
@@ -3905,7 +3908,7 @@ void showInvitationDialog() {
               const SizedBox(width: 8),
               Expanded(
                 child: OutlinedButton.icon(
-                  onPressed: currentGameReadOnly ? null : openGameChat,
+                  onPressed: currentGameChatAllowed ? openGameChat : null,
                   icon: const Icon(Icons.chat_bubble_outline),
                   label: const Text('Чат'),
                 ),
