@@ -79,6 +79,7 @@ class ChessHomePage extends StatefulWidget {
     this.testOpponentTurn = false,
     this.testMessageHandler,
     this.testIncomingMessage,
+    this.testNow,
   });
 
   final bool enableServerConnection;
@@ -91,6 +92,7 @@ class ChessHomePage extends StatefulWidget {
   final bool testOpponentTurn;
   final void Function(Map<String, dynamic>)? testMessageHandler;
   final Map<String, dynamic>? testIncomingMessage;
+  final DateTime Function()? testNow;
 
   @override
   State<ChessHomePage> createState() => _ChessHomePageState();
