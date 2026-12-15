@@ -82,6 +82,7 @@ class _ChessHomePageState extends State<ChessHomePage>
 
   // ID партии, которую пользователь сейчас просматривает.
   String? currentGameId;
+  String? currentGameMode;
 
   // Переписка текущей партии.
   final TextEditingController gameChatController = TextEditingController();
@@ -307,8 +308,7 @@ class _ChessHomePageState extends State<ChessHomePage>
   Widget buildDraftCountdown() {
     final remaining = currentDraftRemainingMs;
     if (remaining == null || gameIsActive || gameCompleted) return const SizedBox.shrink();
-    final mode = [...myGames, ...allGames].where((game) => game['gameId']?.toString() == currentGameId).toList();
-    final correspondence = mode.isNotEmpty && mode.first['mode'] == 'correspondence';
+    final correspondence = currentGameMode == 'correspondence';
     return Container(
       width: double.infinity,
       margin: const EdgeInsets.only(bottom: 8),
@@ -403,9 +403,9 @@ class _ChessHomePageState extends State<ChessHomePage>
         final selectedGame = myGames.where(
           (game) => game['gameId']?.toString() == currentGameId,
         ).toList();
-        final mode = selectedGame.isNotEmpty
+        final mode = currentGameMode ?? (selectedGame.isNotEmpty
             ? selectedGame.first['mode']?.toString()
-            : null;
+            : null);
         final isCorrespondence = mode == 'correspondence';
         final remaining = clockRemainingFor(color);
         final isActive = clockIsRunning && clockTurn == color;
@@ -609,6 +609,7 @@ class _ChessHomePageState extends State<ChessHomePage>
 
     setState(() {
       currentGameId = gameId;
+      currentGameMode = null;
       currentGameReadOnly = false;
       currentGameChatAllowed = false;
       movePending = false;
@@ -1007,6 +1008,7 @@ class _ChessHomePageState extends State<ChessHomePage>
             }
 
             playerColor = message['color']?.toString();
+            currentGameMode = message['mode']?.toString() ?? currentGameMode;
             currentTurn = message['currentTurn']?.toString() ?? 'white';
             winner = message['winner']?.toString();
             gameCompleted = message['completedAt'] != null;
