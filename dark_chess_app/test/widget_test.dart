@@ -560,4 +560,67 @@ void main() {
     await tester.pump();
   });
 
+  testWidgets('active game clock counts down while draft timer is hidden',
+      (WidgetTester tester) async {
+    tester.view.physicalSize = const Size(1000, 1400);
+    tester.view.devicePixelRatio = 1;
+    addTearDown(tester.view.resetPhysicalSize);
+    addTearDown(tester.view.resetDevicePixelRatio);
+
+    final emptyBoard = List.generate(
+      8,
+      (_) => List<dynamic>.filled(8, null),
+    );
+    final allVisible = List.generate(
+      8,
+      (_) => List<bool>.filled(8, true),
+    );
+    var simulatedNow = DateTime.utc(2026, 1, 1);
+
+    await tester.pumpWidget(
+      DarkChessApp(
+        enableServerConnection: false,
+        initiallyAuthenticated: true,
+        showTestGameBoard: true,
+        testInteractiveBoard: true,
+        testNow: () => simulatedNow,
+        testIncomingMessage: {
+          'type': 'game_state',
+          'gameId': 'widget-test-game',
+          'color': 'white',
+          'mode': 'blitz',
+          'currentTurn': 'white',
+          'winner': null,
+          'isActive': true,
+          'completedAt': null,
+          'draftRemainingMs': 10000,
+          'readOnly': false,
+          'chatAllowed': true,
+          'historyLength': 2,
+          'board': emptyBoard,
+          'visible': allVisible,
+          'clock': {
+            'whiteTimeRemainingMs': 10000,
+            'blackTimeRemainingMs': 300000,
+            'currentTurn': 'white',
+            'isRunning': true,
+          },
+        },
+      ),
+    );
+    await tester.pump();
+
+    expect(find.text('Черновик · до удаления'), findsNothing);
+    expect(find.text('00:10'), findsOneWidget);
+    expect(find.text('05:00'), findsOneWidget);
+
+    simulatedNow = simulatedNow.add(const Duration(seconds: 2));
+    await tester.pump(const Duration(seconds: 2));
+
+    expect(find.text('00:08'), findsOneWidget);
+    expect(find.text('05:00'), findsOneWidget);
+
+    await tester.pumpWidget(const SizedBox.shrink());
+    await tester.pump();
+  });
 }
