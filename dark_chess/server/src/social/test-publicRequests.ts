@@ -49,8 +49,8 @@ async function run(): Promise<void> {
     );
 
     assert(
-      (await requests.getPublicRequests("request-visitor")).length === 1,
-      "Действующая заявка видна другим игрокам"
+      (await requests.getPublicRequests("request-visitor")).length === 2,
+      "Действующие заявки видны другим игрокам"
     );
     assert(
       (await requests.getMyPublicRequests("request-owner")).length === 1,
@@ -63,9 +63,9 @@ async function run(): Promise<void> {
     await writeFile(file, JSON.stringify(saved), "utf8");
 
     assert(
-      (await requests.getPublicRequests("request-visitor")).length === 0 &&
+      (await requests.getPublicRequests("request-visitor")).length === 1 &&
       (await requests.getMyPublicRequests("request-owner")).length === 0,
-      "Просроченная заявка исчезает из обоих списков"
+      "Просроченная заявка исчезает из обоих списков, действующая остаётся"
     );
     assert(
       await rejects(() => requests.joinPublicRequest(
