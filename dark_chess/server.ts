@@ -79,12 +79,14 @@ import {
 
 import {
   makeMove,
+  canMakeMove,
   getGameView,
   getGameHistory,
   GameState
 } from "./server/src/engine/game";
 
 import { getGameChat, appendGameChatMessage, getGameChatForPlayer } from "./server/src/social/gameChat";
+import { isGameParticipant } from "./server/src/social/gameAccess";
 
 const httpServer = createServer();
 
@@ -1820,8 +1822,7 @@ if (message.type === "cancel_public_request") {
 
   const managedGame = getManagedGame(message.gameId);
   const archivedGame = managedGame ? null : await getCompletedGame(message.gameId);
-  const isManagedParticipant = managedGame !== null &&
-    getPlayerColor(managedGame, userId) !== null;
+  const isManagedParticipant = isGameParticipant(managedGame, userId);
 
   const isCompletedManagedGame = managedGame !== null &&
     managedGame.completedAt !== null;
@@ -1849,9 +1850,7 @@ if (message.type === "cancel_public_request") {
 
   await sendGameStateToSocket(socket, currentGameId, userId);
 
-  const isArchivedParticipant = archivedGame !== null &&
-    (archivedGame.whitePlayerId === userId ||
-      archivedGame.blackPlayerId === userId);
+  const isArchivedParticipant = isGameParticipant(archivedGame, userId);
   if (isManagedParticipant || isArchivedParticipant) {
     const chatState = await getGameChatForPlayer(currentGameId, userId);
     send(socket, {
@@ -1873,9 +1872,7 @@ if (message.type === "cancel_public_request") {
       // Завершённые партии после перезапуска доступны из архива.
       const chatGame = getManagedGame(message.gameId) ??
         await getCompletedGame(message.gameId);
-      const isParticipant = chatGame !== null &&
-        (chatGame.whitePlayerId === userId ||
-          chatGame.blackPlayerId === userId);
+      const isParticipant = isGameParticipant(chatGame, userId);
       if (!chatGame || !isParticipant) {
         send(socket, { type: "error", message: "Чат этой партии вам недоступен." });
         return;
@@ -2469,9 +2466,8 @@ if (message.type === "cancel_public_request") {
           }
         }
 
-        const validationGame = JSON.parse(JSON.stringify(game)) as GameState;
-        const isStillLegal = makeMove(
-          validationGame,
+        const isStillLegal = canMakeMove(
+          game,
           queuedMove.from,
           queuedMove.to,
           queuedMove.promotion
