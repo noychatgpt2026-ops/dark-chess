@@ -378,6 +378,20 @@ async function run(): Promise<void> {
       "Зрителю передаётся полная видимость доски без тумана войны"
     );
 
+    spectator.send({ type: "get_game_tables" });
+    const tables = await spectator.waitFor(
+      message => message.type === "game_tables" &&
+        Array.isArray(message.allGames) &&
+        message.allGames.some((row: ServerMessage) => row.gameId === gameId),
+      "completed game appears in all games table"
+    );
+    assert(
+      tables.allGames.some((row: ServerMessage) =>
+        row.gameId === gameId && row.result === "1–0"
+      ),
+      "Таблица завершённых партий использует нейтральную запись результата 1–0"
+    );
+
     spectator.send({ type: "get_history" });
     const history = await spectator.waitFor(
       message => message.type === "game_history" && message.gameId === gameId,
