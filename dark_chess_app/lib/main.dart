@@ -18,6 +18,7 @@ class DarkChessApp extends StatelessWidget {
     this.testPlayerColor = 'white',
     this.testHiddenSquare = false,
     this.testInteractiveBoard = false,
+    this.testPlannedPremove = false,
   });
 
   final bool enableServerConnection;
@@ -26,6 +27,7 @@ class DarkChessApp extends StatelessWidget {
   final String testPlayerColor;
   final bool testHiddenSquare;
   final bool testInteractiveBoard;
+  final bool testPlannedPremove;
 
   @override
   Widget build(BuildContext context) {
@@ -46,6 +48,7 @@ class DarkChessApp extends StatelessWidget {
         testPlayerColor: testPlayerColor,
         testHiddenSquare: testHiddenSquare,
         testInteractiveBoard: testInteractiveBoard,
+        testPlannedPremove: testPlannedPremove,
       ),
     );
   }
@@ -60,6 +63,7 @@ class ChessHomePage extends StatefulWidget {
     this.testPlayerColor = 'white',
     this.testHiddenSquare = false,
     this.testInteractiveBoard = false,
+    this.testPlannedPremove = false,
   });
 
   final bool enableServerConnection;
@@ -68,6 +72,7 @@ class ChessHomePage extends StatefulWidget {
   final String testPlayerColor;
   final bool testHiddenSquare;
   final bool testInteractiveBoard;
+  final bool testPlannedPremove;
 
   @override
   State<ChessHomePage> createState() => _ChessHomePageState();
@@ -333,8 +338,17 @@ class _ChessHomePageState extends State<ChessHomePage>
       currentGameReadOnly = !widget.testInteractiveBoard;
       currentGameChatAllowed = false;
       playerColor = widget.testPlayerColor;
-      currentTurn = widget.testInteractiveBoard ? 'white' : 'black';
-      shownTurn = widget.testInteractiveBoard ? 'white' : 'white';
+      currentTurn = widget.testPlannedPremove
+          ? 'black'
+          : widget.testInteractiveBoard ? 'white' : 'black';
+      if (widget.testPlannedPremove) {
+        plannedPremove = {
+          'from': {'row': 7, 'col': 4},
+          'to': {'row': 6, 'col': 4},
+          'piece': {'type': 'king', 'color': 'white'},
+        };
+      }
+      shownTurn = 'white';
       gameCompleted = !widget.testInteractiveBoard;
       gameIsActive = false;
       selectedPly = 0;
