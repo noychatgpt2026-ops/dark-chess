@@ -571,34 +571,61 @@ function sendGameClock(gameId: string) {
   }
 }
 
-function sendGameStateToSocket(
+async function sendGameStateToSocket(
   socket: WebSocket,
   gameId: string,
   accountId: string
 ) {
   const managedGame = getManagedGame(gameId);
-  if (!managedGame) return;
 
-  const color = getPlayerColor(managedGame, accountId);
-  if (!color) return;
+  if (managedGame) {
+    const color = getPlayerColor(managedGame, accountId);
+    if (!color) return;
 
-  const view = getGameView(managedGame.state, color, managedGame.completedAt !== null);
+    const revealAll = managedGame.completedAt !== null;
+    const view = getGameView(managedGame.state, color, revealAll);
 
+    send(socket, {
+      type: "game_state",
+      gameId,
+      color,
+      board: view.board,
+      visible: view.visible,
+      castlingMoves: getCastlingMoves(managedGame.state, color),
+      currentTurn: managedGame.state.currentTurn,
+      winner: managedGame.state.winner,
+      completedAt: managedGame.completedAt,
+      completionReason: managedGame.completionReason,
+      drawOfferBy: managedGame.drawOfferBy,
+      isActive: managedGame.isActive,
+      historyLength: managedGame.state.history.length,
+      clock: getManagedGameClock(gameId),
+      readOnly: revealAll
+    });
+    return;
+  }
+
+  // Архивные партии доступны любому авторизованному игроку только для просмотра.
+  const archivedGame = await getCompletedGame(gameId);
+  if (!archivedGame) return;
+
+  const view = getGameView(archivedGame.finalGame, "white", true);
   send(socket, {
     type: "game_state",
     gameId,
-    color,
+    color: null,
     board: view.board,
     visible: view.visible,
-    castlingMoves: getCastlingMoves(managedGame.state, color),
-    currentTurn: managedGame.state.currentTurn,
-    winner: managedGame.state.winner,
-    completedAt: managedGame.completedAt,
-    completionReason: managedGame.completionReason,
-    drawOfferBy: managedGame.drawOfferBy,
-    isActive: managedGame.isActive,
-    historyLength: managedGame.state.history.length,
-    clock: getManagedGameClock(gameId)
+    castlingMoves: [],
+    currentTurn: archivedGame.finalGame.currentTurn,
+    winner: archivedGame.finalGame.winner,
+    completedAt: archivedGame.completedAt,
+    completionReason: archivedGame.completionReason ?? null,
+    drawOfferBy: null,
+    isActive: false,
+    historyLength: archivedGame.finalGame.history.length,
+    clock: null,
+    readOnly: true
   });
 }
 
@@ -1664,27 +1691,45 @@ if (message.type === "cancel_public_request") {
   }
 
   const managedGame = getManagedGame(message.gameId);
+  const archivedGame = managedGame ? null : await getCompletedGame(message.gameId);
+  const isManagedParticipant = managedGame !== null &&
+    getPlayerColor(managedGame, userId) !== null;
 
-  if (!managedGame || !getPlayerColor(managedGame, userId)) {
+  if (!isManagedParticipant && !archivedGame) {
     send(socket, {
       type: "error",
-      message: "Партия не найдена или вы не являетесь её участником."
+      message: "Партия не найдена или недоступна для просмотра."
     });
     return;
   }
 
-  // Разрешаем открывать как активные, так и завершённые партии.
+  // Активные партии доступны только участникам; завершённые архивные —
+  // любому авторизованному пользователю в режиме только чтения.
+  if (managedGame && !isManagedParticipant) {
+    send(socket, {
+      type: "error",
+      message: "Активную партию могут открыть только её участники."
+    });
+    return;
+  }
+
   currentGameId = message.gameId;
   selectedGameBySocket.set(socket, currentGameId);
 
-  sendGameStateToSocket(socket, currentGameId, userId);
-  const chatState = await getGameChatForPlayer(currentGameId, userId);
-  send(socket, {
-    type: "game_chat",
-    gameId: currentGameId,
-    messages: chatState.messages,
-    unreadCount: chatState.unreadCount
-  });
+  await sendGameStateToSocket(socket, currentGameId, userId);
+
+  const isArchivedParticipant = archivedGame !== null &&
+    (archivedGame.whitePlayerId === userId ||
+      archivedGame.blackPlayerId === userId);
+  if (isManagedParticipant || isArchivedParticipant) {
+    const chatState = await getGameChatForPlayer(currentGameId, userId);
+    send(socket, {
+      type: "game_chat",
+      gameId: currentGameId,
+      messages: chatState.messages,
+      unreadCount: chatState.unreadCount
+    });
+  }
   return;
 }
     // Чат привязан к конкретной партии и доступен только её участникам.
