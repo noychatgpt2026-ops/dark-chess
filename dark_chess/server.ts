@@ -357,13 +357,13 @@ async function sendLeaderboard(socket: WebSocket) {
 }
 
 async function broadcastOnlinePlayers() {
-  const sockets = Array.from(onlineUsers.values())
-    .map(user => user.socket);
+  const users = Array.from(onlineUsers.entries());
 
   await Promise.all(
-    sockets.flatMap(socket => [
-      sendOnlinePlayers(socket),
-      sendLeaderboard(socket)
+    users.flatMap(([accountId, user]) => [
+      sendOnlinePlayers(user.socket),
+      sendLeaderboard(user.socket),
+      sendGameTables(user.socket, accountId)
     ])
   );
 }
@@ -1503,6 +1503,7 @@ if (toPlayer) {
 currentGameId = game.id;
 selectedGameBySocket.set(socket, game.id);
 sendGameState(game.id);
+await broadcastOnlinePlayers();
 }
 
 send(socket, {
@@ -1690,6 +1691,7 @@ if (message.type === "join_public_request") {
     currentGameId = game.id;
 
     sendGameState(game.id);
+    await broadcastOnlinePlayers();
 
     send(socket, {
       type: "public_request_joined",
@@ -1808,6 +1810,7 @@ if (message.type === "cancel_public_request") {
       }
 
       sendMyGames(socket, userId);
+      await broadcastOnlinePlayers();
       return;
     }
 
@@ -2726,6 +2729,7 @@ initializeGameManager()
                   }
                 }
                 removeGameConnections(expiredDraftId);
+                await broadcastOnlinePlayers();
                 return;
               }
 
