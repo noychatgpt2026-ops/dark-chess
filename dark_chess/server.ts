@@ -580,10 +580,10 @@ async function sendGameStateToSocket(
 
   if (managedGame) {
     const color = getPlayerColor(managedGame, accountId);
-    if (!color) return;
-
     const revealAll = managedGame.completedAt !== null;
-    const view = getGameView(managedGame.state, color, revealAll);
+    if (!color && !revealAll) return;
+
+    const view = getGameView(managedGame.state, color ?? "white", revealAll);
 
     send(socket, {
       type: "game_state",
@@ -591,16 +591,16 @@ async function sendGameStateToSocket(
       color,
       board: view.board,
       visible: view.visible,
-      castlingMoves: getCastlingMoves(managedGame.state, color),
+      castlingMoves: color ? getCastlingMoves(managedGame.state, color) : [],
       currentTurn: managedGame.state.currentTurn,
       winner: managedGame.state.winner,
       completedAt: managedGame.completedAt,
       completionReason: managedGame.completionReason,
-      drawOfferBy: managedGame.drawOfferBy,
-      isActive: managedGame.isActive,
+      drawOfferBy: color ? managedGame.drawOfferBy : null,
+      isActive: color ? managedGame.isActive : false,
       historyLength: managedGame.state.history.length,
-      clock: getManagedGameClock(gameId),
-      readOnly: revealAll
+      clock: color ? getManagedGameClock(gameId) : null,
+      readOnly: revealAll || !color
     });
     return;
   }
@@ -1745,7 +1745,7 @@ if (message.type === "cancel_public_request") {
 
   // Активные партии доступны только участникам; завершённые архивные —
   // любому авторизованному пользователю в режиме только чтения.
-  if (managedGame && !isManagedParticipant) {
+  if (managedGame && !isManagedParticipant && !managedGame.completedAt) {
     send(socket, {
       type: "error",
       message: "Активную партию могут открыть только её участники."
@@ -1854,6 +1854,18 @@ if (message.type === "cancel_public_request") {
           await sendArchivedGameHistory(socket, selectedId);
           return;
         }
+      }
+    }
+
+    // Просмотр истории завершённой managed-партии доступен любому
+    // авторизованному игроку; режим просмотра не даёт игровых прав.
+    if (message.type === "get_history") {
+      const selectedId = selectedGameBySocket.get(socket);
+      const selectedManaged = selectedId ? getManagedGame(selectedId) : null;
+      if (selectedManaged?.completedAt &&
+          !getPlayerColor(selectedManaged, userId)) {
+        sendGameHistory(socket, selectedManaged.id, "white");
+        return;
       }
     }
 
