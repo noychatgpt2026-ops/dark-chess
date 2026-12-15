@@ -152,23 +152,23 @@ export async function initializeGameManager(): Promise<void> {
           ? legacyGame.turnStartedAt
           : null;
 
-      // В заочной партии срок задаётся на каждый ход, а не как общий банк.
-      // При миграции старых сохранений восстанавливаем полный лимит хода.
-      const restoredWhiteTime = legacyGame.mode === "correspondence"
-        ? durationMs
-        : typeof legacyGame.whiteTimeRemainingMs === "number" &&
-          Number.isFinite(legacyGame.whiteTimeRemainingMs) &&
-          legacyGame.whiteTimeRemainingMs >= 0
-            ? legacyGame.whiteTimeRemainingMs
-            : durationMs;
+      // Сохраняем остаток времени текущего хода и для блица, и для
+      // заочной партии. Время продолжает идти от turnStartedAt даже
+      // пока сервер перезапущен; перезапуск не должен давать новый срок.
+      // Некорректные значения старого/повреждённого сохранения исправляем.
+      const restoredWhiteTime =
+        typeof legacyGame.whiteTimeRemainingMs === "number" &&
+        Number.isFinite(legacyGame.whiteTimeRemainingMs) &&
+        legacyGame.whiteTimeRemainingMs >= 0
+          ? legacyGame.whiteTimeRemainingMs
+          : durationMs;
 
-      const restoredBlackTime = legacyGame.mode === "correspondence"
-        ? durationMs
-        : typeof legacyGame.blackTimeRemainingMs === "number" &&
-          Number.isFinite(legacyGame.blackTimeRemainingMs) &&
-          legacyGame.blackTimeRemainingMs >= 0
-            ? legacyGame.blackTimeRemainingMs
-            : durationMs;
+      const restoredBlackTime =
+        typeof legacyGame.blackTimeRemainingMs === "number" &&
+        Number.isFinite(legacyGame.blackTimeRemainingMs) &&
+        legacyGame.blackTimeRemainingMs >= 0
+          ? legacyGame.blackTimeRemainingMs
+          : durationMs;
 
       const game: ManagedGame = {
         ...legacyGame,
