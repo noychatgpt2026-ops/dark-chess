@@ -19,6 +19,7 @@ class DarkChessApp extends StatelessWidget {
     this.testHiddenSquare = false,
     this.testInteractiveBoard = false,
     this.testPlannedPremove = false,
+    this.testOpponentTurn = false,
     this.testMessageHandler,
   });
 
@@ -29,6 +30,7 @@ class DarkChessApp extends StatelessWidget {
   final bool testHiddenSquare;
   final bool testInteractiveBoard;
   final bool testPlannedPremove;
+  final bool testOpponentTurn;
   final void Function(Map<String, dynamic>)? testMessageHandler;
 
   @override
