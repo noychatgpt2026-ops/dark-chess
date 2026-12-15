@@ -302,4 +302,64 @@ void main() {
   });
 
 
+  testWidgets('cancels a planned move when the player taps another piece',
+      (WidgetTester tester) async {
+    tester.view.physicalSize = const Size(1000, 1400);
+    tester.view.devicePixelRatio = 1;
+    addTearDown(tester.view.resetPhysicalSize);
+    addTearDown(tester.view.resetDevicePixelRatio);
+
+    await tester.pumpWidget(
+      const DarkChessApp(
+        enableServerConnection: false,
+        initiallyAuthenticated: true,
+        showTestGameBoard: true,
+        testInteractiveBoard: true,
+        testPlannedPremove: true,
+      ),
+    );
+    await tester.pump();
+
+    expect(find.text('Отменить ход заранее'), findsOneWidget);
+
+    final ownRook = find.byKey(const ValueKey('board-square-7-0'));
+    await tester.tap(ownRook);
+    await tester.pump();
+
+    expect(find.text('Отменить ход заранее'), findsNothing);
+    expect((tester.widget<Container>(ownRook).decoration as BoxDecoration)
+        .border, isNotNull);
+
+    await tester.pumpWidget(const SizedBox.shrink());
+    await tester.pump();
+  });
+
+  testWidgets('cancels a planned move with the cancel button',
+      (WidgetTester tester) async {
+    tester.view.physicalSize = const Size(1000, 1400);
+    tester.view.devicePixelRatio = 1;
+    addTearDown(tester.view.resetPhysicalSize);
+    addTearDown(tester.view.resetDevicePixelRatio);
+
+    await tester.pumpWidget(
+      const DarkChessApp(
+        enableServerConnection: false,
+        initiallyAuthenticated: true,
+        showTestGameBoard: true,
+        testInteractiveBoard: true,
+        testPlannedPremove: true,
+      ),
+    );
+    await tester.pump();
+
+    await tester.tap(find.text('Отменить ход заранее'));
+    await tester.pump();
+
+    expect(find.text('Отменить ход заранее'), findsNothing);
+
+    await tester.pumpWidget(const SizedBox.shrink());
+    await tester.pump();
+  });
+
+
 }
