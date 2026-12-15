@@ -263,6 +263,26 @@ export function makeMove(
   return true;
 }
 
+/**
+ * Проверяет допустимость хода на копии позиции, не меняя состояние партии.
+ * Используется сервером для проверки отложенных ходов.
+ */
+export function canMakeMove(
+  game: GameState,
+  from: Position,
+  to: Position,
+  promotion?: PromotionPiece
+): boolean {
+  const simulatedGame: GameState = {
+    board: copyBoard(game.board),
+    currentTurn: game.currentTurn,
+    winner: game.winner,
+    castlingRights: copyCastlingRights(game.castlingRights),
+    history: game.history
+  };
+  return makeMove(simulatedGame, from, to, promotion);
+}
+
 export function getGameView(
   game: GameState,
   color: Color,
