@@ -10,9 +10,14 @@ const plannedFrom = { row: 1, col: 4 };
 const plannedTo = { row: 3, col: 4 };
 
 // Чёрные планируют e7-e5, пока очередь белых.
+const initialHistoryLength = game.history.length;
 assert(
   canMakeMove(game, plannedFrom, plannedTo),
   "Заранее запланированный ход проверяется на копии позиции"
+);
+assert(
+  game.history.length === initialHistoryLength,
+  "Проверка допустимого premove не добавляет запись в историю партии"
 );
 assert(
   game.currentTurn === "white" && game.board[1][4]?.color === "black",
@@ -24,9 +29,14 @@ assert(
   makeMove(game, { row: 6, col: 4 }, { row: 4, col: 4 }),
   "Ход соперника выполняется перед проверкой плана"
 );
+const historyLengthBeforeSecondCheck = game.history.length;
 assert(
   canMakeMove(game, plannedFrom, plannedTo),
   "План остаётся допустимым после хода соперника"
+);
+assert(
+  game.history.length === historyLengthBeforeSecondCheck,
+  "Повторная проверка premove также не меняет историю партии"
 );
 assert(
   makeMove(game, plannedFrom, plannedTo),
@@ -52,9 +62,14 @@ assert(
   makeMove(blocked, { row: 4, col: 4 }, { row: 3, col: 4 }),
   "Белые занимают клетку, на которую планировала пойти чёрная пешка"
 );
+const blockedHistoryLength = blocked.history.length;
 assert(
   !canMakeMove(blocked, { row: 1, col: 4 }, { row: 3, col: 4 }),
   "Ставший недопустимым план отклоняется после изменения позиции"
+);
+assert(
+  blocked.history.length === blockedHistoryLength,
+  "Проверка недопустимого premove не меняет историю партии"
 );
 
 console.log("\nВсе тесты проверки ходов заранее пройдены.");
