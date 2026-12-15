@@ -178,6 +178,7 @@ async function finalizeCompletedGame(gameId: string): Promise<void> {
           ? "black_win"
           : "draw",
       completionReason: managedGame.completionReason ?? "king_captured",
+      createdAt: managedGame.createdAt,
       startedAt: managedGame.startedAt ?? managedGame.createdAt,
       completedAt,
       finalGame: game,
@@ -472,7 +473,7 @@ async function sendGameTables(socket: WebSocket, accountId: string) {
     const winner = archived ? game.finalGame?.winner ?? null : game.state.winner;
     const completedAt = archived ? game.completedAt : game.completedAt;
     const startedAt = archived ? game.startedAt : game.startedAt;
-    const createdAt = archived ? game.startedAt : game.createdAt;
+    const createdAt = archived ? game.createdAt ?? game.startedAt : game.createdAt;
     const endTime = completedAt ? Date.parse(completedAt) : Date.now();
     const startTime = Date.parse(startedAt ?? createdAt);
     const elapsedMs = Number.isFinite(startTime) ? Math.max(0, endTime - startTime) : 0;
