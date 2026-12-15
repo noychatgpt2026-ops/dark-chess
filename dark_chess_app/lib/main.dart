@@ -14,10 +14,12 @@ class DarkChessApp extends StatelessWidget {
     super.key,
     this.enableServerConnection = true,
     this.initiallyAuthenticated = false,
+    this.showTestGameBoard = false,
   });
 
   final bool enableServerConnection;
   final bool initiallyAuthenticated;
+  final bool showTestGameBoard;
 
   @override
   Widget build(BuildContext context) {
@@ -34,6 +36,7 @@ class DarkChessApp extends StatelessWidget {
       home: ChessHomePage(
         enableServerConnection: enableServerConnection,
         initiallyAuthenticated: initiallyAuthenticated,
+        showTestGameBoard: showTestGameBoard,
       ),
     );
   }
@@ -44,10 +47,12 @@ class ChessHomePage extends StatefulWidget {
     super.key,
     this.enableServerConnection = true,
     this.initiallyAuthenticated = false,
+    this.showTestGameBoard = false,
   });
 
   final bool enableServerConnection;
   final bool initiallyAuthenticated;
+  final bool showTestGameBoard;
 
   @override
   State<ChessHomePage> createState() => _ChessHomePageState();
@@ -266,6 +271,58 @@ class _ChessHomePageState extends State<ChessHomePage>
     super.initState();
     isAuthenticated = widget.initiallyAuthenticated;
     authReady = widget.initiallyAuthenticated;
+
+    if (widget.showTestGameBoard) {
+      final firstBoard = List.generate(
+        8,
+        (_) => List<dynamic>.filled(8, null),
+      );
+      firstBoard[7][4] = {'type': 'king', 'color': 'white'};
+      firstBoard[0][4] = {'type': 'king', 'color': 'black'};
+
+      final secondBoard = List.generate(
+        8,
+        (row) => List<dynamic>.from(firstBoard[row]),
+      );
+      secondBoard[0][3] = secondBoard[0][4];
+      secondBoard[0][4] = null;
+
+      final allVisible = List.generate(
+        8,
+        (_) => List<bool>.filled(8, true),
+      );
+
+      historyEntries = [
+        {
+          'board': firstBoard,
+          'visible': allVisible,
+          'currentTurn': 'white',
+          'winner': null,
+        },
+        {
+          'board': secondBoard,
+          'visible': allVisible,
+          'currentTurn': 'black',
+          'winner': null,
+        },
+      ];
+      liveBoard = copyBoard(secondBoard);
+      liveVisible = copyVisibility(allVisible);
+      board = copyBoard(firstBoard);
+      visible = copyVisibility(allVisible);
+      currentGameId = 'widget-test-game';
+      currentGameMode = 'blitz';
+      currentGameReadOnly = true;
+      currentGameChatAllowed = false;
+      playerColor = 'white';
+      currentTurn = 'black';
+      shownTurn = 'white';
+      gameCompleted = true;
+      gameIsActive = false;
+      selectedPly = 0;
+      isReviewing = true;
+      historyLength = historyEntries.length;
+    }
 
     moveHintController = AnimationController(
       vsync: this,
