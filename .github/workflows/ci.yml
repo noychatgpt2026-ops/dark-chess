@@ -5,6 +5,7 @@ on:
     branches:
       - main
       - feature/lobby-invitation-categories
+      - feature/in-game-chat
   pull_request:
     branches:
       - main
