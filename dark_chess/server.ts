@@ -690,7 +690,9 @@ function sendGameHistory(
     if (entry.move) {
       const move = entry.move;
 
-      if (move.color === color) {
+      // В завершённой партии история полностью открыта всем зрителям.
+      // Пока партия активна, сохраняем маскирование ходов соперника по туману войны.
+      if (managedGame.completedAt !== null || move.color === color) {
         safeMove = {
           color: move.color,
           from: { ...move.from },
