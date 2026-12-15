@@ -21,6 +21,7 @@ export interface PublicRequest {
   duration: number;
   status: PublicRequestStatus;
   createdAt: string;
+  expiresAt?: string;
   joinedByUserId: string | null;
   joinedAt: string | null;
 }
@@ -36,6 +37,15 @@ function validateDuration(mode: GameMode, duration: number): void {
   if (!allowed.includes(duration)) {
     throw new Error("Недопустимая продолжительность заявки.");
   }
+}
+
+function requestExpiresAt(request: PublicRequest): number {
+  const explicit = request.expiresAt ? Date.parse(request.expiresAt) : NaN;
+  if (Number.isFinite(explicit)) return explicit;
+  const created = Date.parse(request.createdAt);
+  if (!Number.isFinite(created)) return 0;
+  const lifetime = request.duration * (request.mode === "blitz" ? 60_000 : 86_400_000);
+  return created + lifetime;
 }
 
 async function loadRequests(): Promise<PublicRequest[]> {
@@ -81,6 +91,7 @@ export async function createPublicRequest(
       duration,
       status: "open",
       createdAt: now.toISOString(),
+      expiresAt: new Date(now.getTime() + duration * (mode === "blitz" ? 60_000 : 86_400_000)).toISOString(),
       joinedByUserId: null,
       joinedAt: null
     };
@@ -100,6 +111,7 @@ export async function getPublicRequests(
   return requests
     .filter(request =>
       request.status === "open" &&
+      requestExpiresAt(request) > Date.now() &&
       request.fromUserId !== userId
     )
     .sort((a, b) =>
@@ -115,7 +127,8 @@ export async function getMyPublicRequests(
   return requests
     .filter(request =>
       request.fromUserId === userId &&
-      request.status === "open"
+      request.status === "open" &&
+      requestExpiresAt(request) > Date.now()
     )
     .sort((a, b) =>
       b.createdAt.localeCompare(a.createdAt)
@@ -141,8 +154,8 @@ export async function joinPublicRequest(
       throw new Error("Нельзя присоединиться к собственной заявке.");
     }
 
-    if (request.status !== "open") {
-      throw new Error("Эта заявка уже недоступна.");
+    if (request.status !== "open" || requestExpiresAt(request) <= Date.now()) {
+      throw new Error("Срок действия заявки истёк или она уже недоступна.");
     }
 
     request.status = "joined";
