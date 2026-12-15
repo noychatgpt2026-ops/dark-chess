@@ -17,6 +17,7 @@ class DarkChessApp extends StatelessWidget {
     this.showTestGameBoard = false,
     this.testPlayerColor = 'white',
     this.testHiddenSquare = false,
+    this.testInteractiveBoard = false,
   });
 
   final bool enableServerConnection;
@@ -24,6 +25,7 @@ class DarkChessApp extends StatelessWidget {
   final bool showTestGameBoard;
   final String testPlayerColor;
   final bool testHiddenSquare;
+  final bool testInteractiveBoard;
 
   @override
   Widget build(BuildContext context) {
@@ -43,6 +45,7 @@ class DarkChessApp extends StatelessWidget {
         showTestGameBoard: showTestGameBoard,
         testPlayerColor: testPlayerColor,
         testHiddenSquare: testHiddenSquare,
+        testInteractiveBoard: testInteractiveBoard,
       ),
     );
   }
@@ -323,15 +326,15 @@ class _ChessHomePageState extends State<ChessHomePage>
       visible = copyVisibility(allVisible);
       currentGameId = 'widget-test-game';
       currentGameMode = 'blitz';
-      currentGameReadOnly = true;
+      currentGameReadOnly = !widget.testInteractiveBoard;
       currentGameChatAllowed = false;
       playerColor = widget.testPlayerColor;
-      currentTurn = 'black';
-      shownTurn = 'white';
-      gameCompleted = true;
+      currentTurn = widget.testInteractiveBoard ? 'white' : 'black';
+      shownTurn = widget.testInteractiveBoard ? 'white' : 'white';
+      gameCompleted = !widget.testInteractiveBoard;
       gameIsActive = false;
       selectedPly = 0;
-      isReviewing = true;
+      isReviewing = !widget.testInteractiveBoard;
       historyLength = historyEntries.length;
     }
 
