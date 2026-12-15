@@ -101,6 +101,71 @@ async function run(): Promise<void> {
       "При истечении времени победа присуждается сопернику"
     );
 
+    // Граничный случай: ход, полученный за 1 мс до дедлайна,
+    // должен быть принят и списать ровно прошедшее время.
+    const lastMillisecondGame = await createActiveGame(
+      manager, engine, "blitz", 5, "last-millisecond"
+    );
+    const lastMillisecondStart = Date.parse(
+      lastMillisecondGame.turnStartedAt!
+    );
+    const beforeDeadline = lastMillisecondStart + 300_000 - 1;
+
+    assert(
+      !(await manager.expireManagedGameIfNeeded(
+        lastMillisecondGame.id,
+        beforeDeadline
+      )),
+      "За 1 мс до дедлайна флаг ещё не объявляется"
+    );
+
+    assert(
+      engine.makeMove(
+        lastMillisecondGame.state,
+        { row: 6, col: 3 },
+        { row: 4, col: 3 }
+      ),
+      "Ход за 1 мс до дедлайна принимается"
+    );
+
+    await manager.advanceManagedGameClock(
+      lastMillisecondGame.id,
+      "white",
+      beforeDeadline
+    );
+
+    const lastMillisecondClock = manager.getManagedGameClock(
+      lastMillisecondGame.id,
+      beforeDeadline
+    );
+    assert(
+      lastMillisecondClock?.whiteTimeRemainingMs === 1 &&
+      lastMillisecondClock.currentTurn === "black",
+      "После последнего допустимого миллисекундного хода остаётся 1 мс"
+    );
+
+    // Ровно на дедлайне ход уже опоздал: флаг должен быть зафиксирован.
+    const deadlineGame = await createActiveGame(
+      manager, engine, "blitz", 5, "exact-deadline"
+    );
+    const deadlineStart = Date.parse(deadlineGame.turnStartedAt!);
+    const expiredAtDeadline = await manager.expireManagedGameIfNeeded(
+      deadlineGame.id,
+      deadlineStart + 300_000
+    );
+    const deadlineResult = manager.getManagedGame(deadlineGame.id);
+
+    assert(
+      expiredAtDeadline,
+      "Ровно в момент дедлайна сервер фиксирует флаг"
+    );
+    assert(
+      deadlineResult?.state.winner === "black" &&
+      deadlineResult.completionReason === "timeout" &&
+      deadlineResult.whiteTimeRemainingMs === 0,
+      "При точном дедлайне победа присуждается сопернику"
+    );
+
     const correspondence = await createActiveGame(
       manager, engine, "correspondence", 3, "correspondence"
     );
