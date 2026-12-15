@@ -741,6 +741,46 @@ function sendGameHistory(
   });
 }
 
+async function sendArchivedGameHistory(
+  socket: WebSocket,
+  gameId: string
+): Promise<void> {
+  const archivedGame = await getCompletedGame(gameId);
+  if (!archivedGame) {
+    send(socket, { type: "error", message: "Завершённая партия не найдена." });
+    return;
+  }
+
+  const history = getGameHistory(archivedGame.finalGame);
+  const entries = history.map(entry => {
+    const historicalGame: GameState = {
+      board: entry.board,
+      currentTurn: entry.currentTurn,
+      winner: entry.winner,
+      castlingRights: { ...entry.castlingRights },
+      history: []
+    };
+    const view = getGameView(historicalGame, "white", true);
+    return {
+      ply: entry.ply,
+      move: entry.move ? {
+        color: entry.move.color,
+        from: { ...entry.move.from },
+        to: { ...entry.move.to },
+        capturedPiece: entry.move.capturedPiece
+          ? { ...entry.move.capturedPiece }
+          : null
+      } : null,
+      board: view.board,
+      visible: view.visible,
+      currentTurn: entry.currentTurn,
+      winner: entry.winner
+    };
+  });
+
+  send(socket, { type: "game_history", gameId, entries });
+}
+
 // --------------------------------------------------
 // Подключение пользователя к сохранённым партиям
 // --------------------------------------------------
@@ -1800,6 +1840,21 @@ if (message.type === "cancel_public_request") {
         });
       }
       return;
+    }
+
+    // ----------------------------------------------
+    // История завершённой архивной партии
+    // ----------------------------------------------
+
+    if (message.type === "get_history") {
+      const selectedId = selectedGameBySocket.get(socket);
+      if (selectedId) {
+        const archived = await getCompletedGame(selectedId);
+        if (archived) {
+          await sendArchivedGameHistory(socket, selectedId);
+          return;
+        }
+      }
     }
 
     // ----------------------------------------------
