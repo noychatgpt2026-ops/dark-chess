@@ -179,7 +179,7 @@ async function run(): Promise<void> {
   let spectator: TestClient | null = null;
 
   try {
-    child = spawn(
+    const server = spawn(
       process.execPath,
       [tsxCliPath, serverPath],
       {
@@ -188,11 +188,12 @@ async function run(): Promise<void> {
           ...process.env,
           DARK_CHESS_HEARTBEAT_INTERVAL_MS: "60000"
         },
-        stdio: ["ignore", "pipe", "pipe"]
+        stdio: ["pipe", "pipe", "pipe"]
       }
     );
+    child = server;
 
-    await waitForServer(child);
+    await waitForServer(server);
     const url = "ws://127.0.0.1:3000";
     const suffix = randomUUID().replace(/-/g, "").slice(0, 8);
 
