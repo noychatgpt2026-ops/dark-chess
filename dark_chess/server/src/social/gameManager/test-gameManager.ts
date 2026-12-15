@@ -22,8 +22,10 @@ async function runTests(): Promise<void> {
       getPlayerManagedGames,
       getPlayerColor,
       completeManagedGame,
-      getAllManagedGames
+      getAllManagedGames,
+      activateManagedGame
     } = await import("./gameManager");
+    const { makeMove } = await import("../../engine/game");
 
     const testId = randomUUID();
     const player1 = `${testId}-player-1`;
@@ -68,6 +70,33 @@ async function runTests(): Promise<void> {
     assert(
       getAllManagedGames().length >= 2,
       "Менеджер хранит независимые партии"
+    );
+
+    const activationMoves = [
+      [{ row: 6, col: 4 }, { row: 4, col: 4 }],
+      [{ row: 1, col: 4 }, { row: 3, col: 4 }],
+      [{ row: 7, col: 6 }, { row: 5, col: 5 }],
+      [{ row: 0, col: 1 }, { row: 2, col: 2 }]
+    ] as const;
+
+    for (let i = 0; i < 3; i++) {
+      const [from, to] = activationMoves[i];
+      assert(makeMove(game1.state, from, to), `Подготовительный ход черновика ${i + 1}`);
+    }
+
+    const stillDraft = await activateManagedGame(game1.id);
+    assert(
+      stillDraft?.isActive === false && stillDraft.startedAt === null,
+      "После трёх ходов партия остаётся черновиком"
+    );
+
+    const [fourthFrom, fourthTo] = activationMoves[3];
+    assert(makeMove(game1.state, fourthFrom, fourthTo), "Четвёртый ход черновика выполнен");
+
+    const activated = await activateManagedGame(game1.id);
+    assert(
+      activated?.isActive === true && activated.startedAt !== null,
+      "После двух ходов каждого игрока черновик активируется"
     );
     assert(
       await completeManagedGame(game1.id) === null,
