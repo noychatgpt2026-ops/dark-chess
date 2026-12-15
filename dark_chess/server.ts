@@ -113,6 +113,14 @@ const selectedGameBySocket = new WeakMap<WebSocket, string>();
 const gameOperationQueues = new Map<string, Promise<void>>();
 const pendingMoveCounts = new Map<string, number>();
 
+interface PlannedMove {
+  from: Position;
+  to: Position;
+  promotion?: "queen" | "rook" | "bishop" | "knight";
+}
+
+const plannedMoves = new Map<string, Partial<Record<Color, PlannedMove>>>();
+
 async function withGameOperationLock<T>(
   gameId: string,
   operation: () => Promise<T>
@@ -2122,6 +2130,109 @@ if (message.type === "cancel_public_request") {
     }
 
     // ----------------------------------------------
+    // Ход заранее
+    // ----------------------------------------------
+
+    if (
+      message.type === "set_premove" ||
+      message.type === "cancel_premove"
+    ) {
+      const current = getCurrentManagedGame();
+      if (!current) {
+        send(socket, {
+          type: "error",
+          action: "premove",
+          message: "Сначала откройте свою партию."
+        });
+        return;
+      }
+
+      await withGameOperationLock(current.managedGame.id, async () => {
+        const game = current.managedGame.state;
+        const plans = plannedMoves.get(current.managedGame.id) ?? {};
+
+        if (message.type === "cancel_premove") {
+          delete plans[color];
+          if (Object.keys(plans).length === 0) {
+            plannedMoves.delete(current.managedGame.id);
+          } else {
+            plannedMoves.set(current.managedGame.id, plans);
+          }
+          send(socket, {
+            type: "premove_cancelled",
+            gameId: current.managedGame.id
+          });
+          return;
+        }
+
+        if (
+          current.managedGame.completedAt ||
+          game.winner ||
+          game.currentTurn === color ||
+          !isPosition(message.from) ||
+          !isPosition(message.to)
+        ) {
+          send(socket, {
+            type: "error",
+            action: "premove",
+            message: "Сейчас нельзя запланировать этот ход."
+          });
+          return;
+        }
+
+        const piece = game.board[message.from.row][message.from.col];
+        const view = getGameView(game, color);
+        if (
+          !piece ||
+          piece.color !== color ||
+          !view.visible[message.from.row][message.from.col] ||
+          !view.visible[message.to.row][message.to.col]
+        ) {
+          send(socket, {
+            type: "error",
+            action: "premove",
+            message: "Фигура или целевая клетка сейчас недоступна."
+          });
+          return;
+        }
+
+        const promotionValues = [
+          "queen", "rook", "bishop", "knight"
+        ] as const;
+        if (
+          message.promotion !== undefined &&
+          !promotionValues.includes(
+            message.promotion as typeof promotionValues[number]
+          )
+        ) {
+          send(socket, {
+            type: "error",
+            action: "premove",
+            message: "Недопустимый тип превращения пешки."
+          });
+          return;
+        }
+
+        plans[color] = {
+          from: { ...message.from },
+          to: { ...message.to },
+          promotion: message.promotion as
+            | typeof promotionValues[number]
+            | undefined
+        };
+        plannedMoves.set(current.managedGame.id, plans);
+        send(socket, {
+          type: "premove_set",
+          gameId: current.managedGame.id,
+          from: plans[color]!.from,
+          to: plans[color]!.to,
+          piece: { ...piece }
+        });
+      });
+      return;
+    }
+
+    // ----------------------------------------------
     // Ход
     // ----------------------------------------------
 
@@ -2279,6 +2390,12 @@ if (message.type === "cancel_public_request") {
         );
       }
 
+      // Игрок отменяет собственный план любым фактическим ходом.
+      const currentPlans = plannedMoves.get(currentManagedGame.id);
+      if (currentPlans) {
+        delete currentPlans[color];
+      }
+
       // Предложение действует до ответа или хода игрока,
       // которому оно адресовано.
       if (
@@ -2309,6 +2426,84 @@ if (message.type === "cancel_public_request") {
         game.history.length >= 5
       ) {
         await activateManagedGame(currentManagedGame.id);
+      }
+
+      // После хода соперника проверяем план следующего игрока.
+      if (!game.winner) {
+        const nextColor = game.currentTurn;
+        const plans = plannedMoves.get(currentManagedGame.id);
+        const queuedMove = plans?.[nextColor];
+        if (plans) {
+          delete plans[nextColor];
+          if (Object.keys(plans).length === 0) {
+            plannedMoves.delete(currentManagedGame.id);
+          }
+        }
+
+        if (queuedMove) {
+          const validationGame = JSON.parse(JSON.stringify(game)) as GameState;
+          const isStillLegal = makeMove(
+            validationGame,
+            queuedMove.from,
+            queuedMove.to,
+            queuedMove.promotion
+          );
+
+          if (isStillLegal) {
+            const executed = makeMove(
+              game,
+              queuedMove.from,
+              queuedMove.to,
+              queuedMove.promotion
+            );
+
+            if (executed) {
+              if (currentManagedGame.isActive) {
+                await advanceManagedGameClock(
+                  currentManagedGame.id,
+                  nextColor,
+                  Date.now()
+                );
+              }
+              await saveManagedGames();
+
+              if (
+                !currentManagedGame.isActive &&
+                game.history.length >= 5
+              ) {
+                await activateManagedGame(currentManagedGame.id);
+              }
+
+              const premoveSocket = getGameConnection(
+                currentManagedGame.id,
+                nextColor
+              );
+              if (premoveSocket) {
+                send(premoveSocket, {
+                  type: "premove_executed",
+                  gameId: currentManagedGame.id
+                });
+              }
+              console.log(
+                `${currentManagedGame.id} ${nextColor}: premove ` +
+                `${queuedMove.from.row},${queuedMove.from.col} -> ` +
+                `${queuedMove.to.row},${queuedMove.to.col}`
+              );
+            }
+          } else {
+            const premoveSocket = getGameConnection(
+              currentManagedGame.id,
+              nextColor
+            );
+            if (premoveSocket) {
+              send(premoveSocket, {
+                type: "premove_cancelled",
+                gameId: currentManagedGame.id,
+                reason: "Запланированный ход больше невозможен."
+              });
+            }
+          }
+        }
       }
 
       console.log(
