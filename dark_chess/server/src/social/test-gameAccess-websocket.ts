@@ -221,33 +221,65 @@ async function run(): Promise<void> {
     );
     assert(!!gameId, "Два авторизованных игрока подключились к одной партии");
 
-    const moves = [
-      { client: white, from: { row: 6, col: 4 }, to: { row: 4, col: 4 } },
-      { client: black, from: { row: 1, col: 4 }, to: { row: 3, col: 4 } },
-      { client: white, from: { row: 7, col: 6 }, to: { row: 5, col: 5 } },
-      { client: black, from: { row: 0, col: 1 }, to: { row: 2, col: 2 } }
-    ];
+    white.send({
+      type: "move",
+      from: { row: 6, col: 4 },
+      to: { row: 4, col: 4 }
+    });
+    await white.waitFor(
+      message => message.type === "game_state" &&
+        message.gameId === gameId &&
+        message.historyLength >= 2,
+      "first regular move"
+    );
 
-    for (let index = 0; index < moves.length; index++) {
-      const move = moves[index];
-      move.client.send({
-        type: "move",
-        from: move.from,
-        to: move.to
-      });
-      const state = await move.client.waitFor(
-        message => message.type === "game_state" &&
-          message.gameId === gameId &&
-          message.historyLength >= index + 2,
-        `server acceptance of move ${index + 1}`
-      );
-      if (index === moves.length - 1) {
-        assert(
-          state.isActive === true,
-          "Партия активируется после двух ходов каждого участника"
-        );
-      }
-    }
+    // Белые планируют ход конём во время очереди чёрных.
+    white.send({
+      type: "set_premove",
+      from: { row: 7, col: 6 },
+      to: { row: 5, col: 5 }
+    });
+    await white.waitFor(
+      message => message.type === "premove_set" && message.gameId === gameId,
+      "server accepts premove while opponent has the turn"
+    );
+    assert(true, "Сервер принимает запланированный ход во время очереди соперника");
+
+    black.send({
+      type: "move",
+      from: { row: 1, col: 4 },
+      to: { row: 3, col: 4 }
+    });
+    await black.waitFor(
+      message => message.type === "game_state" &&
+        message.gameId === gameId &&
+        message.historyLength >= 4,
+      "opponent move followed by automatic premove"
+    );
+    await white.waitFor(
+      message => message.type === "premove_executed" && message.gameId === gameId,
+      "server automatically executes legal premove"
+    );
+    assert(
+      true,
+      "Сервер автоматически выполняет допустимый premove после хода соперника"
+    );
+
+    black.send({
+      type: "move",
+      from: { row: 0, col: 1 },
+      to: { row: 2, col: 2 }
+    });
+    const activatedState = await black.waitFor(
+      message => message.type === "game_state" &&
+        message.gameId === gameId &&
+        message.historyLength >= 5,
+      "fourth move and draft activation"
+    );
+    assert(
+      activatedState.isActive === true,
+      "Партия активируется после двух ходов каждого участника, включая исполненный premove"
+    );
 
     black.send({ type: "resign" });
     await black.waitFor(
