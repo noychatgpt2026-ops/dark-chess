@@ -550,14 +550,7 @@ void main() {
     final updatedDraftText =
         tester.widget<Text>(find.textContaining(' мин ')).data ?? '';
     expect(updatedDraftText, isNot('0 мин 10 с'));
-    expect(updatedDraftText, matches(RegExp(r'^0 мин 0[0-9] с
-
-    await tester.pumpWidget(const SizedBox.shrink());
-    await tester.pump();
-  });
-
-}
-)));
+    expect(updatedDraftText, startsWith('0 мин 0'));
     expect(find.text('3д 00ч'), findsNWidgets(2));
 
     await tester.pumpWidget(const SizedBox.shrink());
