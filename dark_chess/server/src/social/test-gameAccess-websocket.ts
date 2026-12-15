@@ -223,8 +223,8 @@ async function run(): Promise<void> {
 
     white.send({
       type: "move",
-      from: { row: 6, col: 4 },
-      to: { row: 4, col: 4 }
+      from: { row: 6, col: 3 },
+      to: { row: 4, col: 3 }
     });
     await white.waitFor(
       message => message.type === "game_state" &&
@@ -296,6 +296,45 @@ async function run(): Promise<void> {
     assert(
       activatedState.isActive === true,
       "Партия активируется после двух ходов каждого участника, включая исполненный premove"
+    );
+
+    // Чёрные планируют d7-d5. Белая пешка с d4 может занять d5
+    // следующим ходом, после чего сервер обязан отменить план чёрных.
+    black.send({
+      type: "set_premove",
+      from: { row: 1, col: 3 },
+      to: { row: 3, col: 3 }
+    });
+    await black.waitFor(
+      message => message.type === "premove_set" && message.gameId === gameId,
+      "server accepts black pawn premove"
+    );
+
+    white.send({
+      type: "move",
+      from: { row: 4, col: 3 },
+      to: { row: 3, col: 3 }
+    });
+    const whiteAfterBlockingMove = await white.waitFor(
+      message => message.type === "game_state" &&
+        message.gameId === gameId &&
+        message.historyLength >= 6,
+      "white pawn occupies the planned destination"
+    );
+    const blackPremoveCancellation = await black.waitFor(
+      message => message.type === "premove_cancelled" &&
+        message.gameId === gameId,
+      "server cancels premove invalidated by opponent move"
+    );
+    assert(
+      whiteAfterBlockingMove.board?.[3]?.[3]?.type === "pawn" &&
+        whiteAfterBlockingMove.board?.[3]?.[3]?.color === "white",
+      "После хода белая пешка занимает клетку d5"
+    );
+    assert(
+      blackPremoveCancellation.reason ===
+        "Запланированный ход больше невозможен.",
+      "Сервер сообщает чёрным об отмене ставшего невозможным premove"
     );
 
     black.send({ type: "resign" });
