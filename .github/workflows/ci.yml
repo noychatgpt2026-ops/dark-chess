@@ -65,3 +65,5 @@ jobs:
         run: npx tsx server/src/auth/test-auth-reconnect.ts
       - name: Test concurrent authentication
         run: npx tsx server/src/auth/test-concurrent-auth.ts
+      - name: Test heartbeat disconnects unresponsive clients
+        run: npx tsx server/src/test-heartbeat.ts
