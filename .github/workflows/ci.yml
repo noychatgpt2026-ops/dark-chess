@@ -54,6 +54,8 @@ jobs:
         run: npx tsx server/src/social/gameManager/test-gameManager.ts
       - name: Test persistent game storage
         run: npx tsx server/src/social/gameManager/test-gameStorage.ts
+      - name: Test public request expiration
+        run: npx tsx server/src/social/test-publicRequests.ts
       - name: Test restoration after server restart
         shell: bash
         run: |
