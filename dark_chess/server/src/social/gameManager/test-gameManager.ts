@@ -44,6 +44,14 @@ async function runTests(): Promise<void> {
 
     assert(game1.id !== game2.id, "У партий разные ID");
     assert(
+      Date.parse(game1.draftExpiresAt!) - Date.parse(game1.createdAt) === 5 * 60_000,
+      "Черновик блиц-партии получает собственный пятиминутный TTL"
+    );
+    assert(
+      Date.parse(game2.draftExpiresAt!) - Date.parse(game2.createdAt) === 3 * 86_400_000,
+      "Черновик заочной партии получает TTL из выбранного времени на ход"
+    );
+    assert(
       getManagedGame(game1.id)?.id === game1.id,
       "Первая партия находится по ID"
     );
