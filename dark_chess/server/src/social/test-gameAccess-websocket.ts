@@ -250,19 +250,33 @@ async function run(): Promise<void> {
       from: { row: 1, col: 4 },
       to: { row: 3, col: 4 }
     });
-    await black.waitFor(
+    const blackAfterPremove = await black.waitFor(
       message => message.type === "game_state" &&
         message.gameId === gameId &&
         message.historyLength >= 4,
       "opponent move followed by automatic premove"
     );
-    await white.waitFor(
+    const whitePremoveResult = await white.waitFor(
       message => message.type === "premove_executed" && message.gameId === gameId,
       "server automatically executes legal premove"
     );
+    const whiteAfterPremove = await white.waitFor(
+      message => message.type === "game_state" &&
+        message.gameId === gameId &&
+        message.historyLength >= 4 &&
+        message.currentTurn === "black",
+      "white receives board state after automatic premove"
+    );
     assert(
-      true,
-      "Сервер автоматически выполняет допустимый premove после хода соперника"
+      whiteAfterPremove.board?.[5]?.[5]?.type === "knight" &&
+        whiteAfterPremove.board?.[5]?.[5]?.color === "white",
+      "После автоматического хода конь белых находится на f3 в состоянии сервера"
+    );
+    assert(
+      whiteAfterPremove.currentTurn === "black" &&
+        blackAfterPremove.historyLength === 4 &&
+        whitePremoveResult.gameId === gameId,
+      "Оба клиента получают согласованную очередь и историю после premove"
     );
 
     black.send({
