@@ -746,7 +746,10 @@ class _ChessHomePageState extends State<ChessHomePage>
 
   void selectGame(String gameId) {
     plannedPremove = null;
-    if (!isAuthenticated || channel == null) return;
+    if (!isAuthenticated ||
+        (channel == null && widget.testMessageHandler == null)) {
+      return;
+    }
     if (gameId == currentGameId) return;
 
     setState(() {
