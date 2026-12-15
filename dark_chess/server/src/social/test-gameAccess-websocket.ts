@@ -285,9 +285,22 @@ async function run(): Promise<void> {
         whitePremoveResult.gameId === gameId,
       "Чёрный клиент получает историю после автоматического premove"
     );
+    console.log(
+      "DEBUG draft state after premove:",
+      JSON.stringify({
+        historyLength: whiteAfterPremove.historyLength,
+        isActive: whiteAfterPremove.isActive,
+        currentTurn: whiteAfterPremove.currentTurn
+      })
+    );
     assert(
-      whiteAfterPremove.isActive === false,
-      "После трёх совершённых ходов партия всё ещё остаётся черновиком"
+      Number(whiteAfterPremove.historyLength) === 4 &&
+        whiteAfterPremove.isActive === false,
+      "После трёх совершённых ходов партия остаётся черновиком (получено: " +
+        JSON.stringify({
+          historyLength: whiteAfterPremove.historyLength,
+          isActive: whiteAfterPremove.isActive
+        }) + ")"
     );
 
     black.send({
