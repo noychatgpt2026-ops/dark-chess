@@ -3929,7 +3929,7 @@ void showInvitationDialog() {
         SizedBox(
           width: boardSize,
           child: OutlinedButton.icon(
-            onPressed: openGameChat,
+            onPressed: currentGameReadOnly ? null : openGameChat,
             icon: Stack(
               clipBehavior: Clip.none,
               children: [
