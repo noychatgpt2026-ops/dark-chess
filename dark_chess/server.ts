@@ -2184,54 +2184,33 @@ if (message.type === "cancel_public_request") {
       const games = getPlayerManagedGames(userId);
 
       for (const managedGame of games) {
-        if (!managedGame.isActive) {
-          const opponentId = managedGame.whitePlayerId === userId
-            ? managedGame.blackPlayerId
-            : managedGame.whitePlayerId;
+        // Черновики и активные партии переживают закрытие приложения,
+        // потерю сети и выход из аккаунта. Отключаем только сокет игрока.
+        const disconnectedColor = getPlayerColor(managedGame, userId);
+        const opponentColor: Color | null = disconnectedColor
+          ? (disconnectedColor === "white" ? "black" : "white")
+          : null;
 
-          const removed = await removeManagedGame(managedGame.id);
+        disconnectPlayerFromGame(managedGame.id, socket);
 
-          if (removed) {
-            removeGameConnections(managedGame.id);
+        if (opponentColor) {
+          const opponentSocket = getGameConnection(
+            managedGame.id,
+            opponentColor
+          );
 
-            const opponent = onlineUsers.get(opponentId);
-            if (opponent && opponent.socket.readyState === WebSocket.OPEN) {
-              send(opponent.socket, {
-                type: "game_cancelled",
-                gameId: managedGame.id,
-                message: "Соперник покинул партию до её начала."
-              });
-              sendMyGames(opponent.socket, opponentId);
-            }
-          }
-        } else {
-          // Активная партия сохраняется; отключается только соединение игрока.
-          const disconnectedColor = getPlayerColor(managedGame, userId);
-          const opponentColor: Color | null = disconnectedColor
-            ? (disconnectedColor === "white" ? "black" : "white")
-            : null;
+          if (opponentSocket) {
+            const disconnectedNickname = disconnectedColor === "white"
+              ? managedGame.whiteNickname
+              : managedGame.blackNickname;
 
-          disconnectPlayerFromGame(managedGame.id, socket);
-
-          if (opponentColor) {
-            const opponentSocket = getGameConnection(
-              managedGame.id,
-              opponentColor
-            );
-
-            if (opponentSocket) {
-              const disconnectedNickname = disconnectedColor === "white"
-                ? managedGame.whiteNickname
-                : managedGame.blackNickname;
-
-              send(opponentSocket, {
-                type: "opponent_connection",
-                gameId: managedGame.id,
-                status: "disconnected",
-                playerColor: disconnectedColor,
-                nickname: disconnectedNickname
-              });
-            }
+            send(opponentSocket, {
+              type: "opponent_connection",
+              gameId: managedGame.id,
+              status: "disconnected",
+              playerColor: disconnectedColor,
+              nickname: disconnectedNickname
+            });
           }
         }
       }
