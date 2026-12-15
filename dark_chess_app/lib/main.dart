@@ -15,11 +15,15 @@ class DarkChessApp extends StatelessWidget {
     this.enableServerConnection = true,
     this.initiallyAuthenticated = false,
     this.showTestGameBoard = false,
+    this.testPlayerColor = 'white',
+    this.testHiddenSquare = false,
   });
 
   final bool enableServerConnection;
   final bool initiallyAuthenticated;
   final bool showTestGameBoard;
+  final String testPlayerColor;
+  final bool testHiddenSquare;
 
   @override
   Widget build(BuildContext context) {
@@ -37,6 +41,8 @@ class DarkChessApp extends StatelessWidget {
         enableServerConnection: enableServerConnection,
         initiallyAuthenticated: initiallyAuthenticated,
         showTestGameBoard: showTestGameBoard,
+        testPlayerColor: testPlayerColor,
+        testHiddenSquare: testHiddenSquare,
       ),
     );
   }
@@ -48,11 +54,15 @@ class ChessHomePage extends StatefulWidget {
     this.enableServerConnection = true,
     this.initiallyAuthenticated = false,
     this.showTestGameBoard = false,
+    this.testPlayerColor = 'white',
+    this.testHiddenSquare = false,
   });
 
   final bool enableServerConnection;
   final bool initiallyAuthenticated;
   final bool showTestGameBoard;
+  final String testPlayerColor;
+  final bool testHiddenSquare;
 
   @override
   State<ChessHomePage> createState() => _ChessHomePageState();
@@ -291,6 +301,7 @@ class _ChessHomePageState extends State<ChessHomePage>
         8,
         (_) => List<bool>.filled(8, true),
       );
+      if (widget.testHiddenSquare) allVisible[3][3] = false;
 
       historyEntries = [
         {
@@ -314,7 +325,7 @@ class _ChessHomePageState extends State<ChessHomePage>
       currentGameMode = 'blitz';
       currentGameReadOnly = true;
       currentGameChatAllowed = false;
-      playerColor = 'white';
+      playerColor = widget.testPlayerColor;
       currentTurn = 'black';
       shownTurn = 'white';
       gameCompleted = true;
@@ -3170,6 +3181,7 @@ void showInvitationDialog() {
     final square = GestureDetector(
       onTap: () => onSquareTap(row, col),
       child: Container(
+        key: Key('board-square-$row-$col'),
         decoration: BoxDecoration(
           color: background,
           border: isSelected
@@ -3336,14 +3348,6 @@ void showInvitationDialog() {
                       key: ValueKey('empty-piece'),
                     ),
             ),
-            if (!isVisible)
-              const Center(
-                child: Icon(
-                  Icons.visibility_off,
-                  color: Colors.white10,
-                  size: 15,
-                ),
-              ),
           ],
         ),
       ),
