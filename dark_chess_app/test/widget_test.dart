@@ -623,4 +623,76 @@ void main() {
     await tester.pumpWidget(const SizedBox.shrink());
     await tester.pump();
   });
+  testWidgets('renders completed games in both tables and allows spectator selection',
+      (WidgetTester tester) async {
+    tester.view.physicalSize = const Size(1200, 1600);
+    tester.view.devicePixelRatio = 1;
+    addTearDown(tester.view.resetPhysicalSize);
+    addTearDown(tester.view.resetDevicePixelRatio);
+
+    final completedForMe = {
+      'gameId': 'completed-game-1',
+      'color': 'white',
+      'createdAt': '2026-12-15T10:00:00.000Z',
+      'whiteNickname': 'Алиса',
+      'blackNickname': 'Борис',
+      'mode': 'blitz',
+      'result': '1–0',
+      'winner': 'white',
+      'winnerNickname': 'Алиса',
+      'elapsedMs': 120000,
+      'status': 'Завершена',
+      'completedAt': '2026-12-15T10:02:00.000Z',
+    };
+    final completedForSpectator = {
+      ...completedForMe,
+      'color': null,
+    };
+    final sentMessages = <Map<String, dynamic>>[];
+
+    await tester.pumpWidget(
+      DarkChessApp(
+        enableServerConnection: false,
+        initiallyAuthenticated: true,
+        testIncomingMessage: {
+          'type': 'game_tables',
+          'myGames': [completedForMe],
+          'allGames': [completedForSpectator],
+        },
+        testMessageHandler: sentMessages.add,
+      ),
+    );
+    await tester.pump();
+
+    var table = tester.widget<DataTable>(find.byType(DataTable));
+    expect(table.columns.length, 8);
+    expect(table.rows.length, 1);
+    expect(table.rows.single.cells[0].child, isA<Text>());
+    expect((table.rows.single.cells[0].child as Text).data, '♙');
+    expect(find.text('Алиса — Борис'), findsOneWidget);
+    expect(find.text('Завершена'), findsOneWidget);
+    expect(find.text('2 мин'), findsOneWidget);
+
+    await tester.tap(find.text('Все'));
+    await tester.pump();
+
+    table = tester.widget<DataTable>(find.byType(DataTable));
+    expect(table.rows.length, 1);
+    expect((table.rows.single.cells[0].child as Text).data, '—');
+    expect(table.rows.single.onSelectChanged, isNotNull);
+
+    table.rows.single.onSelectChanged!(true);
+    await tester.pump();
+
+    expect(
+      sentMessages.any((message) =>
+          message['type'] == 'select_game' &&
+          message['gameId'] == 'completed-game-1'),
+      isTrue,
+    );
+
+    await tester.pumpWidget(const SizedBox.shrink());
+    await tester.pump();
+  });
+
 }
