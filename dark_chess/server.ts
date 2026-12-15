@@ -509,9 +509,9 @@ async function sendGameTables(socket: WebSocket, accountId: string) {
       currentTurn: archived ? game.finalGame?.currentTurn : game.state.currentTurn,
       winner,
       winnerNickname,
-      result: winner === "white" ? "Победа белых" :
-        winner === "black" ? "Победа чёрных" :
-        completedAt ? "Ничья" : "—",
+      result: winner === "white" ? "1–0" :
+        winner === "black" ? "0–1" :
+        completedAt ? "½–½" : "—",
       status: completedAt ? "Завершена" : (archived ? "Завершена" : game.isActive ? "Идёт" : "Черновик"),
       isArchived: archived
     };
