@@ -226,11 +226,15 @@ async function run(): Promise<void> {
       from: { row: 6, col: 3 },
       to: { row: 4, col: 3 }
     });
-    await white.waitFor(
+    const whiteAfterFirstMove = await white.waitFor(
       message => message.type === "game_state" &&
         message.gameId === gameId &&
         message.historyLength >= 2,
       "first regular move"
+    );
+    assert(
+      whiteAfterFirstMove.isActive === false,
+      "После первого хода партия остаётся черновиком"
     );
 
     // Белые планируют ход конём во время очереди чёрных.
@@ -280,6 +284,10 @@ async function run(): Promise<void> {
       Number(blackAfterPremove.historyLength) >= 4 &&
         whitePremoveResult.gameId === gameId,
       "Чёрный клиент получает историю после автоматического premove"
+    );
+    assert(
+      whiteAfterPremove.isActive === false,
+      "После трёх совершённых ходов партия всё ещё остаётся черновиком"
     );
 
     black.send({
