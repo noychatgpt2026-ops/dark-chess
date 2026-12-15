@@ -1987,6 +1987,19 @@ if (message.type === "cancel_public_request") {
     ].includes(String(message.type));
 
     if (isGameAction) {
+      const plans = plannedMoves.get(managedGame.id);
+      if (plans?.[color]) {
+        delete plans[color];
+        if (Object.keys(plans).length === 0) {
+          plannedMoves.delete(managedGame.id);
+        }
+        send(socket, {
+          type: "premove_cancelled",
+          gameId: managedGame.id,
+          reason: "План отменён из-за другого игрового действия."
+        });
+      }
+
       await withGameOperationLock(managedGame.id, async () => {
         const currentManagedGame = getManagedGame(managedGame.id);
 
