@@ -1735,7 +1735,10 @@ if (message.type === "cancel_public_request") {
   const isManagedParticipant = managedGame !== null &&
     getPlayerColor(managedGame, userId) !== null;
 
-  if (!isManagedParticipant && !archivedGame) {
+  const isCompletedManagedGame = managedGame !== null &&
+    managedGame.completedAt !== null;
+
+  if (!isManagedParticipant && !archivedGame && !isCompletedManagedGame) {
     send(socket, {
       type: "error",
       message: "Партия не найдена или недоступна для просмотра."
