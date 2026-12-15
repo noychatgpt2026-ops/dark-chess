@@ -377,6 +377,7 @@ void main() {
         initiallyAuthenticated: true,
         showTestGameBoard: true,
         testInteractiveBoard: true,
+        testOpponentTurn: true,
         testMessageHandler: sentMessages.add,
       ),
     );
