@@ -23,6 +23,21 @@ async function run(): Promise<void> {
     );
 
     assert(first.length === 1, "Сообщение сохраняется в чате партии");
+    assert(
+      first[0].authorId === "white-player" &&
+      first[0].text === "Первое сообщение" &&
+      first[0].gameId === "game-chat-test",
+      "У сообщения сохраняются автор, текст и ID партии"
+    );
+
+    const whiteUnread = await chat.getGameChatForPlayer(
+      "game-chat-test",
+      "white-player"
+    );
+    assert(
+      whiteUnread.unreadCount === 0,
+      "Автор не считает собственное сообщение непрочитанным"
+    );
 
     const blackUnread = await chat.getGameChatForPlayer(
       "game-chat-test",
@@ -30,13 +45,22 @@ async function run(): Promise<void> {
     );
     assert(blackUnread.unreadCount === 1, "Соперник видит одно непрочитанное сообщение");
 
-    const blackRead = await chat.getGameChat(
+    const whiteRead = await chat.getGameChat(
+      "game-chat-test",
+      "white-player"
+    );
+    assert(
+      whiteRead.messages.length === 1 && whiteRead.unreadCount === 0,
+      "Чтение одним участником возвращает историю без непрочитанных"
+    );
+
+    const blackStillUnread = await chat.getGameChatForPlayer(
       "game-chat-test",
       "black-player"
     );
     assert(
-      blackRead.messages.length === 1 && blackRead.unreadCount === 0,
-      "Открытие чата отмечает сообщения прочитанными"
+      blackStillUnread.unreadCount === 1,
+      "Отметка прочтения белыми не сбрасывает непрочитанное у чёрных"
     );
 
     await chat.appendGameChatMessage(
@@ -51,8 +75,17 @@ async function run(): Promise<void> {
       "black-player"
     );
     assert(
-      unreadAfterNewMessage.unreadCount === 1,
-      "Новое сообщение снова увеличивает счётчик непрочитанного"
+      unreadAfterNewMessage.unreadCount === 2,
+      "Новое сообщение увеличивает персональный счётчик непрочитанного"
+    );
+
+    const blackRead = await chat.markGameChatRead(
+      "game-chat-test",
+      "black-player"
+    );
+    assert(
+      blackRead.messages.length === 2 && blackRead.unreadCount === 0,
+      "Отметка прочтения обнуляет счётчик только прочитавшего участника"
     );
 
     const otherGame = await chat.getGameChatForPlayer(
@@ -60,7 +93,7 @@ async function run(): Promise<void> {
       "black-player"
     );
     assert(
-      otherGame.messages.length === 0,
+      otherGame.messages.length === 0 && otherGame.unreadCount === 0,
       "Переписка одной партии не попадает в чат другой"
     );
 
@@ -73,7 +106,7 @@ async function run(): Promise<void> {
       "Сообщения сохраняются и доступны после повторного чтения"
     );
 
-    console.log("\nВсе тесты хранения и счётчика чата пройдены.");
+    console.log("\\nВсе тесты хранения и счётчика чата пройдены.");
   } finally {
     process.chdir(originalDirectory);
     await rm(directory, { recursive: true, force: true });
