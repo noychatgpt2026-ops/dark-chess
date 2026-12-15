@@ -1,3 +1,5 @@
+import { readFile, writeFile } from "node:fs/promises";
+import { join } from "node:path";
 
 const TEST_DIRECTORY = process.argv[3];
 const TEST_WHITE = "restart-test-white";
@@ -79,6 +81,18 @@ async function run(): Promise<void> {
       "Время начала текущего хода сохранено"
     );
 
+    const storagePath = join(TEST_DIRECTORY, "data", "active-games.json");
+    const storedGames = JSON.parse(await readFile(storagePath, "utf8")) as any[];
+    const damagedGame = JSON.parse(JSON.stringify(game));
+    damagedGame.id = "restart-test-damaged-clock";
+    damagedGame.whitePlayerId = "restart-test-damaged-white";
+    damagedGame.blackPlayerId = "restart-test-damaged-black";
+    damagedGame.whiteTimeRemainingMs = -500;
+    damagedGame.blackTimeRemainingMs = null;
+    damagedGame.turnStartedAt = "not-a-valid-date";
+    storedGames.push(damagedGame);
+    await writeFile(storagePath, JSON.stringify(storedGames), "utf8");
+
     console.log("\nWRITE PASS: данные записаны.");
     console.log("Теперь этот процесс можно завершить.");
     return;
@@ -91,6 +105,22 @@ async function run(): Promise<void> {
   assert(
     games.length === 1,
     "После нового запуска найдена ровно одна тестовая партия"
+  );
+
+  const damaged = manager.getManagedGame("restart-test-damaged-clock");
+
+  assert(
+    damaged !== null &&
+    damaged.whiteTimeRemainingMs === 300_000 &&
+    damaged.blackTimeRemainingMs === 300_000,
+    "Повреждённые значения остатка времени заменены длительностью партии"
+  );
+
+  assert(
+    damaged !== null &&
+    damaged.turnStartedAt !== null &&
+    Number.isFinite(Date.parse(damaged.turnStartedAt)),
+    "Повреждённая метка хода заменена корректным временем восстановления"
   );
 
   const restored = games[0];
