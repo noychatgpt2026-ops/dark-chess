@@ -434,5 +434,63 @@ void main() {
   });
 
 
+  testWidgets('clears the planned move when the server reports it executed',
+      (WidgetTester tester) async {
+    tester.view.physicalSize = const Size(1000, 1400);
+    tester.view.devicePixelRatio = 1;
+    addTearDown(tester.view.resetPhysicalSize);
+    addTearDown(tester.view.resetDevicePixelRatio);
+
+    await tester.pumpWidget(
+      const DarkChessApp(
+        enableServerConnection: false,
+        initiallyAuthenticated: true,
+        showTestGameBoard: true,
+        testInteractiveBoard: true,
+        testPlannedPremove: true,
+        testIncomingMessage: {
+          'type': 'premove_executed',
+          'gameId': 'widget-test-game',
+        },
+      ),
+    );
+    await tester.pump();
+
+    expect(find.text('Отменить ход заранее'), findsNothing);
+    expect(find.text('Запланированный ход выполнен.'), findsOneWidget);
+
+    await tester.pumpWidget(const SizedBox.shrink());
+    await tester.pump();
+  });
+
+  testWidgets('clears the planned move when the server reports it cancelled',
+      (WidgetTester tester) async {
+    tester.view.physicalSize = const Size(1000, 1400);
+    tester.view.devicePixelRatio = 1;
+    addTearDown(tester.view.resetPhysicalSize);
+    addTearDown(tester.view.resetDevicePixelRatio);
+
+    await tester.pumpWidget(
+      const DarkChessApp(
+        enableServerConnection: false,
+        initiallyAuthenticated: true,
+        showTestGameBoard: true,
+        testInteractiveBoard: true,
+        testPlannedPremove: true,
+        testIncomingMessage: {
+          'type': 'premove_cancelled',
+          'gameId': 'widget-test-game',
+          'reason': 'Запланированный ход больше невозможен.',
+        },
+      ),
+    );
+    await tester.pump();
+
+    expect(find.text('Отменить ход заранее'), findsNothing);
+    expect(find.text('Запланированный ход больше невозможен.'), findsOneWidget);
+
+    await tester.pumpWidget(const SizedBox.shrink());
+    await tester.pump();
+  });
 
 }
