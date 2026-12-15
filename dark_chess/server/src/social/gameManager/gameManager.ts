@@ -34,6 +34,7 @@ export interface ManagedGame {
   state: GameState;
 
   createdAt: string;
+  draftExpiresAt: string;
   isActive: boolean;
   startedAt: string | null;
   completedAt: string | null;
@@ -115,6 +116,7 @@ export async function initializeGameManager(): Promise<void> {
       // Совместимость с партиями, сохранёнными старой версией.
       const legacyGame = savedGame as ManagedGame & {
         createdAt?: string;
+        draftExpiresAt?: string;
         isActive?: boolean;
       };
 
@@ -132,6 +134,16 @@ export async function initializeGameManager(): Promise<void> {
         legacyGame.mode,
         legacyGame.duration
       );
+      const draftExpiresAt =
+        typeof legacyGame.draftExpiresAt === "string" &&
+        Number.isFinite(Date.parse(legacyGame.draftExpiresAt))
+          ? legacyGame.draftExpiresAt
+          : new Date(Date.parse(createdAt) + durationMs).toISOString();
+
+      // Истёкшие черновики не восстанавливаются после перезапуска.
+      if (!isActive && Date.parse(draftExpiresAt) <= Date.now()) {
+        continue;
+      }
 
       // Не допускаем зависания часов из-за повреждённой даты или остатка времени.
       const savedTurnStartedAt =
@@ -157,6 +169,7 @@ export async function initializeGameManager(): Promise<void> {
       const game: ManagedGame = {
         ...legacyGame,
         createdAt,
+        draftExpiresAt,
         isActive,
         startedAt: isActive
           ? legacyGame.startedAt ?? createdAt
@@ -214,6 +227,9 @@ export async function createManagedGame(
       blackNickname,
       state: createGame(),
       createdAt: now,
+      draftExpiresAt: new Date(
+        Date.parse(now) + durationToMilliseconds(mode, duration)
+      ).toISOString(),
       isActive: false,
       startedAt: null,
       completedAt: null,
