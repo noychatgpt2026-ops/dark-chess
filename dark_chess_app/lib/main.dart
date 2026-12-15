@@ -278,7 +278,7 @@ class _ChessHomePageState extends State<ChessHomePage>
     final receivedAt = draftCountdownReceivedAt;
     if (received == null || receivedAt == null) return null;
     final elapsed = DateTime.now().difference(receivedAt).inMilliseconds;
-    return (received - elapsed).clamp(0, 1 << 62);
+    return (received - elapsed).clamp(0, 1 << 62).toInt();
   }
 
   int requestRemainingMs(Map<String, dynamic> request) {
