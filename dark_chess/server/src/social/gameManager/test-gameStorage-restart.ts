@@ -125,6 +125,11 @@ async function run(): Promise<void> {
   const damaged = manager.getManagedGame("restart-test-damaged-clock");
 
   assert(
+    manager.getManagedGame("restart-test-expired-draft") === null,
+    "Просроченный черновик не восстанавливается после перезапуска"
+  );
+
+  assert(
     damaged !== null &&
     damaged.whiteTimeRemainingMs === 300_000 &&
     damaged.blackTimeRemainingMs === 300_000,
