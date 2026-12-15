@@ -81,6 +81,35 @@ async function run(): Promise<void> {
       "Время начала текущего хода сохранено"
     );
 
+    const correspondence = await manager.createManagedGame(
+      "restart-test-correspondence-white",
+      "restart-test-correspondence-black",
+      "Заочные белые",
+      "Заочные чёрные",
+      "correspondence",
+      3
+    );
+
+    const correspondenceMoves = [
+      [{ row: 6, col: 4 }, { row: 4, col: 4 }],
+      [{ row: 1, col: 4 }, { row: 3, col: 4 }],
+      [{ row: 7, col: 6 }, { row: 5, col: 5 }],
+      [{ row: 0, col: 1 }, { row: 2, col: 2 }]
+    ] as const;
+
+    for (const [from, to] of correspondenceMoves) {
+      assert(
+        engine.makeMove(correspondence.state, from, to),
+        "Ход заочной партии записан перед перезапуском"
+      );
+    }
+
+    await manager.activateManagedGame(correspondence.id);
+    correspondence.whiteTimeRemainingMs = 3 * 86_400_000;
+    correspondence.blackTimeRemainingMs = 3 * 86_400_000;
+    correspondence.turnStartedAt = new Date(Date.now() - 15_000).toISOString();
+    await manager.saveManagedGames();
+
     const storagePath = join(TEST_DIRECTORY, "data", "active-games.json");
     const storedGames = JSON.parse(await readFile(storagePath, "utf8")) as any[];
     const damagedGame = JSON.parse(JSON.stringify(game));
@@ -120,6 +149,40 @@ async function run(): Promise<void> {
   assert(
     games.length === 1,
     "После нового запуска найдена ровно одна тестовая партия"
+  );
+
+  const correspondence = manager.getManagedGame(
+    "restart-test-correspondence-white"
+  );
+
+  assert(
+    correspondence !== null &&
+    correspondence.mode === "correspondence" &&
+    correspondence.whiteTimeRemainingMs === 3 * 86_400_000,
+    "Остаток трёхдневного срока заочного хода сохранён при перезапуске"
+  );
+
+  assert(
+    correspondence !== null &&
+    correspondence.turnStartedAt !== null &&
+    Number.isFinite(Date.parse(correspondence.turnStartedAt)),
+    "Метка начала заочного хода сохранена при перезапуске"
+  );
+
+  const correspondenceClock = correspondence
+    ? manager.getManagedGameClock(correspondence.id)
+    : null;
+  const correspondenceElapsed = correspondence?.turnStartedAt
+    ? Math.max(0, Date.now() - Date.parse(correspondence.turnStartedAt))
+    : 0;
+
+  assert(
+    correspondenceClock !== null &&
+    Math.abs(
+      correspondenceClock.whiteTimeRemainingMs -
+      Math.max(0, 3 * 86_400_000 - correspondenceElapsed)
+    ) < 1000,
+    "Заочные часы продолжают отсчёт во время перезапуска сервера"
   );
 
   const damaged = manager.getManagedGame("restart-test-damaged-clock");
