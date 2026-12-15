@@ -22,6 +22,7 @@ export interface CompletedGame {
     | "resignation"
     | "draw_agreed"
     | "timeout";
+  createdAt?: string;
   startedAt: string;
   completedAt: string;
   finalGame: GameState;
