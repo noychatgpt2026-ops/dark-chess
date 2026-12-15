@@ -19,8 +19,8 @@ interface TestClient {
 }
 
 function assert(condition: boolean, message: string): void {
-  if (!condition) throw new Error(`FAIL: \${message}`);
-  console.log(`PASS: \${message}`);
+  if (!condition) throw new Error(`FAIL: ${message}`);
+  console.log(`PASS: ${message}`);
 }
 
 function createClient(url: string): Promise<TestClient> {
@@ -85,7 +85,7 @@ function createClient(url: string): Promise<TestClient> {
               const index = waiters.indexOf(waiter);
               if (index >= 0) waiters.splice(index, 1);
               rejectMessage(new Error(
-                `Timeout waiting for \${description}. Received: \${JSON.stringify(messages.slice(-8))}`
+                `Timeout waiting for ${description}. Received: ${JSON.stringify(messages.slice(-8))}`
               ));
             }, timeoutMs);
             waiters.push(waiter);
@@ -107,7 +107,7 @@ async function registerClient(url: string, login: string): Promise<TestClient> {
   });
   await client.waitFor(
     message => message.type === "auth_success",
-    `registration of \${login}`
+    `registration of ${login}`
   );
   return client;
 }
@@ -135,7 +135,7 @@ async function waitForServer(
     let output = "";
     const timer = setTimeout(() => {
       rejectReady(new Error(
-        `Server startup timed out. stdout/stderr: \${output}`
+        `Server startup timed out. stdout/stderr: ${output}`
       ));
     }, 15000);
 
@@ -157,7 +157,7 @@ async function waitForServer(
       if (code !== null && code !== 0) {
         clearTimeout(timer);
         rejectReady(new Error(
-          `Server exited with code \${code}. Output: \${output}`
+          `Server exited with code ${code}. Output: ${output}`
         ));
       }
     });
@@ -197,9 +197,9 @@ async function run(): Promise<void> {
     const url = "ws://127.0.0.1:3000";
     const suffix = randomUUID().replace(/-/g, "").slice(0, 8);
 
-    white = await registerClient(url, `w\${suffix}`);
-    black = await registerClient(url, `b\${suffix}`);
-    spectator = await registerClient(url, `s\${suffix}`);
+    white = await registerClient(url, `w${suffix}`);
+    black = await registerClient(url, `b${suffix}`);
+    spectator = await registerClient(url, `s${suffix}`);
 
     white.send({ type: "create_public_request", mode: "blitz", duration: 5 });
     const requestMessage = await white.waitFor(
@@ -239,7 +239,7 @@ async function run(): Promise<void> {
         message => message.type === "game_state" &&
           message.gameId === gameId &&
           message.historyLength >= index + 2,
-        `server acceptance of move \${index + 1}`
+        `server acceptance of move ${index + 1}`
       );
       if (index === moves.length - 1) {
         assert(
