@@ -1,0 +1,386 @@
+import { spawn, type ChildProcessWithoutNullStreams } from "node:child_process";
+import { mkdtemp, rm } from "node:fs/promises";
+import { tmpdir } from "node:os";
+import { join, resolve } from "node:path";
+import { randomUUID } from "node:crypto";
+import { WebSocket } from "ws";
+
+type ServerMessage = Record<string, any>;
+
+interface TestClient {
+  socket: WebSocket;
+  messages: ServerMessage[];
+  send(message: Record<string, unknown>): void;
+  waitFor(
+    predicate: (message: ServerMessage) => boolean,
+    description: string,
+    timeoutMs?: number
+  ): Promise<ServerMessage>;
+}
+
+function assert(condition: boolean, message: string): void {
+  if (!condition) throw new Error(\`FAIL: \${message}\`);
+  console.log(\`PASS: \${message}\`);
+}
+
+function createClient(url: string): Promise<TestClient> {
+  return new Promise((resolveClient, reject) => {
+    const socket = new WebSocket(url);
+    const messages: ServerMessage[] = [];
+    const consumed = new Set<number>();
+    const waiters: Array<{
+      predicate: (message: ServerMessage) => boolean;
+      resolve: (message: ServerMessage) => void;
+    }> = [];
+
+    socket.on("message", data => {
+      let message: ServerMessage;
+      try {
+        message = JSON.parse(data.toString()) as ServerMessage;
+      } catch {
+        return;
+      }
+
+      messages.push(message);
+      for (let index = 0; index < waiters.length; index++) {
+        const waiter = waiters[index];
+        if (waiter.predicate(message)) {
+          waiters.splice(index, 1);
+          waiter.resolve(message);
+          break;
+        }
+      }
+    });
+
+    socket.once("open", () => {
+      resolveClient({
+        socket,
+        messages,
+        send(message) {
+          if (socket.readyState !== WebSocket.OPEN) {
+            throw new Error("WebSocket is not open");
+          }
+          socket.send(JSON.stringify(message));
+        },
+        waitFor(predicate, description, timeoutMs = 8000) {
+          const existingIndex = messages.findIndex(
+            (message, index) => !consumed.has(index) && predicate(message)
+          );
+          if (existingIndex >= 0) {
+            consumed.add(existingIndex);
+            return Promise.resolve(messages[existingIndex]);
+          }
+
+          return new Promise((resolveMessage, rejectMessage) => {
+            const waiter = {
+              predicate,
+              resolve: (message: ServerMessage) => {
+                const index = messages.indexOf(message);
+                if (index >= 0) consumed.add(index);
+                clearTimeout(timer);
+                resolveMessage(message);
+              }
+            };
+            const timer = setTimeout(() => {
+              const index = waiters.indexOf(waiter);
+              if (index >= 0) waiters.splice(index, 1);
+              rejectMessage(new Error(
+                \`Timeout waiting for \${description}. Received: \${JSON.stringify(messages.slice(-8))}\`
+              ));
+            }, timeoutMs);
+            waiters.push(waiter);
+          });
+        }
+      });
+    });
+
+    socket.once("error", reject);
+  });
+}
+
+async function registerClient(url: string, login: string): Promise<TestClient> {
+  const client = await createClient(url);
+  client.send({
+    type: "register",
+    login,
+    password: "integration-test-password"
+  });
+  await client.waitFor(
+    message => message.type === "auth_success",
+    \`registration of \${login}\`
+  );
+  return client;
+}
+
+async function closeClient(client: TestClient | null): Promise<void> {
+  if (!client) return;
+  if (client.socket.readyState === WebSocket.CLOSED) return;
+  await new Promise<void>(resolveClose => {
+    const timer = setTimeout(() => {
+      client.socket.terminate();
+      resolveClose();
+    }, 1000);
+    client.socket.once("close", () => {
+      clearTimeout(timer);
+      resolveClose();
+    });
+    client.socket.close();
+  });
+}
+
+async function waitForServer(
+  child: ChildProcessWithoutNullStreams
+): Promise<void> {
+  await new Promise<void>((resolveReady, rejectReady) => {
+    let output = "";
+    const timer = setTimeout(() => {
+      rejectReady(new Error(
+        \`Server startup timed out. stdout/stderr: \${output}\`
+      ));
+    }, 15000);
+
+    child.stdout.on("data", chunk => {
+      output += chunk.toString();
+      if (output.includes("Шахматный сервер запущен")) {
+        clearTimeout(timer);
+        resolveReady();
+      }
+    });
+    child.stderr.on("data", chunk => {
+      output += chunk.toString();
+    });
+    child.once("error", error => {
+      clearTimeout(timer);
+      rejectReady(error);
+    });
+    child.once("exit", code => {
+      if (code !== null && code !== 0) {
+        clearTimeout(timer);
+        rejectReady(new Error(
+          \`Server exited with code \${code}. Output: \${output}\`
+        ));
+      }
+    });
+  });
+}
+
+async function run(): Promise<void> {
+  const projectDirectory = process.cwd();
+  const testDirectory = await mkdtemp(join(tmpdir(), "dark-chess-ws-access-"));
+  const serverPath = resolve(projectDirectory, "server.ts");
+  const tsxCliPath = resolve(
+    projectDirectory,
+    "node_modules/tsx/dist/cli.mjs"
+  );
+
+  let child: ChildProcessWithoutNullStreams | null = null;
+  let white: TestClient | null = null;
+  let black: TestClient | null = null;
+  let spectator: TestClient | null = null;
+
+  try {
+    child = spawn(
+      process.execPath,
+      [tsxCliPath, serverPath],
+      {
+        cwd: testDirectory,
+        env: {
+          ...process.env,
+          DARK_CHESS_HEARTBEAT_INTERVAL_MS: "60000"
+        },
+        stdio: ["ignore", "pipe", "pipe"]
+      }
+    );
+
+    await waitForServer(child);
+    const url = "ws://127.0.0.1:3000";
+    const suffix = randomUUID().replace(/-/g, "").slice(0, 8);
+
+    white = await registerClient(url, \`w\${suffix}\`);
+    black = await registerClient(url, \`b\${suffix}\`);
+    spectator = await registerClient(url, \`s\${suffix}\`);
+
+    white.send({ type: "create_public_request", mode: "blitz", duration: 5 });
+    const requestMessage = await white.waitFor(
+      message => message.type === "public_request_created",
+      "public request creation"
+    );
+    const requestId = requestMessage.request?.id;
+    assert(typeof requestId === "string", "Открытая заявка создана через WebSocket");
+
+    black.send({ type: "join_public_request", requestId });
+    const blackInitialState = await black.waitFor(
+      message => message.type === "game_state" && typeof message.gameId === "string",
+      "joining player game state"
+    );
+    const gameId = blackInitialState.gameId as string;
+    await white.waitFor(
+      message => message.type === "game_state" && message.gameId === gameId,
+      "request owner's initial game state"
+    );
+    assert(!!gameId, "Два авторизованных игрока подключились к одной партии");
+
+    const moves = [
+      { client: white, from: { row: 6, col: 4 }, to: { row: 4, col: 4 } },
+      { client: black, from: { row: 1, col: 4 }, to: { row: 3, col: 4 } },
+      { client: white, from: { row: 7, col: 6 }, to: { row: 5, col: 5 } },
+      { client: black, from: { row: 0, col: 1 }, to: { row: 2, col: 2 } }
+    ];
+
+    for (let index = 0; index < moves.length; index++) {
+      const move = moves[index];
+      move.client.send({
+        type: "move",
+        from: move.from,
+        to: move.to
+      });
+      const state = await move.client.waitFor(
+        message => message.type === "game_state" &&
+          message.gameId === gameId &&
+          message.historyLength >= index + 2,
+        \`server acceptance of move \${index + 1}\`
+      );
+      if (index === moves.length - 1) {
+        assert(
+          state.isActive === true,
+          "Партия активируется после двух ходов каждого участника"
+        );
+      }
+    }
+
+    black.send({ type: "resign" });
+    await black.waitFor(
+      message => message.type === "game_state" &&
+        message.gameId === gameId &&
+        typeof message.completedAt === "string",
+      "completed game state after resignation"
+    );
+    assert(true, "Партия завершена штатным серверным действием");
+
+    spectator.send({ type: "select_game", gameId });
+    const spectatorState = await spectator.waitFor(
+      message => message.type === "game_state" && message.gameId === gameId,
+      "spectator read-only completed game state"
+    );
+    assert(
+      spectatorState.color === null && spectatorState.readOnly === true,
+      "Посторонний авторизованный игрок открывает завершённую партию только для просмотра"
+    );
+    assert(
+      Array.isArray(spectatorState.visible) &&
+      spectatorState.visible.length === 8 &&
+      spectatorState.visible.every((row: unknown) =>
+        Array.isArray(row) && row.length === 8 && row.every(cell => cell === true)
+      ),
+      "Зрителю передаётся полная видимость доски без тумана войны"
+    );
+
+    spectator.send({ type: "get_history" });
+    const history = await spectator.waitFor(
+      message => message.type === "game_history" && message.gameId === gameId,
+      "spectator completed game history"
+    );
+    assert(
+      Array.isArray(history.entries) &&
+      history.entries.length >= 5 &&
+      history.entries.slice(1).every((entry: ServerMessage) =>
+        entry.move === null ||
+        (entry.move.from && entry.move.to)
+      ),
+      "Зритель получает полную историю с координатами ходов"
+    );
+
+    await new Promise(resolveDelay => setTimeout(resolveDelay, 150));
+    assert(
+      !spectator.messages.some(message =>
+        message.type === "game_chat" && message.gameId === gameId
+      ),
+      "При открытии партии зритель не получает историю чата"
+    );
+
+    spectator.send({ type: "get_game_chat", gameId });
+    const readDenied = await spectator.waitFor(
+      message => message.type === "error" &&
+        message.message === "Чат этой партии вам недоступен.",
+      "spectator get_game_chat denial"
+    );
+    assert(
+      readDenied.message === "Чат этой партии вам недоступен.",
+      "Сервер запрещает зрителю читать чат завершённой партии"
+    );
+
+    spectator.send({
+      type: "send_game_chat",
+      gameId,
+      text: "Сообщение постороннего зрителя"
+    });
+    await spectator.waitFor(
+      message => message.type === "error" &&
+        message.message === "Чат этой партии вам недоступен.",
+      "spectator send_game_chat denial"
+    );
+    assert(
+      !spectator.messages.some(message =>
+        message.type === "game_chat" &&
+        message.messages?.some((item: ServerMessage) =>
+          item.text === "Сообщение постороннего зрителя"
+        )
+      ),
+      "Сообщение зрителя не попадает в чат"
+    );
+
+    white.send({ type: "select_game", gameId });
+    await white.waitFor(
+      message => message.type === "game_state" && message.gameId === gameId,
+      "participant re-opening completed game"
+    );
+    await white.waitFor(
+      message => message.type === "game_chat" && message.gameId === gameId,
+      "participant chat history"
+    );
+    white.send({
+      type: "send_game_chat",
+      gameId,
+      text: "Проверка чата участником"
+    });
+    await white.waitFor(
+      message => message.type === "game_chat" &&
+        message.gameId === gameId &&
+        message.messages?.some((item: ServerMessage) =>
+          item.text === "Проверка чата участником"
+        ),
+      "participant chat message broadcast"
+    );
+    assert(
+      true,
+      "Участник завершённой партии может читать и отправлять сообщения в чат"
+    );
+
+    console.log("\nВсе WebSocket integration tests доступа к завершённой партии и чату пройдены.");
+  } finally {
+    await closeClient(spectator);
+    await closeClient(black);
+    await closeClient(white);
+
+    if (child && child.exitCode === null) {
+      await new Promise<void>(resolveExit => {
+        const timer = setTimeout(() => {
+          child?.kill("SIGKILL");
+          resolveExit();
+        }, 3000);
+        child!.once("exit", () => {
+          clearTimeout(timer);
+          resolveExit();
+        });
+        child!.kill("SIGTERM");
+      });
+    }
+
+    await rm(testDirectory, { recursive: true, force: true });
+  }
+}
+
+run().catch(error => {
+  console.error(error);
+  process.exitCode = 1;
+});
