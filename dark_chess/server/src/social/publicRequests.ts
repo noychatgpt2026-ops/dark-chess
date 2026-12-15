@@ -114,6 +114,10 @@ export async function getPublicRequests(
       requestExpiresAt(request) > Date.now() &&
       request.fromUserId !== userId
     )
+    .map(request => ({
+      ...request,
+      expiresAt: new Date(requestExpiresAt(request)).toISOString()
+    }))
     .sort((a, b) =>
       b.createdAt.localeCompare(a.createdAt)
     );
@@ -130,6 +134,10 @@ export async function getMyPublicRequests(
       request.status === "open" &&
       requestExpiresAt(request) > Date.now()
     )
+    .map(request => ({
+      ...request,
+      expiresAt: new Date(requestExpiresAt(request)).toISOString()
+    }))
     .sort((a, b) =>
       b.createdAt.localeCompare(a.createdAt)
     );
