@@ -10,7 +10,12 @@ void main() {
 }
 
 class DarkChessApp extends StatelessWidget {
-  const DarkChessApp({super.key});
+  const DarkChessApp({
+    super.key,
+    this.enableServerConnection = true,
+  });
+
+  final bool enableServerConnection;
 
   @override
   Widget build(BuildContext context) {
@@ -24,13 +29,18 @@ class DarkChessApp extends StatelessWidget {
           secondary: Color(0xFF55C6A9),
         ),
       ),
-      home: const ChessHomePage(),
+      home: ChessHomePage(enableServerConnection: enableServerConnection),
     );
   }
 }
 
 class ChessHomePage extends StatefulWidget {
-  const ChessHomePage({super.key});
+  const ChessHomePage({
+    super.key,
+    this.enableServerConnection = true,
+  });
+
+  final bool enableServerConnection;
 
   @override
   State<ChessHomePage> createState() => _ChessHomePageState();
@@ -271,7 +281,9 @@ class _ChessHomePageState extends State<ChessHomePage>
       }
     });
 
-    connectToServer();
+    if (widget.enableServerConnection) {
+      connectToServer();
+    }
   }
 
   int? get currentDraftRemainingMs {
