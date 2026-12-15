@@ -1,0 +1,101 @@
+import { mkdtemp, readFile, rm, writeFile } from "node:fs/promises";
+import { tmpdir } from "node:os";
+import { join } from "node:path";
+
+function assert(condition: boolean, message: string): void {
+  if (!condition) throw new Error(`FAIL: ${message}`);
+  console.log(`PASS: ${message}`);
+}
+
+async function rejects(operation: () => Promise<unknown>): Promise<boolean> {
+  try {
+    await operation();
+    return false;
+  } catch {
+    return true;
+  }
+}
+
+async function run(): Promise<void> {
+  const originalDirectory = process.cwd();
+  const directory = await mkdtemp(join(tmpdir(), "dark-chess-requests-"));
+
+  try {
+    process.chdir(directory);
+    const requests = await import("./publicRequests");
+
+    const request = await requests.createPublicRequest(
+      "request-owner",
+      "correspondence",
+      1
+    );
+
+    const expiry = Date.parse(request.expiresAt ?? "");
+    const created = Date.parse(request.createdAt);
+    assert(
+      Number.isFinite(expiry) && expiry - created === 86_400_000,
+      "Заочная заявка получает отдельный срок жизни в один день"
+    );
+
+    assert(
+      (await requests.getPublicRequests("request-visitor")).length === 1,
+      "Действующая заявка видна другим игрокам"
+    );
+    assert(
+      (await requests.getMyPublicRequests("request-owner")).length === 1,
+      "Автор видит собственную действующую заявку"
+    );
+
+    const file = join(directory, "data", "publicRequests.json");
+    const saved = JSON.parse(await readFile(file, "utf8")) as any[];
+    saved[0].expiresAt = new Date(Date.now() - 1).toISOString();
+    await writeFile(file, JSON.stringify(saved), "utf8");
+
+    assert(
+      (await requests.getPublicRequests("request-visitor")).length === 0 &&
+      (await requests.getMyPublicRequests("request-owner")).length === 0,
+      "Просроченная заявка исчезает из обоих списков"
+    );
+    assert(
+      await rejects(() => requests.joinPublicRequest(
+        request.id,
+        "request-visitor"
+      )),
+      "К просроченной заявке нельзя присоединиться"
+    );
+
+    const legacy = {
+      id: "legacy-expired-request",
+      fromUserId: "legacy-owner",
+      mode: "blitz",
+      duration: 5,
+      status: "open",
+      createdAt: new Date(Date.now() - 10 * 60_000).toISOString(),
+      joinedByUserId: null,
+      joinedAt: null
+    };
+    await writeFile(file, JSON.stringify([legacy]), "utf8");
+
+    assert(
+      (await requests.getPublicRequests("legacy-visitor")).length === 0,
+      "Старые заявки без expiresAt также фильтруются по createdAt"
+    );
+    assert(
+      await rejects(() => requests.joinPublicRequest(
+        legacy.id,
+        "legacy-visitor"
+      )),
+      "К просроченной старой заявке нельзя присоединиться"
+    );
+
+    console.log("\\nВсе тесты срока жизни открытых заявок пройдены.");
+  } finally {
+    process.chdir(originalDirectory);
+    await rm(directory, { recursive: true, force: true });
+  }
+}
+
+run().catch(error => {
+  console.error(error);
+  process.exitCode = 1;
+});
