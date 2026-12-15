@@ -493,4 +493,65 @@ void main() {
     await tester.pump();
   });
 
+  testWidgets('keeps draft expiration countdown independent from game clocks',
+      (WidgetTester tester) async {
+    tester.view.physicalSize = const Size(1000, 1400);
+    tester.view.devicePixelRatio = 1;
+    addTearDown(tester.view.resetPhysicalSize);
+    addTearDown(tester.view.resetDevicePixelRatio);
+
+    final emptyBoard = List.generate(
+      8,
+      (_) => List<dynamic>.filled(8, null),
+    );
+    final allVisible = List.generate(
+      8,
+      (_) => List<bool>.filled(8, true),
+    );
+
+    await tester.pumpWidget(
+      DarkChessApp(
+        enableServerConnection: false,
+        initiallyAuthenticated: true,
+        showTestGameBoard: true,
+        testInteractiveBoard: true,
+        testIncomingMessage: {
+          'type': 'game_state',
+          'gameId': 'widget-test-game',
+          'color': 'white',
+          'mode': 'correspondence',
+          'currentTurn': 'white',
+          'winner': null,
+          'isActive': false,
+          'completedAt': null,
+          'draftRemainingMs': 10000,
+          'readOnly': false,
+          'chatAllowed': true,
+          'historyLength': 2,
+          'board': emptyBoard,
+          'visible': allVisible,
+          'clock': {
+            'whiteTimeRemainingMs': 259200000,
+            'blackTimeRemainingMs': 259200000,
+            'currentTurn': 'white',
+            'isRunning': false,
+          },
+        },
+      ),
+    );
+    await tester.pump();
+
+    expect(find.text('Черновик · до удаления'), findsOneWidget);
+    expect(find.text('0 мин 10 с'), findsOneWidget);
+    expect(find.text('3д 00ч'), findsNWidgets(2));
+
+    await tester.pump(const Duration(seconds: 2));
+
+    expect(find.text('0 мин 08 с'), findsOneWidget);
+    expect(find.text('3д 00ч'), findsNWidgets(2));
+
+    await tester.pumpWidget(const SizedBox.shrink());
+    await tester.pump();
+  });
+
 }
