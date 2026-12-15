@@ -208,4 +208,98 @@ void main() {
   });
 
 
+  testWidgets('switches selection between own pieces', (WidgetTester tester) async {
+    tester.view.physicalSize = const Size(1000, 1400);
+    tester.view.devicePixelRatio = 1;
+    addTearDown(tester.view.resetPhysicalSize);
+    addTearDown(tester.view.resetDevicePixelRatio);
+
+    await tester.pumpWidget(
+      const DarkChessApp(
+        enableServerConnection: false,
+        initiallyAuthenticated: true,
+        showTestGameBoard: true,
+        testInteractiveBoard: true,
+      ),
+    );
+    await tester.pump();
+
+    final king = find.byKey(const ValueKey('board-square-7-4'));
+    final rook = find.byKey(const ValueKey('board-square-7-0'));
+
+    await tester.tap(king);
+    await tester.pump();
+    expect((tester.widget<Container>(king).decoration as BoxDecoration).border,
+        isNotNull);
+
+    await tester.tap(rook);
+    await tester.pump();
+    expect((tester.widget<Container>(king).decoration as BoxDecoration).border,
+        isNull);
+    expect((tester.widget<Container>(rook).decoration as BoxDecoration).border,
+        isNotNull);
+
+    await tester.pumpWidget(const SizedBox.shrink());
+    await tester.pump();
+  });
+
+  testWidgets('does not select an opponent piece', (WidgetTester tester) async {
+    tester.view.physicalSize = const Size(1000, 1400);
+    tester.view.devicePixelRatio = 1;
+    addTearDown(tester.view.resetPhysicalSize);
+    addTearDown(tester.view.resetDevicePixelRatio);
+
+    await tester.pumpWidget(
+      const DarkChessApp(
+        enableServerConnection: false,
+        initiallyAuthenticated: true,
+        showTestGameBoard: true,
+        testInteractiveBoard: true,
+      ),
+    );
+    await tester.pump();
+
+    final opponentKing = find.byKey(const ValueKey('board-square-0-4'));
+    final ownKing = find.byKey(const ValueKey('board-square-7-4'));
+
+    await tester.tap(opponentKing);
+    await tester.pump();
+
+    expect((tester.widget<Container>(opponentKing).decoration as BoxDecoration)
+        .border, isNull);
+    expect((tester.widget<Container>(ownKing).decoration as BoxDecoration)
+        .border, isNull);
+
+    await tester.pumpWidget(const SizedBox.shrink());
+    await tester.pump();
+  });
+
+  testWidgets('does not select pieces while reviewing move history',
+      (WidgetTester tester) async {
+    tester.view.physicalSize = const Size(1000, 1400);
+    tester.view.devicePixelRatio = 1;
+    addTearDown(tester.view.resetPhysicalSize);
+    addTearDown(tester.view.resetDevicePixelRatio);
+
+    await tester.pumpWidget(
+      const DarkChessApp(
+        enableServerConnection: false,
+        initiallyAuthenticated: true,
+        showTestGameBoard: true,
+      ),
+    );
+    await tester.pump();
+
+    final ownKing = find.byKey(const ValueKey('board-square-7-4'));
+    await tester.tap(ownKing);
+    await tester.pump();
+
+    expect((tester.widget<Container>(ownKing).decoration as BoxDecoration)
+        .border, isNull);
+
+    await tester.pumpWidget(const SizedBox.shrink());
+    await tester.pump();
+  });
+
+
 }
