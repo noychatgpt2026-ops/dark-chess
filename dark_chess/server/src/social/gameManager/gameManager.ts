@@ -152,19 +152,23 @@ export async function initializeGameManager(): Promise<void> {
           ? legacyGame.turnStartedAt
           : null;
 
-      const restoredWhiteTime =
-        typeof legacyGame.whiteTimeRemainingMs === "number" &&
-        Number.isFinite(legacyGame.whiteTimeRemainingMs) &&
-        legacyGame.whiteTimeRemainingMs >= 0
-          ? legacyGame.whiteTimeRemainingMs
-          : durationMs;
+      // В заочной партии срок задаётся на каждый ход, а не как общий банк.
+      // При миграции старых сохранений восстанавливаем полный лимит хода.
+      const restoredWhiteTime = legacyGame.mode === "correspondence"
+        ? durationMs
+        : typeof legacyGame.whiteTimeRemainingMs === "number" &&
+          Number.isFinite(legacyGame.whiteTimeRemainingMs) &&
+          legacyGame.whiteTimeRemainingMs >= 0
+            ? legacyGame.whiteTimeRemainingMs
+            : durationMs;
 
-      const restoredBlackTime =
-        typeof legacyGame.blackTimeRemainingMs === "number" &&
-        Number.isFinite(legacyGame.blackTimeRemainingMs) &&
-        legacyGame.blackTimeRemainingMs >= 0
-          ? legacyGame.blackTimeRemainingMs
-          : durationMs;
+      const restoredBlackTime = legacyGame.mode === "correspondence"
+        ? durationMs
+        : typeof legacyGame.blackTimeRemainingMs === "number" &&
+          Number.isFinite(legacyGame.blackTimeRemainingMs) &&
+          legacyGame.blackTimeRemainingMs >= 0
+            ? legacyGame.blackTimeRemainingMs
+            : durationMs;
 
       const game: ManagedGame = {
         ...legacyGame,
@@ -325,7 +329,18 @@ export async function advanceManagedGameClock(
       ? Math.max(0, now - started)
       : 0;
 
-    if (moverColor === "white") {
+    if (game.mode === "correspondence") {
+      // В заочном режиме duration — лимит на один ход для каждого игрока.
+      // После принятого хода обоим игрокам доступен полный лимит их следующего хода.
+      game.whiteTimeRemainingMs = durationToMilliseconds(
+        game.mode,
+        game.duration
+      );
+      game.blackTimeRemainingMs = durationToMilliseconds(
+        game.mode,
+        game.duration
+      );
+    } else if (moverColor === "white") {
       game.whiteTimeRemainingMs = Math.max(
         0,
         game.whiteTimeRemainingMs - elapsed
