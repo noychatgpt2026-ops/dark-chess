@@ -45,6 +45,7 @@ void main() {
     await tester.pumpWidget(const SizedBox.shrink());
     await tester.pump();
   });
+
   testWidgets('shows the lobby and switches game table tabs',
       (WidgetTester tester) async {
     await tester.pumpWidget(
@@ -71,8 +72,8 @@ void main() {
 
   testWidgets('renders the chessboard and navigates through move history',
       (WidgetTester tester) async {
-    await tester.view.physicalSize = const Size(1000, 1400);
-    await tester.view.devicePixelRatio = 1;
+    tester.view.physicalSize = const Size(1000, 1400);
+    tester.view.devicePixelRatio = 1;
     addTearDown(tester.view.resetPhysicalSize);
     addTearDown(tester.view.resetDevicePixelRatio);
 
@@ -105,5 +106,4 @@ void main() {
     await tester.pumpWidget(const SizedBox.shrink());
     await tester.pump();
   });
-
 }
