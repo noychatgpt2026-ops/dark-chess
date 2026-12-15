@@ -22,6 +22,7 @@ class DarkChessApp extends StatelessWidget {
     this.testOpponentTurn = false,
     this.testMessageHandler,
     this.testIncomingMessage,
+    this.testNow,
   });
 
   final bool enableServerConnection;
@@ -34,6 +35,7 @@ class DarkChessApp extends StatelessWidget {
   final bool testOpponentTurn;
   final void Function(Map<String, dynamic>)? testMessageHandler;
   final Map<String, dynamic>? testIncomingMessage;
+  final DateTime Function()? testNow;
 
   @override
   Widget build(BuildContext context) {
@@ -58,6 +60,7 @@ class DarkChessApp extends StatelessWidget {
         testOpponentTurn: testOpponentTurn,
         testMessageHandler: testMessageHandler,
         testIncomingMessage: testIncomingMessage,
+        testNow: testNow,
       ),
     );
   }
@@ -97,6 +100,8 @@ class _ChessHomePageState extends State<ChessHomePage>
     with SingleTickerProviderStateMixin {
   static const String serverAddress = 'ws://localhost:3000';
   static const FlutterSecureStorage secureStorage = FlutterSecureStorage();
+
+  DateTime get currentTime => widget.testNow?.call() ?? DateTime.now();
 
   WebSocketChannel? channel;
   StreamSubscription? subscription;
@@ -410,14 +415,14 @@ class _ChessHomePageState extends State<ChessHomePage>
     final received = draftRemainingMs;
     final receivedAt = draftCountdownReceivedAt;
     if (received == null || receivedAt == null) return null;
-    final elapsed = DateTime.now().difference(receivedAt).inMilliseconds;
+    final elapsed = currentTime.difference(receivedAt).inMilliseconds;
     return (received - elapsed).clamp(0, 1 << 62).toInt();
   }
 
   int requestRemainingMs(Map<String, dynamic> request) {
     final expiresAt = DateTime.tryParse(request['expiresAt']?.toString() ?? '');
     if (expiresAt == null) return 0;
-    final remaining = expiresAt.toLocal().difference(DateTime.now()).inMilliseconds;
+    final remaining = expiresAt.toLocal().difference(currentTime).inMilliseconds;
     return remaining > 0 ? remaining : 0;
   }
 
@@ -483,7 +488,7 @@ class _ChessHomePageState extends State<ChessHomePage>
     clockIsRunning = rawClock['isRunning'] == true;
     // Интерполяция начинается в момент получения снимка часов.
     // Сервер остаётся единственным источником истины для флага.
-    clockReceivedAt = DateTime.now();
+    clockReceivedAt = currentTime;
     clockDataReceived = true;
     clockUiTick.value++;
   }
@@ -496,7 +501,7 @@ class _ChessHomePageState extends State<ChessHomePage>
     final int elapsed = (clockIsRunning &&
             clockTurn == color &&
             clockReceivedAt != null)
-        ? DateTime.now().difference(clockReceivedAt!).inMilliseconds
+        ? currentTime.difference(clockReceivedAt!).inMilliseconds
         : 0;
 
     final int result = remaining - elapsed;
@@ -1150,7 +1155,7 @@ class _ChessHomePageState extends State<ChessHomePage>
             gameIsActive = message['isActive'] == true;
             final incomingDraftRemaining = (message['draftRemainingMs'] as num?)?.toInt();
             draftRemainingMs = incomingDraftRemaining;
-            draftCountdownReceivedAt = incomingDraftRemaining == null ? null : DateTime.now();
+            draftCountdownReceivedAt = incomingDraftRemaining == null ? null : currentTime;
             currentGameReadOnly = message['readOnly'] == true;
             currentGameChatAllowed = message['chatAllowed'] == true;
             completionReason = message['completionReason']?.toString();
@@ -2351,7 +2356,7 @@ void showInvitationDialog() {
     if (value == null || value.toString().isEmpty) return 'Нет данных';
     final date = DateTime.tryParse(value.toString())?.toLocal();
     if (date == null) return 'Нет данных';
-    final difference = DateTime.now().difference(date);
+    final difference = currentTime.difference(date);
     if (difference.inSeconds < 60) return 'Только что';
     if (difference.inMinutes < 60) return '${difference.inMinutes} мин. назад';
     if (difference.inHours < 24) return '${difference.inHours} ч. назад';
