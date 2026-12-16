@@ -4335,9 +4335,15 @@ void showInvitationDialog() {
       height: height,
       padding: const EdgeInsets.symmetric(horizontal: 0, vertical: 6),
       decoration: BoxDecoration(
-        color: const Color(0xFF59636F),
+        color: capturedColor == 'white'
+            ? const Color(0xFF4F754F)
+            : const Color(0xFFC1D9B4),
         borderRadius: BorderRadius.circular(7),
-        border: Border.all(color: const Color(0xFF344650)),
+        border: Border.all(
+          color: capturedColor == 'white'
+              ? const Color(0xFF355535)
+              : const Color(0xFFA4C398),
+        ),
       ),
       child: groups.isEmpty
           ? const SizedBox.shrink()
