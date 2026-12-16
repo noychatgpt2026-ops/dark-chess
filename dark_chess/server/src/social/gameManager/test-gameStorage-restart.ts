@@ -167,6 +167,15 @@ async function run(): Promise<void> {
     damagedGame.turnStartedAt = "not-a-valid-date";
     storedGames.push(damagedGame);
 
+    const expiredGame = JSON.parse(JSON.stringify(game));
+    expiredGame.id = "restart-test-expired-clock";
+    expiredGame.whitePlayerId = "restart-test-expired-white";
+    expiredGame.blackPlayerId = "restart-test-expired-black";
+    expiredGame.whiteTimeRemainingMs = 30_000;
+    expiredGame.blackTimeRemainingMs = 300_000;
+    expiredGame.turnStartedAt = new Date(Date.now() - 31_000).toISOString();
+    storedGames.push(expiredGame);
+
     const waitingGame = JSON.parse(JSON.stringify(game));
     waitingGame.id = "restart-test-waiting-game";
     waitingGame.whitePlayerId = "restart-test-waiting-white";
@@ -265,6 +274,21 @@ async function run(): Promise<void> {
       Math.max(0, 3 * 86_400_000 - correspondenceElapsed)
     ) < 1000,
     "Заочные часы продолжают отсчёт во время перезапуска сервера"
+  );
+
+  const expiredDuringRestart = await manager.expireManagedGameIfNeeded(
+    "restart-test-expired-clock",
+    Date.now()
+  );
+  const expiredAfterRestart = manager.getManagedGame("restart-test-expired-clock");
+
+  assert(
+    expiredDuringRestart &&
+    expiredAfterRestart?.state.winner === "black" &&
+    expiredAfterRestart.completionReason === "timeout" &&
+    expiredAfterRestart.whiteTimeRemainingMs === 0 &&
+    expiredAfterRestart.completedAt !== null,
+    "Если время истекло во время перезапуска, после восстановления фиксируется флаг"
   );
 
   const damaged = manager.getManagedGame("restart-test-damaged-clock");
