@@ -121,7 +121,9 @@ export async function initializeGameManager(): Promise<void> {
     games.clear();
 
     for (const savedGame of savedGames) {
-      if (savedGame.completedAt) continue;
+      // Завершённые партии временно сохраняем в менеджере: сервер
+      // повторно завершит архивирование/запись статистики при старте.
+      // После этого они не восстанавливаются как активные подключения.
 
       // Совместимость с партиями, сохранёнными старой версией.
       const legacyGame = savedGame as ManagedGame & {
