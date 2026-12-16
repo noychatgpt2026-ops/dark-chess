@@ -21,8 +21,12 @@ async function runTests(): Promise<void> {
       getManagedGame,
       finishManagedGame,
       setManagedGameDrawOffer,
-      getManagedGameClock
+      getManagedGameClock,
+      hasEachPlayerMadeAtLeastMoves,
+      MIN_MOVES_PER_PLAYER_TO_SAVE_ON_RESIGNATION,
+      removeManagedGame
     } = await import("./gameManager");
+    const { makeMove } = await import("../../engine/game");
 
     await initializeGameManager();
 
@@ -66,6 +70,35 @@ async function runTests(): Promise<void> {
       "Часы останавливаются после ничьей"
     );
 
+    const earlyResignGame = await createManagedGame(
+      `${suffix}-early-white`,
+      `${suffix}-early-black`,
+      "Белые",
+      "Чёрные",
+      "blitz",
+      5
+    );
+    assert(
+      makeMove(earlyResignGame.state, { row: 6, col: 4 }, { row: 4, col: 4 }),
+      "Первый ход ранней партии выполнен"
+    );
+    assert(
+      makeMove(earlyResignGame.state, { row: 1, col: 4 }, { row: 3, col: 4 }),
+      "Второй ход ранней партии выполнен"
+    );
+    assert(
+      !hasEachPlayerMadeAtLeastMoves(
+        earlyResignGame,
+        MIN_MOVES_PER_PLAYER_TO_SAVE_ON_RESIGNATION
+      ),
+      "После одного хода каждого игрока сдача ещё не сохраняет результат"
+    );
+    assert(
+      await removeManagedGame(earlyResignGame.id) &&
+        getManagedGame(earlyResignGame.id) === null,
+      "Партия, сданная до двух ходов каждым игроком, полностью удаляется"
+    );
+
     const resignGame = await createManagedGame(
       `${suffix}-resign-white`,
       `${suffix}-resign-black`,
@@ -73,6 +106,22 @@ async function runTests(): Promise<void> {
       "Чёрные",
       "blitz",
       5
+    );
+    const resignationMoves = [
+      [{ row: 6, col: 4 }, { row: 4, col: 4 }],
+      [{ row: 1, col: 4 }, { row: 3, col: 4 }],
+      [{ row: 7, col: 6 }, { row: 5, col: 5 }],
+      [{ row: 0, col: 1 }, { row: 2, col: 2 }]
+    ] as const;
+    for (const [from, to] of resignationMoves) {
+      assert(makeMove(resignGame.state, from, to), "Ход партии перед сдачей выполнен");
+    }
+    assert(
+      hasEachPlayerMadeAtLeastMoves(
+        resignGame,
+        MIN_MOVES_PER_PLAYER_TO_SAVE_ON_RESIGNATION
+      ),
+      "После двух ходов каждого игрока результат можно сохранить"
     );
 
     await finishManagedGame(resignGame.id, "black", "resignation");
