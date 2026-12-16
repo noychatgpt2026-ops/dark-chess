@@ -1680,8 +1680,9 @@ class _ChessHomePageState extends State<ChessHomePage>
                             : Colors.grey;
 
                     final height = change == 0
-                        ? 8.0
-                        : change.abs().toDouble().clamp(8.0, 70.0);
+                        ? 16.0
+                        : (change.abs().toDouble().clamp(8.0, 70.0) * 2)
+                            .toDouble();
 
                     return Tooltip(
                       message:
@@ -1698,17 +1699,7 @@ class _ChessHomePageState extends State<ChessHomePage>
                     );
                   }).toList(),
                 ),
-              if (history.isNotEmpty)
-                const Padding(
-                  padding: EdgeInsets.only(top: 8),
-                  child: Text(
-                    'Зелёный — победа · Красный — поражение · Серый — ничья',
-                    style: TextStyle(
-                      fontSize: 11,
-                      color: Colors.white60,
-                    ),
-                  ),
-                ),
+
             ],
           ),
         ),
