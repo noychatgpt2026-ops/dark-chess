@@ -1645,6 +1645,22 @@ class _ChessHomePageState extends State<ChessHomePage>
             if (mounted) setState(() {});
             break;
 
+          case 'avatar_updated':
+            errorMessage = '';
+            if (message['profile'] is Map && publicProfile != null) {
+              publicProfile = {
+                ...publicProfile!,
+                'profile': Map<String, dynamic>.from(message['profile']),
+              };
+            }
+            final refreshedUserId = publicProfileUserId;
+            if (refreshedUserId != null && refreshedUserId == currentUserId) {
+              Navigator.of(context).maybePop();
+              requestPublicProfile(refreshedUserId);
+            }
+            if (mounted) setState(() {});
+            break;
+
           case 'opponent_connection':
             if (message['gameId']?.toString() == currentGameId) {
               opponentConnectionStatus =
