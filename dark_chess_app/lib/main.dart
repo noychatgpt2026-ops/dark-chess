@@ -1410,10 +1410,16 @@ class _ChessHomePageState extends State<ChessHomePage>
           case 'premove_set':
             if (message['gameId']?.toString() == currentGameId) {
               setState(() {
+                // Сохраняем подсказки, которые были доступны до планирования.
+                // Во время хода соперника сервер может не присылать их повторно.
+                final savedMoves = plannedPremove?['moves'];
                 plannedPremove = {
                   'from': Map<String, dynamic>.from(message['from'] as Map),
                   'to': Map<String, dynamic>.from(message['to'] as Map),
                   'piece': Map<String, dynamic>.from(message['piece'] as Map),
+                  'moves': savedMoves is Set<String>
+                      ? Set<String>.from(savedMoves)
+                      : <String>{},
                 };
                 selectedRow = null;
                 selectedCol = null;
@@ -3503,7 +3509,10 @@ void showInvitationDialog() {
           board[fromRow][fromCol]['color'] == playerColor) {
         selectedRow = fromRow;
         selectedCol = fromCol;
-        highlightedSquares = getServerPossibleMoves(fromRow, fromCol);
+        final savedMoves = premove['moves'];
+        highlightedSquares = savedMoves is Set<String>
+            ? Set<String>.from(savedMoves)
+            : getServerPossibleMoves(fromRow, fromCol);
       }
     });
   }
@@ -3722,17 +3731,25 @@ void showInvitationDialog() {
         }
       }
 
+      final savedMoves = Set<String>.from(highlightedSquares);
+      final plannedPieceData = Map<String, dynamic>.from(plannedPiece);
+      setState(() {
+        plannedPremove = {
+          'from': {'row': fromRow, 'col': fromCol},
+          'to': {'row': row, 'col': col},
+          'piece': plannedPieceData,
+          'moves': savedMoves,
+        };
+        selectedRow = null;
+        selectedCol = null;
+        highlightedSquares.clear();
+      });
       sendMessage({
         'type': 'set_premove',
         'gameId': currentGameId,
         'from': {'row': fromRow, 'col': fromCol},
         'to': {'row': row, 'col': col},
         'promotion': ?plannedPromotion,
-      });
-      setState(() {
-        selectedRow = null;
-        selectedCol = null;
-        highlightedSquares.clear();
       });
       return;
     }
