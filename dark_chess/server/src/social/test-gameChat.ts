@@ -132,6 +132,28 @@ async function run(): Promise<void> {
       "Удаление чата одной партии не затрагивает остальные партии"
     );
 
+    for (let index = 0; index < 505; index++) {
+      await chat.appendGameChatMessage(
+        "bounded-game-chat",
+        "white-player",
+        "Белые",
+        `Сообщение ${index}`
+      );
+    }
+    const bounded = await chat.getGameChatForPlayer(
+      "bounded-game-chat",
+      "black-player"
+    );
+    assert(
+      bounded.messages.length === 500,
+      "История партии ограничивается последними 500 сообщениями"
+    );
+    assert(
+      bounded.messages[0].text === "Сообщение 5" &&
+      bounded.messages[499].text === "Сообщение 504",
+      "После ограничения сохраняются самые новые сообщения"
+    );
+
     console.log("\\nВсе тесты хранения, счётчика и удаления чата пройдены.");
   } finally {
     process.chdir(originalDirectory);
