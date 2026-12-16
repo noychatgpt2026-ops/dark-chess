@@ -430,8 +430,8 @@ void main() {
     final destination = find.byKey(const ValueKey('board-square-6-4'));
     expect(destination, findsOneWidget);
     expect(
-      find.descendant(of: destination, matching: find.text('♔')),
-      findsOneWidget,
+      find.descendant(of: destination, matching: find.text('♚')),
+      findsNWidgets(2),
     );
     expect(find.text('Отменить ход заранее'), findsOneWidget);
 
