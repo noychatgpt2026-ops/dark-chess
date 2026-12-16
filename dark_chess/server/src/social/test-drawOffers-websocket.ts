@@ -181,6 +181,9 @@ async function run(): Promise<void> {
     white.send({ type: "offer_draw" });
     const offerState = await white.waitFor(m => m.type === "game_state" && m.gameId === gameId && m.drawOfferBy === "white", "white draw offer state");
     assert(offerState.drawOfferBy === "white", "Белые создают предложение ничьей");
+    white.send({ type: "offer_draw" });
+    const samePlayerDuplicateOffer = await white.waitFor(m => m.type === "error" && m.action === "offer_draw", "same player duplicate offer rejected");
+    assert(samePlayerDuplicateOffer.message === "Предложение ничьей уже ожидает ответа.", "Повторная отправка предложения тем же игроком не создаёт второе предложение");
     black.send({ type: "offer_draw" });
     const duplicateError = await black.waitFor(m => m.type === "error" && m.action === "offer_draw", "opposing duplicate offer rejected");
     assert(duplicateError.message === "Предложение ничьей уже ожидает ответа.", "Встречное предложение блокируется, пока первое ожидает ответа");
@@ -237,7 +240,36 @@ async function run(): Promise<void> {
     assert(whiteCompleted.winner === null && blackCompleted.winner === null, "Принятая ничья завершает партию без победителя у обоих участников");
     assert(whiteCompleted.completionReason === "draw_agreed" && blackCompleted.completionReason === "draw_agreed", "Причина завершения draw_agreed передаётся обоим игрокам");
     assert(whiteCompleted.drawOfferBy === null && blackCompleted.drawOfferBy === null, "После принятия предложение очищено у обоих игроков");
-    console.log("\\nВсе WebSocket-тесты предложений ничьей пройдены.");
+
+    // Повторная сдача в одной партии должна завершить её только один раз.
+    white.send({ type: "create_public_request", mode: "blitz", duration: 5 });
+    const resignationRequest = await white.waitFor(m => m.type === "public_request_created", "resignation test request");
+    const resignationRequestId = resignationRequest.request?.id;
+    assert(typeof resignationRequestId === "string", "Партия для проверки повторной сдачи создана");
+    black.send({ type: "join_public_request", requestId: resignationRequestId });
+    const resignationBlackState = await black.waitFor(m => m.type === "game_state" && m.gameId !== gameId, "resignation game state for black");
+    const resignationGameId = resignationBlackState.gameId as string;
+    await white.waitFor(m => m.type === "game_state" && m.gameId === resignationGameId, "resignation game state for white");
+
+    white.send({ type: "move", from: { row: 6, col: 4 }, to: { row: 4, col: 4 } });
+    await white.waitFor(m => m.type === "game_state" && m.gameId === resignationGameId && m.historyLength === 2, "resignation game white first move");
+    black.send({ type: "move", from: { row: 1, col: 4 }, to: { row: 3, col: 4 } });
+    await black.waitFor(m => m.type === "game_state" && m.gameId === resignationGameId && m.historyLength === 3, "resignation game black first move");
+    white.send({ type: "move", from: { row: 7, col: 6 }, to: { row: 5, col: 5 } });
+    await white.waitFor(m => m.type === "game_state" && m.gameId === resignationGameId && m.historyLength === 4, "resignation game white second move");
+    black.send({ type: "move", from: { row: 0, col: 1 }, to: { row: 2, col: 2 } });
+    await black.waitFor(m => m.type === "game_state" && m.gameId === resignationGameId && m.historyLength === 5, "resignation game black second move");
+
+    white.send({ type: "resign" });
+    white.send({ type: "resign" });
+    const resignedWhiteState = await white.waitFor(m => m.type === "game_state" && m.gameId === resignationGameId && typeof m.completedAt === "string", "white receives resignation result");
+    const repeatedResignError = await white.waitFor(m => m.type === "error" && m.action === "resign", "repeated resignation rejected");
+    const resignedBlackState = await black.waitFor(m => m.type === "game_state" && m.gameId === resignationGameId && typeof m.completedAt === "string", "black receives resignation result");
+    assert(repeatedResignError.message === "Эта партия уже завершена.", "Повторная сдача отклоняется после первого завершения партии");
+    assert(resignedWhiteState.winner === "black" && resignedBlackState.winner === "black", "Повторная сдача не меняет победителя");
+    assert(resignedWhiteState.completionReason === "resignation" && resignedBlackState.completionReason === "resignation", "Причина завершения после повторной сдачи остаётся resignation");
+    assert(white.messages.filter(m => m.type === "game_state" && m.gameId === resignationGameId && typeof m.completedAt === "string").length === 1, "Повторная сдача не создаёт второе завершение партии");
+    console.log("\\nВсе WebSocket-тесты предложений ничьей и повторных команд пройдены.");
   } finally {
     await close(black);
     await close(white);
