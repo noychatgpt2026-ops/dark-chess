@@ -4032,7 +4032,7 @@ void showInvitationDialog() {
               },
               child: isVisible && piece != null && !isAnimatingDestination
                   ? Center(
-                      key: ValueKey('${pieceColor}_${pieceType}'),
+                      key: ValueKey('${pieceColor}_$pieceType'),
                       child: Padding(
                         padding: const EdgeInsets.all(2),
                         child: FittedBox(
