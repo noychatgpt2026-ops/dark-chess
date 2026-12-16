@@ -10,6 +10,8 @@ type ServerMessage = Record<string, any>;
 interface TestClient {
   socket: WebSocket;
   messages: ServerMessage[];
+  login: string;
+  password: string;
   send(message: Record<string, unknown>): void;
   waitFor(
     predicate: (message: ServerMessage) => boolean,
@@ -56,6 +58,8 @@ function createClient(url: string): Promise<TestClient> {
       resolveClient({
         socket,
         messages,
+        login: "",
+        password: "",
         send(message) {
           if (socket.readyState !== WebSocket.OPEN) {
             throw new Error("WebSocket is not open");
@@ -100,15 +104,34 @@ function createClient(url: string): Promise<TestClient> {
 
 async function registerClient(url: string, login: string): Promise<TestClient> {
   const client = await createClient(url);
+  const password = "integration-test-password";
   client.send({
     type: "register",
     login,
-    password: "integration-test-password"
+    password
   });
   await client.waitFor(
     message => message.type === "auth_success",
     `registration of ${login}`
   );
+  client.login = login;
+  client.password = password;
+  return client;
+}
+
+async function loginClient(
+  url: string,
+  login: string,
+  password: string
+): Promise<TestClient> {
+  const client = await createClient(url);
+  client.send({ type: "login", login, password });
+  await client.waitFor(
+    message => message.type === "auth_success",
+    `re-login of ${login}`
+  );
+  client.login = login;
+  client.password = password;
   return client;
 }
 
@@ -364,6 +387,41 @@ async function run(): Promise<void> {
       blackPremoveCancellation.reason ===
         "Запланированный ход больше невозможен.",
       "Сервер сообщает чёрным об отмене ставшего невозможным premove"
+    );
+
+    // Имитируем обрыв соединения белого игрока в активной партии.
+    // Состояние партии должно сохраниться, а чёрный игрок получает статус.
+    const whiteLogin = white!.login;
+    const whitePassword = white!.password;
+    await closeClient(white);
+    await black.waitFor(
+      message => message.type === "opponent_connection" &&
+        message.gameId === gameId &&
+        message.status === "disconnected",
+      "opponent disconnect notification during active game"
+    );
+    assert(
+      true,
+      "Отключение участника не завершает и не удаляет активную партию"
+    );
+
+    white = await loginClient(url, whiteLogin, whitePassword);
+    const reconnectedState = await white.waitFor(
+      message => message.type === "game_state" &&
+        message.gameId === gameId &&
+        message.historyLength >= 6,
+      "restored game state after participant reconnect"
+    );
+    await black.waitFor(
+      message => message.type === "opponent_connection" &&
+        message.gameId === gameId &&
+        message.status === "connected",
+      "opponent reconnect notification"
+    );
+    assert(
+      reconnectedState.isActive === true &&
+        reconnectedState.currentTurn === "black",
+      "После повторного входа белый игрок получает ту же активную партию и актуальную очередь"
     );
 
     black.send({ type: "resign" });
