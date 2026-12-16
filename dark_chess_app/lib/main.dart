@@ -497,7 +497,6 @@ class _ChessHomePageState extends State<ChessHomePage>
               fontSize: 18,
               fontWeight: FontWeight.w800,
               color: isCritical || isWarning ? signalColor : Colors.white,
-              fontFeatures: const [FontFeature.tabularFigures()],
             ),
           ),
         );
