@@ -603,7 +603,7 @@ async function run(): Promise<void> {
     spectator.send({ type: "select_game", gameId: earlyGameId });
     const discardedGameLookup = await spectator.waitFor(
       message => message.type === "error" &&
-        message.message === "Партия не найдена или больше недоступна.",
+        message.message === "Партия не найдена или недоступна для просмотра.",
       "spectator cannot open discarded early-resignation game"
     );
     assert(
