@@ -2321,10 +2321,10 @@ class _ChessHomePageState extends State<ChessHomePage>
 
                     return Tooltip(
                       message:
+                          '${change > 0 ? '+' : ''}$change очков\n'
                           'Дата: ${formatDate(playedAt)}\n'
                           'Время: ${formatTime(playedAt)}\n'
-                          'Противник: ${opponentForGame(gameId)}\n'
-                          'Дельта: ${change > 0 ? '+' : ''}$change очков',
+                          'Противник: ${opponentForGame(gameId)}',
                       child: InkWell(
                         onTap: gameId.isEmpty
                             ? null
