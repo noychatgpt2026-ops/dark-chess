@@ -3916,15 +3916,15 @@ void showInvitationDialog() {
           headingRowHeight: 42,
           dataRowMinHeight: 48,
           dataRowMaxHeight: 58,
-          columns: const [
-            DataColumn(label: Text('Цвет')),
-            DataColumn(label: Text('Дата / время')),
-            DataColumn(label: Text('Игроки')),
-            DataColumn(label: Text('Режим')),
-            DataColumn(label: Text('Результат')),
-            DataColumn(label: Text('Победитель')),
-            DataColumn(label: Text('Длительность')),
-            DataColumn(label: Text('Статус')),
+          columns: [
+            const DataColumn(label: Text('Цвет')),
+            const DataColumn(label: Text('Дата / время')),
+            DataColumn(label: Text(gamesTableTab == 'my' ? 'Противник' : 'Игроки')),
+            const DataColumn(label: Text('Режим')),
+            const DataColumn(label: Text('Результат')),
+            const DataColumn(label: Text('Победитель')),
+            const DataColumn(label: Text('Длительность')),
+            const DataColumn(label: Text('Статус')),
           ],
           rows: games.map((game) {
             final gameId = game['gameId']?.toString() ?? '';
@@ -3936,8 +3936,14 @@ void showInvitationDialog() {
                 game['color'] == null
                 ? false
                 : true;
-            final players = '${game['whiteNickname'] ?? 'Игрок'} — '
-                '${game['blackNickname'] ?? 'Игрок'}';
+            final players = gamesTableTab == 'my'
+                ? (color == 'white'
+                    ? game['blackNickname']?.toString() ?? 'Игрок'
+                    : color == 'black'
+                        ? game['whiteNickname']?.toString() ?? 'Игрок'
+                        : '—')
+                : '${game['whiteNickname'] ?? 'Игрок'} — '
+                    '${game['blackNickname'] ?? 'Игрок'}';
             final mode = game['mode'] == 'blitz' ? 'Блиц' : 'Заочная';
             final duration = gameDurationLabel(game['elapsedMs']);
             final result = game['result']?.toString() ?? '—';
@@ -3958,7 +3964,11 @@ void showInvitationDialog() {
                   ),
                 )),
                 DataCell(Text(gameDateLabel(game['createdAt']))),
-                DataCell(Text(players)),
+                DataCell(Text(
+                  players,
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
+                )),
                 DataCell(Text(mode)),
                 DataCell(Text(result)),
                 DataCell(Text(winnerName)),
