@@ -524,22 +524,22 @@ async function run(): Promise<void> {
     assert(true, "Партия завершена штатным серверным действием");
 
     // Проверяем сквозной результат: архив и рейтинг обоих участников.
-    white.send({ type: "get_profile", userId: white.messages.find(
+    white.send({ type: "get_profile", userId: white!.messages.find(
       message => message.type === "auth_success"
     )?.userId });
     const whiteCompletedProfile = await white.waitFor(
       message => message.type === "public_profile" &&
-        message.profile?.userId === white.messages.find(
+        message.profile?.userId === white!.messages.find(
           item => item.type === "auth_success"
         )?.userId,
       "winner profile with completed game statistics"
     );
-    black.send({ type: "get_profile", userId: black.messages.find(
+    black.send({ type: "get_profile", userId: black!.messages.find(
       message => message.type === "auth_success"
     )?.userId });
     const blackCompletedProfile = await black.waitFor(
       message => message.type === "public_profile" &&
-        message.profile?.userId === black.messages.find(
+        message.profile?.userId === black!.messages.find(
           item => item.type === "auth_success"
         )?.userId,
       "loser profile with completed game statistics"
