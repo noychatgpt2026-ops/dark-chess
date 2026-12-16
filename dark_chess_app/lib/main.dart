@@ -1,5 +1,6 @@
 import 'dart:async';
 import 'dart:convert';
+import 'ads/ad_service.dart';
 import 'package:image_picker/image_picker.dart';
 
 import 'package:material_ui/material_ui.dart';
@@ -103,6 +104,9 @@ class _ChessHomePageState extends State<ChessHomePage>
     with SingleTickerProviderStateMixin {
   static const String serverAddress = 'ws://localhost:3000';
   static const FlutterSecureStorage secureStorage = FlutterSecureStorage();
+  // Единая точка подключения рекламы; пока провайдеры не подключены,
+  // NoAdsService не показывает рекламу и не занимает место в интерфейсе.
+  final AdService adService = const NoAdsService();
 
   DateTime get currentTime => widget.testNow?.call() ?? DateTime.now();
 
@@ -5472,6 +5476,17 @@ void showInvitationDialog() {
             ],
           ),
         ),
+        // Рекламный баннер размещается только в лобби:
+        // во время партии, в истории и на экранах входа рекламы нет.
+        if (adService.isEnabled) ...[
+          const SizedBox(height: 12),
+          SizedBox(
+            width: boardSize,
+            child: adService.buildBanner(
+              placement: AdPlacement.lobbyBanner,
+            ),
+          ),
+        ],
         const SizedBox(height: 12),
         buildActiveGames(boardSize),
         const SizedBox(height: 12),
