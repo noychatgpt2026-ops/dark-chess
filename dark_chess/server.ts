@@ -744,6 +744,8 @@ async function sendGameStateToSocket(
       gameId,
       color,
       mode: managedGame.mode,
+      whiteNickname: managedGame.whiteNickname,
+      blackNickname: managedGame.blackNickname,
       chatAllowed: color !== null,
       board: view.board,
       visible: view.visible,
@@ -771,6 +773,8 @@ async function sendGameStateToSocket(
     gameId,
     color: null,
     mode: archivedGame.mode,
+    whiteNickname: archivedGame.whiteNickname,
+    blackNickname: archivedGame.blackNickname,
     chatAllowed:
       archivedGame.whitePlayerId === accountId ||
       archivedGame.blackPlayerId === accountId,
