@@ -106,7 +106,33 @@ async function run(): Promise<void> {
       "Сообщения сохраняются и доступны после повторного чтения"
     );
 
-    console.log("\\nВсе тесты хранения и счётчика чата пройдены.");
+    await chat.appendGameChatMessage(
+      "other-game",
+      "black-player",
+      "Чёрные",
+      "Чат другой партии"
+    );
+    await chat.deleteGameChat("game-chat-test");
+
+    const deletedChat = await chat.getGameChatForPlayer(
+      "game-chat-test",
+      "white-player"
+    );
+    assert(
+      deletedChat.messages.length === 0 && deletedChat.unreadCount === 0,
+      "Чат несостоявшейся партии полностью удаляется"
+    );
+
+    const preservedOtherChat = await chat.getGameChatForPlayer(
+      "other-game",
+      "black-player"
+    );
+    assert(
+      preservedOtherChat.messages.length === 1,
+      "Удаление чата одной партии не затрагивает остальные партии"
+    );
+
+    console.log("\\nВсе тесты хранения, счётчика и удаления чата пройдены.");
   } finally {
     process.chdir(originalDirectory);
     await rm(directory, { recursive: true, force: true });
