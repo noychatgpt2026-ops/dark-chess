@@ -27,7 +27,9 @@ async function runTests(): Promise<void> {
       hasEachPlayerMadeAtLeastMoves,
       MIN_MOVES_PER_PLAYER_TO_START_CLOCKS,
       MIN_MOVES_PER_PLAYER_TO_SAVE_ON_RESIGNATION,
-      getManagedGameClock
+      getManagedGameClock,
+      setManagedGameDrawOffer,
+      finishManagedGame
     } = await import("./gameManager");
     const { makeMove } = await import("../../engine/game");
 
@@ -119,6 +121,49 @@ async function runTests(): Promise<void> {
     assert(
       await completeManagedGame(game1.id) === null,
       "Незавершённая партия не отмечается завершённой"
+    );
+
+    // Проверка хранения и снятия предложения ничьей.
+    const offeredDraw = await setManagedGameDrawOffer(game1.id, "white");
+    assert(
+      offeredDraw?.drawOfferBy === "white",
+      "Предложение ничьей сохраняется от имени белых"
+    );
+    const withdrawnDraw = await setManagedGameDrawOffer(game1.id, null);
+    assert(
+      withdrawnDraw?.drawOfferBy === null,
+      "Предложение ничьей можно отозвать"
+    );
+    const blackOffer = await setManagedGameDrawOffer(game1.id, "black");
+    assert(
+      blackOffer?.drawOfferBy === "black",
+      "Соперник может создать собственное предложение после отзыва предыдущего"
+    );
+    const declinedDraw = await setManagedGameDrawOffer(game1.id, null);
+    assert(
+      declinedDraw?.drawOfferBy === null,
+      "Отклонённое предложение удаляется из состояния партии"
+    );
+
+    const drawCompleted = await finishManagedGame(
+      game1.id,
+      null,
+      "draw_agreed"
+    );
+    assert(
+      drawCompleted?.completedAt !== null &&
+        drawCompleted?.completionReason === "draw_agreed" &&
+        drawCompleted?.state.winner === null,
+      "Согласованная ничья завершает партию без победителя"
+    );
+    assert(
+      drawCompleted?.turnStartedAt === null &&
+        drawCompleted?.drawOfferBy === null,
+      "После ничьей часы остановлены, предложение очищено"
+    );
+    assert(
+      await setManagedGameDrawOffer(game1.id, "white") === null,
+      "Нельзя создать предложение ничьей в завершённой партии"
     );
 
     console.log("\\nВсе тесты завершены.");
