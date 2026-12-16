@@ -200,6 +200,8 @@ async function run(): Promise<void> {
   let white: TestClient | null = null;
   let black: TestClient | null = null;
   let spectator: TestClient | null = null;
+  let earlyWhite: TestClient | null = null;
+  let earlyBlack: TestClient | null = null;
 
   try {
     const server = spawn(
@@ -554,8 +556,65 @@ async function run(): Promise<void> {
       "Участник завершённой партии может читать и отправлять сообщения в чат"
     );
 
-    console.log("\nВсе WebSocket integration tests доступа к завершённой партии и чату пройдены.");
+    earlyWhite = await registerClient(url, `ew${suffix}`);
+    earlyBlack = await registerClient(url, `eb${suffix}`);
+
+    earlyWhite.send({
+      type: "create_public_request",
+      mode: "blitz",
+      duration: 5
+    });
+    const earlyRequest = await earlyWhite.waitFor(
+      message => message.type === "public_request_created",
+      "early resignation request creation"
+    );
+    earlyBlack.send({
+      type: "join_public_request",
+      requestId: earlyRequest.request?.id
+    });
+    const earlyBlackState = await earlyBlack.waitFor(
+      message => message.type === "game_state" &&
+        typeof message.gameId === "string",
+      "early resignation joining player state"
+    );
+    const earlyGameId = earlyBlackState.gameId as string;
+    await earlyWhite.waitFor(
+      message => message.type === "game_state" &&
+        message.gameId === earlyGameId,
+      "early resignation request owner state"
+    );
+
+    earlyWhite.send({ type: "resign", gameId: earlyGameId });
+    const earlyWhiteDiscard = await earlyWhite.waitFor(
+      message => message.type === "game_discarded" &&
+        message.gameId === earlyGameId,
+      "early resignation discard notification to resigning player"
+    );
+    const earlyBlackDiscard = await earlyBlack.waitFor(
+      message => message.type === "game_discarded" &&
+        message.gameId === earlyGameId,
+      "early resignation discard notification to opponent"
+    );
+    assert(
+      earlyWhiteDiscard.message === earlyBlackDiscard.message,
+      "До двух ходов каждым игроком сдача удаляет партию у обоих участников"
+    );
+
+    spectator.send({ type: "select_game", gameId: earlyGameId });
+    const discardedGameLookup = await spectator.waitFor(
+      message => message.type === "error" &&
+        message.message === "Партия не найдена или больше недоступна.",
+      "spectator cannot open discarded early-resignation game"
+    );
+    assert(
+      discardedGameLookup.type === "error",
+      "Несостоявшаяся партия не сохраняется в истории и недоступна зрителям"
+    );
+
+    console.log("\nВсе WebSocket integration tests доступа, сдачи и чата пройдены.");
   } finally {
+    await closeClient(earlyBlack);
+    await closeClient(earlyWhite);
     await closeClient(spectator);
     await closeClient(black);
     await closeClient(white);
