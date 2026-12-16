@@ -255,6 +255,12 @@ async function runTest(): Promise<void> {
         socket!.once("error", onError);
       });
 
+    const initialResponse = await receiveJson();
+    assert(
+      initialResponse.type === "auth_required",
+      "Сервер требует авторизацию при новом подключении"
+    );
+
     socket.send("{");
     const malformedJsonResponse = await receiveJson();
     assert(
