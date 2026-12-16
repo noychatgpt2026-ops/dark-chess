@@ -146,6 +146,27 @@ async function run(): Promise<void> {
     const reconnectedState = await black.waitFor(m => m.type === "game_state" && m.gameId === gameId, "game state after recipient reconnect");
     assert(reconnectedState.drawOfferBy === "white", "Предложение ничьей восстанавливается у адресата после переподключения");
 
+    // Переключение между двумя активными партиями не должно переносить предложение ничьей.
+    black.send({ type: "create_public_request", mode: "blitz", duration: 5 });
+    const secondRequest = await black.waitFor(m => m.type === "public_request_created", "second public game request");
+    const secondRequestId = secondRequest.request?.id;
+    assert(typeof secondRequestId === "string", "Вторая тестовая партия создана");
+    white.send({ type: "join_public_request", requestId: secondRequestId });
+    const secondBlackState = await black.waitFor(m => m.type === "game_state" && m.gameId !== gameId, "second game state for black");
+    const secondGameId = secondBlackState.gameId as string;
+    await white.waitFor(m => m.type === "game_state" && m.gameId === secondGameId, "second game state for white");
+
+    white.send({ type: "offer_draw" });
+    await white.waitFor(m => m.type === "game_state" && m.gameId === gameId && m.drawOfferBy === "white", "offer in first game before switching");
+    black.send({ type: "select_game", gameId: secondGameId });
+    const selectedSecond = await black.waitFor(m => m.type === "game_state" && m.gameId === secondGameId, "select second active game");
+    assert(selectedSecond.drawOfferBy === null, "Во второй партии нет предложения ничьей из первой партии");
+    black.send({ type: "select_game", gameId });
+    const selectedFirst = await black.waitFor(m => m.type === "game_state" && m.gameId === gameId && m.drawOfferBy === "white", "return to first active game");
+    assert(selectedFirst.drawOfferBy === "white", "При возврате в первую партию её ожидающее предложение восстановлено");
+    black.send({ type: "decline_draw" });
+    await white.waitFor(m => m.type === "draw_offer_declined" && m.gameId === gameId, "clear switching test offer");
+
     // Offer -> second offer rejected -> recipient declines -> offerer notified.
     white.send({ type: "offer_draw" });
     const offerState = await white.waitFor(m => m.type === "game_state" && m.gameId === gameId && m.drawOfferBy === "white", "white draw offer state");
