@@ -426,7 +426,7 @@ void main() {
   });
 
 
-  testWidgets('displays the planned premove piece on its destination square',
+  testWidgets('highlights the planned premove destination without moving the piece',
       (WidgetTester tester) async {
     tester.view.physicalSize = const Size(1000, 1400);
     tester.view.devicePixelRatio = 1;
@@ -448,7 +448,19 @@ void main() {
     expect(destination, findsOneWidget);
     expect(
       find.descendant(of: destination, matching: find.text('♚')),
-      findsNWidgets(2),
+      findsNothing,
+    );
+    expect(
+      find.descendant(
+        of: destination,
+        matching: find.byWidgetPredicate(
+          (widget) =>
+              widget is DecoratedBox &&
+              widget.decoration is BoxDecoration &&
+              (widget.decoration as BoxDecoration).border != null,
+        ),
+      ),
+      findsOneWidget,
     );
     expect(find.text('Отменить ход заранее'), findsOneWidget);
 
