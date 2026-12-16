@@ -222,3 +222,37 @@ export async function cancelInvitation(
     return invitation;
   });
 }
+
+
+/**
+ * Возвращает приглашение в pending, если после принятия не удалось
+ * создать партию. Повторный ответ не может отменить чужое/более новое состояние.
+ */
+export async function rollbackAcceptedInvitation(
+  invitationId: string,
+  userId: string
+): Promise<boolean> {
+  return withFileLock(invitationsFile, async () => {
+    const invitations = await loadInvitations();
+    const invitation = invitations.find(item => item.id === invitationId);
+
+    if (
+      !invitation ||
+      invitation.toUserId !== userId ||
+      invitation.status !== "accepted"
+    ) {
+      return false;
+    }
+
+    if (invitation.expiresAt <= Date.now()) {
+      invitation.status = "expired";
+      invitation.answeredAt = new Date().toISOString();
+    } else {
+      invitation.status = "pending";
+      invitation.answeredAt = null;
+    }
+
+    await saveInvitations(invitations);
+    return invitation.status === "pending";
+  });
+}
