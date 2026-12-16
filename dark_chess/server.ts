@@ -105,7 +105,7 @@ const avatarDirectory = join(process.cwd(), "data", "avatars");
 
 const httpServer = createServer(async (request, response) => {
   const pathname = new URL(request.url ?? "/", "http://localhost").pathname;
-  const match = pathname.match(/^\\/avatars\\/([A-Za-z0-9_-]+)\\.(jpg|png|webp)$/);
+  const match = pathname.match(/^\/avatars\/([A-Za-z0-9_-]+)\.(jpg|png|webp)$/);
 
   if (!match || request.method !== "GET") {
     response.writeHead(404);
