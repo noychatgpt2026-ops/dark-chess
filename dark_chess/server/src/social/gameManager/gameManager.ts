@@ -443,8 +443,9 @@ export function getPlayerManagedGames(
   userId: string
 ): ManagedGame[] {
   return Array.from(games.values()).filter(game =>
-    game.whitePlayerId === userId ||
-    game.blackPlayerId === userId
+    !game.completedAt &&
+    (game.whitePlayerId === userId ||
+      game.blackPlayerId === userId)
   );
 }
 
