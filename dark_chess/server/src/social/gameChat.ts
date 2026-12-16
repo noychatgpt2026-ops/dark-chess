@@ -90,6 +90,16 @@ export async function appendGameChatMessage(
   });
 }
 
+export async function deleteGameChat(gameId: string): Promise<void> {
+  await withFileLock(chatsFile, async () => {
+    const chats = await loadChats();
+    const remaining = chats.filter(chat => chat.gameId !== gameId);
+    if (remaining.length !== chats.length) {
+      await saveChats(remaining);
+    }
+  });
+}
+
 export async function markGameChatRead(
   gameId: string,
   playerId: string
