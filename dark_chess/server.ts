@@ -1,4 +1,6 @@
 import { createServer } from "node:http";
+import { readFile as readFileAsync, writeFile, mkdir } from "node:fs/promises";
+import { join } from "node:path";
 import { WebSocket, WebSocketServer } from "ws";
 
 import { Color } from "./server/src/engine/board";
@@ -21,7 +23,8 @@ import {
 import {
   getOrCreateProfile,
   getProfile,
-  changeNickname
+  changeNickname,
+  changeAvatar
 } from "./server/src/social/profiles";
 
 import {
@@ -98,7 +101,34 @@ import {
 import { getGameChat, appendGameChatMessage, getGameChatForPlayer, deleteGameChat, getGlobalChat, appendGlobalChatMessage } from "./server/src/social/gameChat";
 import { isGameParticipant } from "./server/src/social/gameAccess";
 
-const httpServer = createServer();
+const avatarDirectory = join(process.cwd(), "data", "avatars");
+
+const httpServer = createServer(async (request, response) => {
+  const pathname = new URL(request.url ?? "/", "http://localhost").pathname;
+  const match = pathname.match(/^\\/avatars\\/([A-Za-z0-9_-]+)\\.(jpg|png|webp)$/);
+
+  if (!match || request.method !== "GET") {
+    response.writeHead(404);
+    response.end("Not found");
+    return;
+  }
+
+  try {
+    const file = await readFileAsync(join(avatarDirectory, pathname.split("/").pop()!));
+    const contentType = match[2] === "png"
+      ? "image/png"
+      : match[2] === "webp" ? "image/webp" : "image/jpeg";
+    response.writeHead(200, {
+      "Content-Type": contentType,
+      "Cache-Control": "public, max-age=3600",
+      "X-Content-Type-Options": "nosniff"
+    });
+    response.end(file);
+  } catch {
+    response.writeHead(404);
+    response.end("Not found");
+  }
+});
 
 const wss = new WebSocketServer({
   server: httpServer
@@ -1398,6 +1428,72 @@ requestId?: unknown;
         type: "password_changed",
         message: result.message
       });
+      return;
+    }
+
+    // ----------------------------------------------
+    // Изменение аватара
+    // ----------------------------------------------
+
+    if (message.type === "change_avatar") {
+      let avatar: string | null;
+
+      if (message.preset === "none") {
+        avatar = null;
+      } else if (
+        typeof message.preset === "string" &&
+        ["preset:knight", "preset:crown", "preset:fox", "preset:owl", "preset:robot", "preset:dragon"].includes(message.preset)
+      ) {
+        avatar = message.preset;
+      } else if (
+        typeof message.imageBase64 === "string" &&
+        typeof message.mimeType === "string"
+      ) {
+        const mimeToExtension: Record<string, string> = {
+          "image/jpeg": "jpg",
+          "image/png": "png",
+          "image/webp": "webp"
+        };
+        const extension = mimeToExtension[message.mimeType];
+        if (!extension) {
+          send(socket, { type: "error", message: "Поддерживаются JPG, PNG и WebP." });
+          return;
+        }
+
+        const image = Buffer.from(message.imageBase64, "base64");
+        if (image.length === 0 || image.length > 512 * 1024) {
+          send(socket, { type: "error", message: "Размер аватара не должен превышать 512 КБ." });
+          return;
+        }
+        const validImage =
+          (extension === "jpg" && image[0] === 0xff && image[1] === 0xd8 && image[2] === 0xff) ||
+          (extension === "png" && image.subarray(0, 8).equals(Buffer.from([137, 80, 78, 71, 13, 10, 26, 10]))) ||
+          (extension === "webp" && image.toString("ascii", 0, 4) === "RIFF" && image.toString("ascii", 8, 12) === "WEBP");
+        if (!validImage) {
+          send(socket, { type: "error", message: "Файл не является корректным изображением." });
+          return;
+        }
+
+        await mkdir(avatarDirectory, { recursive: true });
+        const filename = userId + "." + extension;
+        await writeFile(join(avatarDirectory, filename), image);
+        avatar = "/avatars/" + filename;
+      } else {
+        send(socket, { type: "error", message: "Выберите готовый аватар или изображение." });
+        return;
+      }
+
+      const result = await changeAvatar(userId, avatar);
+      if (!result.success || !result.profile) {
+        send(socket, { type: "error", message: result.message });
+        return;
+      }
+
+      const onlineUser = onlineUsers.get(userId);
+      if (onlineUser) onlineUser.avatar = result.profile.avatar;
+
+      send(socket, { type: "profile_updated", profile: result.profile });
+      await broadcastOnlinePlayers();
       return;
     }
 
