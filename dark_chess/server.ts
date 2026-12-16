@@ -656,9 +656,6 @@ function sendGameState(gameId: string) {
       chatAllowed: true,
       board: view.board,
       visible: view.visible,
-      possibleMoves: managedGame.completedAt === null
-        ? getPlayerPossibleMoves(game, color, view.visible)
-        : {},
       castlingMoves: getCastlingMoves(game, color),
       currentTurn: game.currentTurn,
       winner: game.winner,
@@ -668,6 +665,17 @@ function sendGameState(gameId: string) {
       isActive: managedGame.isActive,
       historyLength: game.history.length,
       clock: getManagedGameClock(gameId)
+    });
+
+    // Полная таблица ходов отправляется отдельным сообщением:
+    // один раз при открытии партии и после каждого обновления позиции.
+    send(socket, {
+      type: "possible_moves",
+      gameId,
+      color,
+      moves: managedGame.completedAt === null
+        ? getPlayerPossibleMoves(game, color, view.visible)
+        : {}
     });
   }
 
@@ -742,9 +750,6 @@ async function sendGameStateToSocket(
       chatAllowed: color !== null,
       board: view.board,
       visible: view.visible,
-      possibleMoves: color && !revealAll
-        ? getPlayerPossibleMoves(managedGame.state, color, view.visible)
-        : {},
       castlingMoves: color ? getCastlingMoves(managedGame.state, color) : [],
       currentTurn: managedGame.state.currentTurn,
       winner: managedGame.state.winner,
@@ -756,6 +761,17 @@ async function sendGameStateToSocket(
       clock: color ? getManagedGameClock(gameId) : null,
       readOnly: revealAll || !color
     });
+
+    if (color) {
+      send(socket, {
+        type: "possible_moves",
+        gameId,
+        color,
+        moves: revealAll
+          ? {}
+          : getPlayerPossibleMoves(managedGame.state, color, view.visible)
+      });
+    }
     return;
   }
 
