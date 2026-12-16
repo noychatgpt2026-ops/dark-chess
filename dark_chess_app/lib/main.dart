@@ -1463,6 +1463,37 @@ class _ChessHomePageState extends State<ChessHomePage>
             }
             break;
 
+          case 'possible_moves':
+            final movesGameId = message['gameId']?.toString();
+            if (movesGameId == null || movesGameId != currentGameId) break;
+            final movesColor = message['color']?.toString();
+            if (movesColor != playerColor) break;
+            final rawMoves = message['moves'];
+            if (rawMoves is! Map) break;
+
+            final updatedMoves = <String, Set<String>>{};
+            for (final entry in rawMoves.entries) {
+              final destinations = entry.value;
+              if (destinations is List) {
+                updatedMoves[entry.key.toString()] = destinations
+                    .whereType<Map>()
+                    .map((position) =>
+                        '${position['row']},${position['col']}')
+                    .toSet();
+              }
+            }
+
+            setState(() {
+              possibleMovesBySquare = updatedMoves;
+              if (selectedRow != null && selectedCol != null) {
+                highlightedSquares = getServerPossibleMoves(
+                  selectedRow!,
+                  selectedCol!,
+                );
+              }
+            });
+            break;
+
           case 'game_state':
             final previousGameId = currentGameId;
             final previousHistoryLength = historyLength;
@@ -1536,19 +1567,6 @@ class _ChessHomePageState extends State<ChessHomePage>
             castlingMoves = rawCastlingMoves is List
                 ? rawCastlingMoves.map((move) => move.toString()).toSet()
                 : <String>{};
-            possibleMovesBySquare = {};
-            if (rawPossibleMoves is Map) {
-              for (final entry in rawPossibleMoves.entries) {
-                final destinations = entry.value;
-                if (destinations is List) {
-                  possibleMovesBySquare[entry.key.toString()] = destinations
-                      .whereType<Map>()
-                      .map((position) =>
-                          '${position['row']},${position['col']}')
-                      .toSet();
-                }
-              }
-            }
             for (final move in castlingMoves) {
               final coordinates = move.split(',');
               if (coordinates.length != 2) continue;
