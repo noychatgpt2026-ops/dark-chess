@@ -340,7 +340,7 @@ async function run(): Promise<void> {
     const activatedState = await black.waitFor(
       message => message.type === "game_state" &&
         message.gameId === gameId &&
-        message.historyLength > activatedState.historyLength,
+        message.historyLength > whiteAfterPremove.historyLength,
       "fourth move after clocks have already started"
     );
     assert(
