@@ -977,8 +977,12 @@ class _ChessHomePageState extends State<ChessHomePage>
               winner = null;
               gameCompleted = false;
               gameIsActive = false;
+              currentGameMode = null;
+              currentGameReadOnly = false;
+              currentGameChatAllowed = false;
               completionReason = null;
               drawOfferBy = null;
+              plannedPremove = null;
               opponentConnectionStatus = null;
               whiteTimeRemainingMs = 0;
               blackTimeRemainingMs = 0;
