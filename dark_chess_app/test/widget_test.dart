@@ -93,7 +93,8 @@ void main() {
 
     expect(find.text('ИСТОРИЯ ПАРТИИ'), findsOneWidget);
     expect(find.text('0 / 1'), findsOneWidget);
-    expect(find.text('R'), findsOneWidget);
+    // Завершённая партия просматривается без маркера активного повтора.
+    expect(find.text('R'), findsNothing);
     expect(find.byTooltip('Следующая позиция'), findsOneWidget);
 
     await tester.tap(find.byTooltip('Следующая позиция'));
@@ -106,7 +107,7 @@ void main() {
     await tester.pump();
 
     expect(find.text('0 / 1'), findsOneWidget);
-    expect(find.text('R'), findsOneWidget);
+    expect(find.text('R'), findsNothing);
 
     await tester.pumpWidget(const SizedBox.shrink());
     await tester.pump();
@@ -666,7 +667,7 @@ void main() {
     expect(table.rows.length, 1);
     expect(table.rows.single.cells[0].child, isA<Text>());
     expect((table.rows.single.cells[0].child as Text).data, '♙');
-    expect(find.text('Алиса — Борис'), findsOneWidget);
+    expect(find.text('Борис'), findsOneWidget);
     expect(find.text('Завершена'), findsOneWidget);
     expect(find.text('2 мин'), findsOneWidget);
 
