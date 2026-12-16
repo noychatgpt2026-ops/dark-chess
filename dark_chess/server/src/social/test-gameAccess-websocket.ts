@@ -523,6 +523,71 @@ async function run(): Promise<void> {
     );
     assert(true, "Партия завершена штатным серверным действием");
 
+    // Проверяем сквозной результат: архив и рейтинг обоих участников.
+    white.send({ type: "get_public_profile", userId: white.messages.find(
+      message => message.type === "auth_success"
+    )?.userId });
+    const whiteCompletedProfile = await white.waitFor(
+      message => message.type === "public_profile" &&
+        message.profile?.userId === white.messages.find(
+          item => item.type === "auth_success"
+        )?.userId,
+      "winner profile with completed game statistics"
+    );
+    black.send({ type: "get_public_profile", userId: black.messages.find(
+      message => message.type === "auth_success"
+    )?.userId });
+    const blackCompletedProfile = await black.waitFor(
+      message => message.type === "public_profile" &&
+        message.profile?.userId === black.messages.find(
+          item => item.type === "auth_success"
+        )?.userId,
+      "loser profile with completed game statistics"
+    );
+    const whiteGameRecords = whiteCompletedProfile.games?.filter(
+      (game: ServerMessage) => game.id === gameId
+    ) ?? [];
+    const blackGameRecords = blackCompletedProfile.games?.filter(
+      (game: ServerMessage) => game.id === gameId
+    ) ?? [];
+    const whiteRatingRecords = whiteCompletedProfile.statistics?.ratingHistory?.filter(
+      (entry: ServerMessage) => entry.gameId === gameId
+    ) ?? [];
+    const blackRatingRecords = blackCompletedProfile.statistics?.ratingHistory?.filter(
+      (entry: ServerMessage) => entry.gameId === gameId
+    ) ?? [];
+    assert(
+      whiteGameRecords.length === 1 && blackGameRecords.length === 1,
+      "Завершённая партия присутствует в архиве обоих участников ровно один раз"
+    );
+    assert(
+      whiteCompletedProfile.statistics?.blitz?.played === 1 &&
+      whiteCompletedProfile.statistics?.blitz?.wins === 1 &&
+      blackCompletedProfile.statistics?.blitz?.played === 1 &&
+      blackCompletedProfile.statistics?.blitz?.losses === 1,
+      "Результат партии отражён в статистике победителя и проигравшего"
+    );
+    assert(
+      whiteRatingRecords.length === 1 &&
+      blackRatingRecords.length === 1,
+      "Рейтинг обоих игроков изменён ровно один раз для этой партии"
+    );
+
+    // Повторное чтение профиля не должно создавать новые записи результата.
+    white.send({ type: "get_public_profile", userId: whiteCompletedProfile.profile.userId });
+    const whiteProfileReadAgain = await white.waitFor(
+      message => message.type === "public_profile" &&
+        message.profile?.userId === whiteCompletedProfile.profile.userId,
+      "repeat winner profile read"
+    );
+    assert(
+      whiteProfileReadAgain.statistics?.blitz?.played === 1 &&
+      whiteProfileReadAgain.statistics?.ratingHistory?.filter(
+        (entry: ServerMessage) => entry.gameId === gameId
+      ).length === 1,
+      "Повторное получение профиля не удваивает статистику или рейтинг"
+    );
+
     spectator.send({ type: "select_game", gameId });
     const spectatorState = await spectator.waitFor(
       message => message.type === "game_state" && message.gameId === gameId,
