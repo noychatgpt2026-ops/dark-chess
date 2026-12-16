@@ -70,7 +70,7 @@ jobs:
           npx tsx test-history-visibility.ts
       - name: Test clock calculations and timeout handling
         run: npx tsx server/src/social/gameManager/test-gameClock.ts
-      - name: Test game manager and draft activation
+      - name: Test game manager and clock activation thresholds
         run: npx tsx server/src/social/gameManager/test-gameManager.ts
       - name: Test game connection lifecycle
         run: npx tsx server/src/social/gameManager/test-gameConnections.ts
