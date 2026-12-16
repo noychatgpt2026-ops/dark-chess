@@ -92,6 +92,8 @@ jobs:
         run: npx tsx server/src/social/gameManager/test-gameStorage.ts
       - name: Test public request expiration
         run: npx tsx server/src/social/test-publicRequests.ts
+      - name: Test atomic player rating updates
+        run: npx tsx server/src/social/test-statistics-atomic.ts
       - name: Test invitation acceptance rollback
         run: npx tsx server/src/social/test-invitations.ts
       - name: Test restoration after server restart
