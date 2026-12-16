@@ -4659,36 +4659,48 @@ void showInvitationDialog() {
                 ),
               ],
             ),
-          ] else if (myDrawOffer) ...[
-            const Text(
-              'Предложение ничьей отправлено',
-              style: TextStyle(color: Colors.white70, fontSize: 12),
-            ),
-            const SizedBox(height: 6),
-            OutlinedButton.icon(
-              onPressed: () => sendDrawAction('withdraw_draw_offer'),
-              icon: const Icon(Icons.undo),
-              label: const Text('Отозвать предложение'),
-            ),
-          ] else
-            OutlinedButton.icon(
-              onPressed: () => sendDrawAction('offer_draw'),
-              icon: const Icon(Icons.handshake_outlined),
-              label: const Text('Предложить ничью'),
-            ),
-          const SizedBox(height: 8),
-          SizedBox(
-            width: double.infinity,
-            child: OutlinedButton.icon(
-              onPressed: confirmResign,
-              icon: const Icon(Icons.flag_outlined),
-              label: const Text('Сдаться'),
-              style: OutlinedButton.styleFrom(
-                foregroundColor: Colors.redAccent,
-                side: const BorderSide(color: Colors.redAccent),
+          ] else ...[
+            if (myDrawOffer) ...[
+              const Text(
+                'Предложение ничьей отправлено',
+                style: TextStyle(color: Colors.white70, fontSize: 12),
               ),
+              const SizedBox(height: 6),
+            ],
+            Row(
+              children: [
+                Expanded(
+                  child: OutlinedButton.icon(
+                    onPressed: () => sendDrawAction(
+                      myDrawOffer ? 'withdraw_draw_offer' : 'offer_draw',
+                    ),
+                    icon: Icon(
+                      myDrawOffer
+                          ? Icons.undo
+                          : Icons.handshake_outlined,
+                      size: 18,
+                    ),
+                    label: Text(
+                      myDrawOffer ? 'Отозвать ничью' : 'Предложить ничью',
+                      textAlign: TextAlign.center,
+                    ),
+                  ),
+                ),
+                const SizedBox(width: 8),
+                Expanded(
+                  child: OutlinedButton.icon(
+                    onPressed: confirmResign,
+                    icon: const Icon(Icons.flag_outlined, size: 18),
+                    label: const Text('Сдаться'),
+                    style: OutlinedButton.styleFrom(
+                      foregroundColor: Colors.redAccent,
+                      side: const BorderSide(color: Colors.redAccent),
+                    ),
+                  ),
+                ),
+              ],
             ),
-          ),
+          ],
           if (errorMessage.isNotEmpty) ...[
             const SizedBox(height: 8),
             Text(
