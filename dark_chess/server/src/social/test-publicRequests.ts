@@ -80,6 +80,39 @@ async function run(): Promise<void> {
       "blitz",
       5
     );
+
+    const concurrentCandidate = await requests.createPublicRequest(
+      "concurrent-owner",
+      "blitz",
+      5
+    );
+    const concurrentJoins = await Promise.allSettled([
+      requests.joinPublicRequest(concurrentCandidate.id, "concurrent-player-a"),
+      requests.joinPublicRequest(concurrentCandidate.id, "concurrent-player-b")
+    ]);
+    const successfulJoins = concurrentJoins.filter(
+      result => result.status === "fulfilled"
+    );
+    const failedJoins = concurrentJoins.filter(
+      result => result.status === "rejected"
+    );
+    assert(
+      successfulJoins.length === 1 && failedJoins.length === 1,
+      "При двух одновременных попытках заявку занимает ровно один игрок"
+    );
+    const afterConcurrentJoin = JSON.parse(
+      await readFile(file, "utf8")
+    ) as any[];
+    const claimedConcurrent = afterConcurrentJoin.find(
+      item => item.id === concurrentCandidate.id
+    );
+    assert(
+      claimedConcurrent?.status === "joined" &&
+        ["concurrent-player-a", "concurrent-player-b"].includes(
+          claimedConcurrent.joinedByUserId
+        ),
+      "В заявке сохраняется только победивший участник"
+    );
     await requests.joinPublicRequest(rollbackCandidate.id, "rollback-joiner");
     assert(
       (await requests.getPublicRequests("another-player")).every(
