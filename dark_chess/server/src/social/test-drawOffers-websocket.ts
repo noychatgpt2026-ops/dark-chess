@@ -168,6 +168,14 @@ async function run(): Promise<void> {
     assert(selectedFirst.drawOfferBy === "white", "При возврате в первую партию её ожидающее предложение восстановлено");
     black.send({ type: "decline_draw" });
     await white.waitFor(m => m.type === "draw_offer_declined" && m.gameId === gameId, "clear switching test offer");
+    await black.waitFor(m => m.type === "game_state" && m.gameId === gameId && m.drawOfferBy === null, "switching test offer cleared");
+
+    // После переключения явно выбираем первую партию на обоих клиентах,
+    // чтобы следующие проверки не зависели от порядка доставки событий.
+    white.send({ type: "select_game", gameId });
+    await white.waitFor(m => m.type === "game_state" && m.gameId === gameId && m.drawOfferBy === null, "white reselects first game");
+    black.send({ type: "select_game", gameId });
+    await black.waitFor(m => m.type === "game_state" && m.gameId === gameId && m.drawOfferBy === null, "black reselects first game");
 
     // Offer -> second offer rejected -> recipient declines -> offerer notified.
     white.send({ type: "offer_draw" });
