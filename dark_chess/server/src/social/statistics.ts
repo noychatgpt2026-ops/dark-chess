@@ -187,3 +187,93 @@ export async function recordGameResult(
     return stats;
   });
 }
+
+
+export async function recordHeadToHeadResult(
+  whiteUserId: string,
+  blackUserId: string,
+  gameId: string,
+  mode: GameMode,
+  winner: "white" | "black" | null
+): Promise<{ whiteChange: number; blackChange: number }> {
+  if (whiteUserId === blackUserId) {
+    throw new Error("Участники партии должны быть разными.");
+  }
+
+  return withFileLock(statisticsFile, async () => {
+    const all = await loadAll();
+
+    const getOrCreate = (userId: string): PlayerStatistics => {
+      let stats = all.find(item => item.userId === userId);
+      if (!stats) {
+        stats = createEmptyStatistics(userId);
+        all.push(stats);
+      }
+      stats.ratingHistory ??= [];
+      return stats;
+    };
+
+    const whiteStats = getOrCreate(whiteUserId);
+    const blackStats = getOrCreate(blackUserId);
+    const whiteExisting = whiteStats.ratingHistory.find(item => item.gameId === gameId);
+    const blackExisting = blackStats.ratingHistory.find(item => item.gameId === gameId);
+
+    if (whiteExisting && blackExisting) {
+      return {
+        whiteChange: whiteExisting.change,
+        blackChange: blackExisting.change
+      };
+    }
+
+    if (whiteExisting || blackExisting) {
+      throw new Error(
+        "Обнаружена частичная запись результата партии; автоматическая перезапись рейтинга остановлена."
+      );
+    }
+
+    const whiteRating = whiteStats[mode].rating;
+    const blackRating = blackStats[mode].rating;
+    const expectedWhite = 1 / (
+      1 + Math.pow(10, (blackRating - whiteRating) / 400)
+    );
+    const whiteScore = winner === "white" ? 1 : winner === "black" ? 0 : 0.5;
+    const calculatedWhiteChange = Math.round(32 * (whiteScore - expectedWhite));
+    const whiteChange = Math.max(0, whiteRating + calculatedWhiteChange) - whiteRating;
+    const blackChange = -whiteChange;
+
+    const apply = (
+      stats: PlayerStatistics,
+      result: GameResult,
+      change: number
+    ): void => {
+      const modeStats = stats[mode];
+      modeStats.played++;
+      if (result === "win") modeStats.wins++;
+      else if (result === "loss") modeStats.losses++;
+      else modeStats.draws++;
+      modeStats.rating = Math.max(0, modeStats.rating + change);
+      stats.ratingHistory.push({
+        gameId,
+        mode,
+        result,
+        change: modeStats.rating - (modeStats.rating - change),
+        ratingAfter: modeStats.rating,
+        playedAt: new Date().toISOString()
+      });
+    };
+
+    apply(
+      whiteStats,
+      winner === null ? "draw" : winner === "white" ? "win" : "loss",
+      whiteChange
+    );
+    apply(
+      blackStats,
+      winner === null ? "draw" : winner === "black" ? "win" : "loss",
+      blackChange
+    );
+
+    await saveAll(all);
+    return { whiteChange, blackChange };
+  });
+}
