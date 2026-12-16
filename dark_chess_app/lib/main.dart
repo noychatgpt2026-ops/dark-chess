@@ -134,6 +134,7 @@ class _ChessHomePageState extends State<ChessHomePage>
   bool currentGameReadOnly = false;
   bool currentGameChatAllowed = false;
   bool rematchDialogOpen = false;
+  final List<Map<String, dynamic>> pendingRematchOffers = [];
   String? completionReason;
   String? drawOfferBy;
   String? opponentConnectionStatus;
@@ -1214,9 +1215,17 @@ class _ChessHomePageState extends State<ChessHomePage>
             break;
 
           case 'rematch_available':
-            if (!rematchDialogOpen) {
+            final offerId = message['offerId']?.toString();
+            if (offerId != null &&
+                offerId.isNotEmpty &&
+                !pendingRematchOffers.any(
+                  (offer) => offer['offerId']?.toString() == offerId,
+                )) {
+              pendingRematchOffers.add(Map<String, dynamic>.from(message));
+            }
+            if (!rematchDialogOpen && pendingRematchOffers.isNotEmpty) {
               WidgetsBinding.instance.addPostFrameCallback((_) {
-                if (mounted) showRematchDialog(message);
+                if (mounted) showNextRematchDialog();
               });
             }
             break;
@@ -4402,20 +4411,35 @@ void showInvitationDialog() {
     );
   }
 
+  Future<void> showNextRematchDialog() async {
+    if (!mounted || rematchDialogOpen || pendingRematchOffers.isEmpty) return;
+
+    final offer = pendingRematchOffers.removeAt(0);
+    await showRematchDialog(offer);
+
+    if (mounted && pendingRematchOffers.isNotEmpty) {
+      showNextRematchDialog();
+    }
+  }
+
   Future<void> showRematchDialog(Map<String, dynamic> invitationData) async {
     if (!mounted || rematchDialogOpen) return;
 
-    final opponentUserId = invitationData['opponentUserId']?.toString();
-    if (opponentUserId == null || opponentUserId.isEmpty) return;
-
-    final mode = invitationData['mode']?.toString();
-    final duration = (invitationData['duration'] as num?)?.toInt();
-    if ((mode != 'blitz' && mode != 'correspondence') || duration == null) {
-      return;
-    }
-
+    final offerId = invitationData['offerId']?.toString();
     rematchDialogOpen = true;
+
     try {
+      final opponentUserId = invitationData['opponentUserId']?.toString();
+      final mode = invitationData['mode']?.toString();
+      final duration = (invitationData['duration'] as num?)?.toInt();
+
+      if (opponentUserId == null ||
+          opponentUserId.isEmpty ||
+          (mode != 'blitz' && mode != 'correspondence') ||
+          duration == null) {
+        return;
+      }
+
       final accepted = await showDialog<bool>(
         context: context,
         barrierDismissible: false,
@@ -4448,6 +4472,12 @@ void showInvitationDialog() {
         'duration': duration,
       });
     } finally {
+      if (offerId != null && offerId.isNotEmpty) {
+        sendMessage({
+          'type': 'dismiss_rematch_offer',
+          'offerId': offerId,
+        });
+      }
       rematchDialogOpen = false;
     }
   }
