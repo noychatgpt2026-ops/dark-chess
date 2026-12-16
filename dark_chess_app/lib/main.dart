@@ -1,6 +1,7 @@
 import 'dart:async';
 import 'dart:convert';
 import 'package:image_picker/image_picker.dart';
+import 'package:flutter_svg/flutter_svg.dart';
 
 import 'package:material_ui/material_ui.dart';
 import 'package:flutter_secure_storage/flutter_secure_storage.dart';
@@ -242,20 +243,70 @@ class _ChessHomePageState extends State<ChessHomePage>
 
   late final AnimationController moveHintController;
 
-  static const Map<String, String> symbols = {
-    'white_king': '\u2654',
-    'white_queen': '\u2655',
-    'white_rook': '\u2656',
-    'white_bishop': '\u2657',
-    'white_knight': '\u2658',
-    'white_pawn': '\u2659',
-    'black_king': '\u265A',
-    'black_queen': '\u265B',
-    'black_rook': '\u265C',
-    'black_bishop': '\u265D',
-    'black_knight': '\u265E',
-    'black_pawn': '\u265F',
-  };
+  // Векторные изображения фигур: геометрия рисунка не зависит от метрик шрифта.
+  Widget buildPieceImage(
+    String color,
+    String type, {
+    double? size,
+  }) {
+    final isWhite = color == 'white';
+    final fill = isWhite ? '#F9F7EC' : '#171B20';
+    final stroke = isWhite ? '#343B42' : '#E5E9E7';
+    final common = '''
+      <path d="M25 86 H75 L70 78 H30 Z" />
+      <path d="M30 77 H70 L65 69 H35 Z" />
+    ''';
+    final shape = switch (type) {
+      'king' => '''
+        <path d="M43 67 L47 34 H53 L57 67 Z"/>
+        <path d="M38 43 H62 V49 H38 Z"/>
+        <path d="M47 22 H53 V39 H47 Z"/>
+        <path d="M41 28 H59 V34 H41 Z"/>
+      ''',
+      'queen' => '''
+        <path d="M34 68 L39 42 L50 54 L61 42 L66 68 Z"/>
+        <path d="M34 42 L29 29 L42 37 L50 23 L58 37 L71 29 L66 42 Z"/>
+        <circle cx="29" cy="27" r="4"/><circle cx="50" cy="20" r="4"/>
+        <circle cx="71" cy="27" r="4"/>
+      ''',
+      'rook' => '''
+        <path d="M34 68 L37 39 H63 L66 68 Z"/>
+        <path d="M32 29 H42 V38 H32 Z M45 29 H55 V38 H45 Z M58 29 H68 V38 H58 Z"/>
+      ''',
+      'bishop' => '''
+        <path d="M35 68 L39 51 Q36 39 44 31 Q50 24 56 31 Q64 39 61 51 L65 68 Z"/>
+        <path d="M48 30 L54 42 L48 50" fill="none" stroke-width="4"/>
+        <circle cx="50" cy="24" r="4"/>
+      ''',
+      'knight' => '''
+        <path d="M31 68 L35 55 Q31 47 39 40 L43 29 L57 23 L67 34 L61 39
+          L69 51 L65 68 Z"/>
+        <path d="M43 30 L50 39 L60 39" fill="none" stroke-width="3"/>
+        <circle cx="57" cy="31" r="2.5" fill="$stroke" stroke="none"/>
+      ''',
+      'pawn' => '''
+        <circle cx="50" cy="31" r="12"/>
+        <path d="M42 44 Q44 51 39 58 L35 68 H65 L61 58 Q56 51 58 44 Z"/>
+      ''',
+      _ => '',
+    };
+    final svg = '''
+      <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 100 100">
+        <g fill="$fill" stroke="$stroke" stroke-width="3.2"
+           stroke-linejoin="round" stroke-linecap="round">
+          $common
+          $shape
+        </g>
+      </svg>
+    ''';
+    return SvgPicture.string(
+      svg,
+      width: size,
+      height: size,
+      fit: BoxFit.contain,
+    );
+  }
+
 
   int get latestPly {
     if (historyEntries.isNotEmpty) {
@@ -3557,7 +3608,7 @@ void showInvitationDialog() {
             spacing: 8,
             runSpacing: 8,
             children: choices.entries.map((entry) {
-              final symbol = symbols['${color}_${entry.key}'] ?? '';
+              final pieceImage = buildPieceImage(color, entry.key, size: 48);
 
               return SizedBox(
                 width: 112,
@@ -3568,10 +3619,7 @@ void showInvitationDialog() {
                   child: Column(
                     mainAxisSize: MainAxisSize.min,
                     children: [
-                      Text(
-                        symbol,
-                        style: const TextStyle(fontSize: 34),
-                      ),
+                      pieceImage,
                       Text(entry.value),
                     ],
                   ),
@@ -3815,18 +3863,14 @@ void showInvitationDialog() {
             ? const Color(0xFFB7C7C4)
             : const Color(0xFF526C70);
 
-    String symbol = '';
+    final pieceType = piece?['type']?.toString() ?? '';
+    final pieceColor = piece?['color']?.toString() ?? '';
 
     final isAnimatingDestination = moveAnimation != null &&
         moveAnimation!['toRow'] == row &&
         moveAnimation!['toCol'] == col;
 
-    if (isVisible && piece != null && !isAnimatingDestination) {
-      symbol = symbols['${piece['color']}_${piece['type']}'] ?? '';
-    }
 
-    final isWhitePiece =
-        piece != null && piece['color'] == 'white';
 
     final canDrag = !currentGameReadOnly &&
         isVisible &&
@@ -3949,10 +3993,8 @@ void showInvitationDialog() {
                     builder: (context, child) {
                       final opacity = 0.35 + moveHintController.value * 0.65;
                       final plannedPiece = plannedPremove!['piece'] as Map?;
-                      final plannedSymbol = plannedPiece == null
-                          ? ''
-                          : symbols['${plannedPiece['color']}_${plannedPiece['type']}'] ?? '';
-                      final white = plannedPiece?['color'] == 'white';
+                      final plannedColor = plannedPiece?['color']?.toString() ?? '';
+                      final plannedType = plannedPiece?['type']?.toString() ?? '';
                       return DecoratedBox(
                         decoration: BoxDecoration(
                           border: Border.all(
@@ -3964,22 +4006,9 @@ void showInvitationDialog() {
                         child: Center(
                           child: Opacity(
                             opacity: opacity,
-                            child: Transform.translate(
-                              offset: const Offset(0, 4),
-                              child: FittedBox(
-                                child: Text(
-                                  plannedSymbol,
-                                  style: TextStyle(
-                                    fontSize: 62,
-                                    color: white
-                                        ? const Color(0xFFF9F7EC)
-                                        : const Color(0xFF171B20),
-                                    shadows: const [
-                                      Shadow(color: Colors.black54, blurRadius: 3),
-                                    ],
-                                  ),
-                                ),
-                              ),
+                            child: buildPieceImage(
+                              plannedColor,
+                              plannedType,
                             ),
                           ),
                         ),
@@ -4001,29 +4030,12 @@ void showInvitationDialog() {
                   ),
                 );
               },
-              child: symbol.isNotEmpty
+              child: isVisible && piece != null && !isAnimatingDestination
                   ? Center(
-                      key: ValueKey(symbol),
-                      child: FittedBox(
-                        child: Transform.translate(
-                          offset: const Offset(0, 4),
-                          child: Text(
-                            symbol,
-                            style: TextStyle(
-                              fontSize: 62,
-                              color: isWhitePiece
-                                  ? const Color(0xFFF9F7EC)
-                                  : const Color(0xFF171B20),
-                              shadows: const [
-                                Shadow(
-                                  color: Colors.black54,
-                                  blurRadius: 2,
-                                  offset: Offset(1, 2),
-                                ),
-                              ],
-                            ),
-                          ),
-                        ),
+                      key: ValueKey('${pieceColor}_${pieceType}'),
+                      child: Padding(
+                        padding: const EdgeInsets.all(2),
+                        child: buildPieceImage(pieceColor, pieceType),
                       ),
                     )
                   : const SizedBox.shrink(
@@ -4073,22 +4085,7 @@ void showInvitationDialog() {
             child: SizedBox(
               width: 68,
               height: 68,
-              child: Center(
-                child: Transform.translate(
-                  offset: const Offset(0, 4),
-                  child: FittedBox(
-                    child: Text(
-                      symbol,
-                      style: TextStyle(
-                        fontSize: 68,
-                        color: isWhitePiece
-                            ? const Color(0xFFF9F7EC)
-                            : const Color(0xFF171B20),
-                      ),
-                    ),
-                  ),
-                ),
-              ),
+              child: buildPieceImage(pieceColor, pieceType, size: 64),
             ),
           ),
           childWhenDragging: Opacity(
@@ -4169,10 +4166,8 @@ void showInvitationDialog() {
               playerColor == 'black' ? 7 - toCol : toCol;
 
           final piece = animation?['piece'] as Map?;
-          final animatedSymbol = piece == null
-              ? ''
-              : symbols['${piece['color']}_${piece['type']}'] ?? '';
-          final isWhiteAnimatedPiece = piece?['color'] == 'white';
+          final animatedColor = piece?['color']?.toString() ?? '';
+          final animatedType = piece?['type']?.toString() ?? '';
 
           return Stack(
             clipBehavior: Clip.hardEdge,
@@ -4202,7 +4197,7 @@ void showInvitationDialog() {
                   },
                 ),
               ),
-              if (animation != null && animatedSymbol.isNotEmpty)
+              if (animation != null && animatedType.isNotEmpty)
                 TweenAnimationBuilder<Offset>(
                   key: ValueKey(animation['id']),
                   tween: Tween<Offset>(
@@ -4238,21 +4233,10 @@ void showInvitationDialog() {
                         child: FittedBox(
                           child: Transform.translate(
                             offset: const Offset(0, 4),
-                            child: Text(
-                              animatedSymbol,
-                              style: TextStyle(
-                                fontSize: 62,
-                                color: isWhiteAnimatedPiece
-                                    ? const Color(0xFFF9F7EC)
-                                    : const Color(0xFF171B20),
-                                shadows: const [
-                                  Shadow(
-                                    color: Colors.black54,
-                                    blurRadius: 2,
-                                    offset: Offset(1, 2),
-                                  ),
-                                ],
-                              ),
+                            child: buildPieceImage(
+                              animatedColor,
+                              animatedType,
+                              size: 62,
                             ),
                           ),
                         ),
@@ -4331,8 +4315,11 @@ void showInvitationDialog() {
                   for (final group in groups) ...[
                     Builder(
                       builder: (context) {
-                        final symbol =
-                            symbols['${capturedColor}_${group.key}'] ?? '';
+                        final capturedImage = buildPieceImage(
+                          capturedColor,
+                          group.key,
+                          size: 21,
+                        );
                         const pieceHeight = 24.0;
                         const overlap = 16.8; // Перекрытие 30% высоты фигуры.
                         final stackHeight =
