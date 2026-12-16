@@ -150,19 +150,53 @@ async function runTests(): Promise<void> {
       "blitz",
       5
     );
+    assert(
+      makeMove(captureGame.state, { row: 6, col: 4 }, { row: 4, col: 4 }) &&
+      makeMove(captureGame.state, { row: 1, col: 4 }, { row: 3, col: 4 }),
+      "Оба игрока сделали первый ход перед проверкой захвата короля"
+    );
+    await activateManagedGame(captureGame.id);
     captureGame.state.board = Array.from({ length: 8 }, () => Array(8).fill(null));
     captureGame.state.board[1][0] = { type: "rook", color: "white" };
     captureGame.state.board[0][0] = { type: "king", color: "black" };
     captureGame.state.currentTurn = "white";
+    const captureHistoryLength = captureGame.state.history.length;
     assert(
       makeMove(captureGame.state, { row: 1, col: 0 }, { row: 0, col: 0 }),
       "Белая ладья захватывает чёрного короля в тестовой позиции"
     );
-    await setManagedGameDrawOffer(captureGame.id, "black");
-    await completeManagedGame(captureGame.id, "king_captured");
     assert(
-      getManagedGame(captureGame.id)?.drawOfferBy === null,
+      captureGame.state.winner === "white" &&
+      captureGame.state.history.length === captureHistoryLength + 1 &&
+      captureGame.state.history.at(-1)?.move?.capturedPiece?.type === "king",
+      "Захват короля записывает победителя и взятую фигуру в историю"
+    );
+    await setManagedGameDrawOffer(captureGame.id, "black");
+    await import("./gameManager").then(({ advanceManagedGameClock }) =>
+      advanceManagedGameClock(captureGame.id, "white", Date.now() + 1000)
+    );
+    await completeManagedGame(captureGame.id, "king_captured");
+    const completedCapture = getManagedGame(captureGame.id);
+    assert(
+      completedCapture?.state.winner === "white" &&
+      completedCapture?.completionReason === "king_captured" &&
+      completedCapture.completedAt !== null,
+      "Победитель и причина завершения при захвате короля сохраняются"
+    );
+    assert(
+      completedCapture?.turnStartedAt === null &&
+      getManagedGameClock(captureGame.id)?.isRunning === false,
+      "Игровые часы останавливаются после захвата короля"
+    );
+    assert(
+      completedCapture?.drawOfferBy === null,
       "Предложение ничьей очищается при захвате короля"
+    );
+    const completedHistoryLength = captureGame.state.history.length;
+    assert(
+      !makeMove(captureGame.state, { row: 1, col: 0 }, { row: 0, col: 1 }) &&
+      captureGame.state.history.length === completedHistoryLength,
+      "После захвата короля новые ходы не принимаются"
     );
 
     const timeoutGame = await createManagedGame(
