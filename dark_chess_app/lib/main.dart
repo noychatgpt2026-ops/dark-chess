@@ -1235,6 +1235,7 @@ class _ChessHomePageState extends State<ChessHomePage>
             final previousHistoryLength = historyLength;
             final previousDrawOfferBy = drawOfferBy;
             final previousBoard = copyBoard(liveBoard);
+            final hadOptimisticMove = movePending;
             final incomingGameId = message['gameId']?.toString();
 
             // Сервер может прислать обновление другой партии.
@@ -1305,10 +1306,12 @@ class _ChessHomePageState extends State<ChessHomePage>
             }
 
             if (!isReviewing &&
+                !hadOptimisticMove &&
                 previousGameId == incomingGameId &&
                 historyLength == previousHistoryLength + 1) {
               moveAnimation = findMoveAnimation(previousBoard, nextBoard);
             } else {
+              // Наш ход уже был показан локально — не проигрываем его второй раз.
               moveAnimation = null;
             }
 
@@ -1517,6 +1520,12 @@ class _ChessHomePageState extends State<ChessHomePage>
             if (message['action'] == 'move') {
               movePending = false;
               promotionPending = false;
+              // Сервер отклонил ход: возвращаем последнюю подтверждённую позицию.
+              board = copyBoard(liveBoard);
+              visible = copyVisibility(liveVisible);
+              shownTurn = currentTurn;
+              shownWinner = winner;
+              moveAnimation = null;
             }
             authSubmitting = false;
             if (!isAuthenticated) authReady = true;
@@ -1622,6 +1631,61 @@ class _ChessHomePageState extends State<ChessHomePage>
         return Map<String, dynamic>.from(piece as Map);
       }).toList();
     }).toList();
+  }
+
+  List<List<dynamic>>? buildOptimisticMoveBoard(
+    List<List<dynamic>> source,
+    int fromRow,
+    int fromCol,
+    int toRow,
+    int toCol, {
+    String? promotion,
+  }) {
+    if (fromRow < 0 || fromRow > 7 || fromCol < 0 || fromCol > 7 ||
+        toRow < 0 || toRow > 7 || toCol < 0 || toCol > 7) {
+      return null;
+    }
+
+    final movingPiece = source[fromRow][fromCol];
+    if (movingPiece is! Map) return null;
+
+    final next = copyBoard(source);
+    final piece = Map<String, dynamic>.from(movingPiece);
+    final pieceType = piece['type']?.toString();
+    final pieceColor = piece['color']?.toString();
+
+    // Взятие на проходе: убираем пешку, оказавшуюся рядом с целевой клеткой.
+    if (pieceType == 'pawn' &&
+        fromCol != toCol &&
+        next[toRow][toCol] == null) {
+      final adjacentPiece = next[fromRow][toCol];
+      if (adjacentPiece is Map &&
+          adjacentPiece['type'] == 'pawn' &&
+          adjacentPiece['color'] != pieceColor) {
+        next[fromRow][toCol] = null;
+      }
+    }
+
+    next[fromRow][fromCol] = null;
+    if (promotion != null && pieceType == 'pawn') {
+      piece['type'] = promotion;
+    }
+    next[toRow][toCol] = piece;
+
+    // При рокировке одновременно перемещаем ладью.
+    if (pieceType == 'king' && fromRow == toRow &&
+        (toCol - fromCol).abs() == 2) {
+      final rookFromCol = toCol > fromCol ? 7 : 0;
+      final rookToCol = toCol > fromCol ? toCol - 1 : toCol + 1;
+      final rook = next[fromRow][rookFromCol];
+      if (rook is Map && rook['type'] == 'rook' &&
+          rook['color'] == pieceColor) {
+        next[fromRow][rookFromCol] = null;
+        next[fromRow][rookToCol] = Map<String, dynamic>.from(rook);
+      }
+    }
+
+    return next;
   }
 
   List<List<bool>> copyVisibility(List<List<bool>> source) {
@@ -3002,12 +3066,27 @@ void showInvitationDialog() {
       return;
     }
 
+    final optimisticBoard = buildOptimisticMoveBoard(
+      board,
+      fromRow,
+      fromCol,
+      toRow,
+      toCol,
+      promotion: promotion,
+    );
+
     setState(() {
       movePending = true;
       selectedRow = null;
       selectedCol = null;
       highlightedSquares.clear();
       errorMessage = '';
+      // Показываем ход сразу, не ожидая сетевого ответа.
+      // liveBoard остаётся подтверждённой сервером позицией.
+      if (optimisticBoard != null) {
+        board = optimisticBoard;
+        moveAnimation = null;
+      }
     });
 
     try {
@@ -3834,7 +3913,7 @@ void showInvitationDialog() {
                       displayToRow * cellHeight,
                     ),
                   ),
-                  duration: const Duration(milliseconds: 260),
+                  duration: const Duration(milliseconds: 180),
                   curve: Curves.easeInOutCubic,
                   onEnd: () {
                     if (!mounted ||
