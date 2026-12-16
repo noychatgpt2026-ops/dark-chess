@@ -190,8 +190,6 @@ class _ChessHomePageState extends State<ChessHomePage>
   DateTime? clockReceivedAt;
   Timer? clockRefreshTimer;
   Timer? countdownUiTimer;
-  int? draftRemainingMs;
-  DateTime? draftCountdownReceivedAt;
   final ValueNotifier<int> clockUiTick = ValueNotifier<int>(0);
   int lastHistoryRequestLength = -1;
   String? lastHistoryGameId;
@@ -253,52 +251,6 @@ class _ChessHomePageState extends State<ChessHomePage>
   }
 
   bool get hasSelectedGame => currentGameId != null;
-
-  // В истории есть начальная позиция, поэтому 5 записей означают
-  // четыре сделанных хода — по два каждым игроком.
-  bool get canCancelCurrentDraftGame =>
-      currentGameId != null &&
-      winner == null &&
-      historyLength >= 1 &&
-      historyLength < 5;
-
-  Future<void> confirmCancelCurrentGame() async {
-    final gameId = currentGameId;
-    if (gameId == null || !canCancelCurrentDraftGame) return;
-
-    final confirmed = await showDialog<bool>(
-      context: context,
-      builder: (dialogContext) => AlertDialog(
-        backgroundColor: const Color(0xFF1B242E),
-        title: const Text('Отменить партию?'),
-        content: const Text(
-          'Черновая партия будет удалена у обоих игроков. '
-          'Рейтинг и статистика не изменятся.',
-        ),
-        actions: [
-          TextButton(
-            onPressed: () => Navigator.pop(dialogContext, false),
-            child: const Text('Не отменять'),
-          ),
-          ElevatedButton(
-            style: ElevatedButton.styleFrom(
-              backgroundColor: Colors.red.shade800,
-              foregroundColor: Colors.white,
-            ),
-            onPressed: () => Navigator.pop(dialogContext, true),
-            child: const Text('Отменить партию'),
-          ),
-        ],
-      ),
-    );
-
-    if (!mounted || confirmed != true || currentGameId != gameId) return;
-
-    sendMessage({
-      'type': 'cancel_game',
-      'gameId': gameId,
-    });
-  }
 
   List<Map<String, dynamic>> get activeMyGames => myGames.where((game) {
         return game['winner'] == null && game['completedAt'] == null;
@@ -400,7 +352,7 @@ class _ChessHomePageState extends State<ChessHomePage>
     );
 
     countdownUiTimer = Timer.periodic(const Duration(seconds: 1), (_) {
-      if (mounted && (draftRemainingMs != null || publicRequests.isNotEmpty || myPublicRequests.isNotEmpty)) {
+      if (mounted && (publicRequests.isNotEmpty || myPublicRequests.isNotEmpty)) {
         setState(() {});
       }
     });
@@ -415,14 +367,6 @@ class _ChessHomePageState extends State<ChessHomePage>
         if (mounted) handleMessage(jsonEncode(initialMessage));
       });
     }
-  }
-
-  int? get currentDraftRemainingMs {
-    final received = draftRemainingMs;
-    final receivedAt = draftCountdownReceivedAt;
-    if (received == null || receivedAt == null) return null;
-    final elapsed = currentTime.difference(receivedAt).inMilliseconds;
-    return (received - elapsed).clamp(0, 1 << 62).toInt();
   }
 
   int requestRemainingMs(Map<String, dynamic> request) {
@@ -446,57 +390,6 @@ class _ChessHomePageState extends State<ChessHomePage>
     final minutes = seconds ~/ 60;
     final rest = seconds % 60;
     return '${minutes.toString().padLeft(2, '0')}:${rest.toString().padLeft(2, '0')}';
-  }
-
-  Widget buildDraftCountdown() {
-    final remaining = currentDraftRemainingMs;
-    if (remaining == null || gameIsActive || gameCompleted) return const SizedBox.shrink();
-    final correspondence = currentGameMode == 'correspondence';
-    return Container(
-      width: double.infinity,
-      margin: const EdgeInsets.only(bottom: 8),
-      padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
-      decoration: BoxDecoration(
-        color: const Color(0xFF3B3020),
-        borderRadius: BorderRadius.circular(7),
-        border: Border.all(color: const Color(0xFF9A773C)),
-      ),
-      child: Row(
-        children: [
-          const Icon(Icons.hourglass_bottom, size: 18, color: Color(0xFFFFD180)),
-          const SizedBox(width: 8),
-          const Expanded(child: Text('Черновик · до удаления', style: TextStyle(color: Colors.white70))),
-          Text(formatRequestRemaining(remaining, correspondence: correspondence),
-            style: const TextStyle(fontWeight: FontWeight.bold, color: Color(0xFFFFD180))),
-        ],
-      ),
-    );
-  }
-
-  void pauseClockDisplay() {
-    if (!clockDataReceived || !clockIsRunning) return;
-
-    whiteTimeRemainingMs = clockRemainingFor('white');
-    blackTimeRemainingMs = clockRemainingFor('black');
-    clockIsRunning = false;
-    clockReceivedAt = null;
-    clockUiTick.value++;
-  }
-
-  void applyClock(dynamic rawClock) {
-    if (rawClock is! Map) return;
-
-    whiteTimeRemainingMs =
-        (rawClock['whiteTimeRemainingMs'] as num?)?.toInt() ?? 0;
-    blackTimeRemainingMs =
-        (rawClock['blackTimeRemainingMs'] as num?)?.toInt() ?? 0;
-    clockTurn = rawClock['currentTurn']?.toString() ?? currentTurn;
-    clockIsRunning = rawClock['isRunning'] == true;
-    // Интерполяция начинается в момент получения снимка часов.
-    // Сервер остаётся единственным источником истины для флага.
-    clockReceivedAt = currentTime;
-    clockDataReceived = true;
-    clockUiTick.value++;
   }
 
   int clockRemainingFor(String color) {
@@ -791,8 +684,6 @@ class _ChessHomePageState extends State<ChessHomePage>
       clockDataReceived = false;
       clockTurn = 'white';
       clockReceivedAt = null;
-      draftRemainingMs = null;
-      draftCountdownReceivedAt = null;
 
       liveBoard = List.generate(
         8,
@@ -1040,14 +931,14 @@ class _ChessHomePageState extends State<ChessHomePage>
 
   break;
 
-          case 'game_cancelled':
-            final cancelledGameId = message['gameId']?.toString();
+          case 'game_discarded':
+            final discardedGameId = message['gameId']?.toString();
 
             if (cancelledGameId == null || cancelledGameId.isEmpty) {
               break;
             }
 
-            // Удаляем отменённую черновую партию из локального списка.
+            // Удаляем несостоявшуюся партию из локального списка.
             myGames.removeWhere(
               (game) => game['gameId']?.toString() == cancelledGameId,
             );
@@ -1095,8 +986,8 @@ class _ChessHomePageState extends State<ChessHomePage>
             }
 
             errorMessage = message['message']?.toString() ??
-                'Черновая партия отменена.';
-            connectionStatus = 'Партия отменена';
+                'Партия не состоялась.';
+            connectionStatus = 'Партия удалена';
             break;
 
           case 'premove_set':
@@ -1164,9 +1055,6 @@ class _ChessHomePageState extends State<ChessHomePage>
             winner = message['winner']?.toString();
             gameCompleted = message['completedAt'] != null;
             gameIsActive = message['isActive'] == true;
-            final incomingDraftRemaining = (message['draftRemainingMs'] as num?)?.toInt();
-            draftRemainingMs = incomingDraftRemaining;
-            draftCountdownReceivedAt = incomingDraftRemaining == null ? null : currentTime;
             currentGameReadOnly = message['readOnly'] == true;
             currentGameChatAllowed = message['chatAllowed'] == true;
             completionReason = message['completionReason']?.toString();
@@ -4178,7 +4066,7 @@ void showInvitationDialog() {
 
   Future<void> confirmResign() async {
     final gameId = currentGameId;
-    if (gameId == null || !gameIsActive || gameCompleted) return;
+    if (gameId == null || gameCompleted) return;
 
     final confirmed = await showDialog<bool>(
       context: context,
@@ -4186,8 +4074,9 @@ void showInvitationDialog() {
         backgroundColor: const Color(0xFF1B242E),
         title: const Text('Сдаться?'),
         content: const Text(
-          'Партия будет завершена, а победа присуждена сопернику. '
-          'Изменение рейтинга будет рассчитано автоматически.',
+          'Если каждый игрок ещё не сделал по два хода, партия будет удалена '
+          'без записи в историю. После этого порога результат сохранится, '
+          'а победа будет присуждена сопернику.',
         ),
         actions: [
           TextButton(
@@ -4269,13 +4158,37 @@ void showInvitationDialog() {
     }
 
     if (!gameIsActive) {
-      if (errorMessage.isEmpty) return const SizedBox.shrink();
-      return Padding(
-        padding: const EdgeInsets.only(top: 8),
-        child: Text(
-          errorMessage,
-          textAlign: TextAlign.center,
-          style: const TextStyle(color: Colors.orangeAccent, fontSize: 12),
+      return SizedBox(
+        width: width,
+        child: Column(
+          children: [
+            const Text(
+              'Игровые часы начнут отсчёт после первого хода каждого игрока.',
+              textAlign: TextAlign.center,
+              style: TextStyle(color: Colors.white60, fontSize: 12),
+            ),
+            const SizedBox(height: 8),
+            SizedBox(
+              width: double.infinity,
+              child: OutlinedButton.icon(
+                onPressed: confirmResign,
+                icon: const Icon(Icons.flag_outlined),
+                label: const Text('Сдаться'),
+                style: OutlinedButton.styleFrom(
+                  foregroundColor: Colors.redAccent,
+                  side: const BorderSide(color: Colors.redAccent),
+                ),
+              ),
+            ),
+            if (errorMessage.isNotEmpty) ...[
+              const SizedBox(height: 8),
+              Text(
+                errorMessage,
+                textAlign: TextAlign.center,
+                style: const TextStyle(color: Colors.orangeAccent, fontSize: 12),
+              ),
+            ],
+          ],
         ),
       );
     }
@@ -4445,26 +4358,7 @@ void showInvitationDialog() {
             ],
           ),
         ),
-        if (canCancelCurrentDraftGame) ...[
-          const SizedBox(height: 10),
-          SizedBox(
-            width: boardSize,
-            child: OutlinedButton.icon(
-              onPressed: confirmCancelCurrentGame,
-              icon: const Icon(Icons.delete_outline),
-              label: const Text('Отменить черновую партию'),
-              style: OutlinedButton.styleFrom(
-                foregroundColor: Colors.redAccent,
-                side: const BorderSide(color: Colors.redAccent),
-                padding: const EdgeInsets.symmetric(vertical: 11),
-              ),
-            ),
-          ),
-        ],
         const SizedBox(height: 10),
-
-
-        buildDraftCountdown(),
         // Сверху всегда противник; часы соответствуют его цвету.
         SizedBox(
           width: boardSize,
