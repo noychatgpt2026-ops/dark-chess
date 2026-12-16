@@ -2016,9 +2016,6 @@ if (message.type === "cancel_public_request") {
               }
 
               removeGameConnections(discardedGameId);
-              for (const [connectedUserId, onlineUser] of onlineUsers) {
-                await sendGameTables(onlineUser.socket, connectedUserId);
-              }
               await broadcastOnlinePlayers();
               return;
             }
