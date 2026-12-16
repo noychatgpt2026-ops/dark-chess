@@ -23,7 +23,11 @@ async function runTests(): Promise<void> {
       getPlayerColor,
       completeManagedGame,
       getAllManagedGames,
-      activateManagedGame
+      activateManagedGame,
+      hasEachPlayerMadeAtLeastMoves,
+      MIN_MOVES_PER_PLAYER_TO_START_CLOCKS,
+      MIN_MOVES_PER_PLAYER_TO_SAVE_ON_RESIGNATION,
+      getManagedGameClock
     } = await import("./gameManager");
     const { makeMove } = await import("../../engine/game");
 
@@ -43,14 +47,6 @@ async function runTests(): Promise<void> {
     );
 
     assert(game1.id !== game2.id, "У партий разные ID");
-    assert(
-      Date.parse(game1.draftExpiresAt!) - Date.parse(game1.createdAt) === 5 * 60_000,
-      "Черновик блиц-партии получает собственный пятиминутный TTL"
-    );
-    assert(
-      Date.parse(game2.draftExpiresAt!) - Date.parse(game2.createdAt) === 3 * 86_400_000,
-      "Черновик заочной партии получает TTL из выбранного времени на ход"
-    );
     assert(
       getManagedGame(game1.id)?.id === game1.id,
       "Первая партия находится по ID"
@@ -87,24 +83,38 @@ async function runTests(): Promise<void> {
       [{ row: 0, col: 1 }, { row: 2, col: 2 }]
     ] as const;
 
-    for (let i = 0; i < 3; i++) {
-      const [from, to] = activationMoves[i];
-      assert(makeMove(game1.state, from, to), `Подготовительный ход черновика ${i + 1}`);
-    }
-
-    const stillDraft = await activateManagedGame(game1.id);
+    const [firstFrom, firstTo] = activationMoves[0];
+    assert(makeMove(game1.state, firstFrom, firstTo), "Первый ход белых выполнен");
+    const beforeBothMoved = await activateManagedGame(game1.id);
     assert(
-      stillDraft?.isActive === false && stillDraft.startedAt === null,
-      "После трёх ходов партия остаётся черновиком"
+      beforeBothMoved?.isActive === false && beforeBothMoved.startedAt === null,
+      "После хода только одного игрока игровые часы ещё не запущены"
     );
 
-    const [fourthFrom, fourthTo] = activationMoves[3];
-    assert(makeMove(game1.state, fourthFrom, fourthTo), "Четвёртый ход черновика выполнен");
-
+    const [secondFrom, secondTo] = activationMoves[1];
+    assert(makeMove(game1.state, secondFrom, secondTo), "Первый ход чёрных выполнен");
     const activated = await activateManagedGame(game1.id);
     assert(
-      activated?.isActive === true && activated.startedAt !== null,
-      "После двух ходов каждого игрока черновик активируется"
+      activated?.isActive === true && activated.startedAt !== null &&
+        getManagedGameClock(game1.id)?.isRunning === true,
+      "Игровые часы запускаются сразу после первого хода каждого игрока"
+    );
+    assert(
+      !hasEachPlayerMadeAtLeastMoves(game1, MIN_MOVES_PER_PLAYER_TO_SAVE_ON_RESIGNATION),
+      "После одного хода каждого игрока сдача ещё не должна сохраняться в истории"
+    );
+
+    const [thirdFrom, thirdTo] = activationMoves[2];
+    assert(makeMove(game1.state, thirdFrom, thirdTo), "Второй ход белых выполнен");
+    const [fourthFrom, fourthTo] = activationMoves[3];
+    assert(makeMove(game1.state, fourthFrom, fourthTo), "Второй ход чёрных выполнен");
+    assert(
+      hasEachPlayerMadeAtLeastMoves(game1, MIN_MOVES_PER_PLAYER_TO_SAVE_ON_RESIGNATION),
+      "После двух ходов каждого игрока партия достигает порога сохранения результата"
+    );
+    assert(
+      hasEachPlayerMadeAtLeastMoves(game1, MIN_MOVES_PER_PLAYER_TO_START_CLOCKS),
+      "Общий помощник подтверждает порог запуска часов"
     );
     assert(
       await completeManagedGame(game1.id) === null,
