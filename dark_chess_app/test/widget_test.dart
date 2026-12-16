@@ -368,7 +368,15 @@ void main() {
     expect((tester.widget<Container>(source).decoration as BoxDecoration)
         .border, isNotNull);
     expect(
-      find.descendant(of: destination, matching: find.byType(DecoratedBox)),
+      find.descendant(
+        of: destination,
+        matching: find.byWidgetPredicate(
+          (widget) =>
+              widget is DecoratedBox &&
+              widget.decoration is BoxDecoration &&
+              (widget.decoration as BoxDecoration).border != null,
+        ),
+      ),
       findsOneWidget,
     );
 
