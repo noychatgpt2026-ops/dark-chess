@@ -201,3 +201,26 @@ export async function changeNickname(
     })
   );
 }
+
+
+export async function changeAvatar(
+  userId: string,
+  avatar: string | null
+): Promise<{ success: boolean; message: string; profile?: Profile }> {
+  return withMutationLock(() =>
+    withFileLock(profilesFile, async () => {
+      const profiles = await loadProfiles();
+      const profile = profiles.find(item => item.userId === userId);
+      if (!profile) {
+        return { success: false, message: "Профиль не найден." };
+      }
+      profile.avatar = avatar;
+      await saveProfiles(profiles);
+      return {
+        success: true,
+        message: "Аватар обновлён.",
+        profile
+      };
+    })
+  );
+}
