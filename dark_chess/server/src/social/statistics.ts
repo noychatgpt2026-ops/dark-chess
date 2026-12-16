@@ -239,7 +239,7 @@ export async function recordHeadToHeadResult(
     const whiteScore = winner === "white" ? 1 : winner === "black" ? 0 : 0.5;
     const calculatedWhiteChange = Math.round(32 * (whiteScore - expectedWhite));
     const whiteChange = Math.max(0, whiteRating + calculatedWhiteChange) - whiteRating;
-    const blackChange = -whiteChange;
+    const blackChange = Math.max(0, blackRating - whiteChange) - blackRating;
 
     const apply = (
       stats: PlayerStatistics,
