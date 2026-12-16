@@ -1218,6 +1218,7 @@ wss.on("connection", (socket) => {
       invitationId?: unknown;
       accept?: unknown;
 requestId?: unknown;
+      offerId?: unknown;
       text?: unknown;
     };
 
