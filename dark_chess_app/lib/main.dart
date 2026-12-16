@@ -1233,6 +1233,7 @@ class _ChessHomePageState extends State<ChessHomePage>
           case 'game_state':
             final previousGameId = currentGameId;
             final previousHistoryLength = historyLength;
+            final previousDrawOfferBy = drawOfferBy;
             final previousBoard = copyBoard(liveBoard);
             final incomingGameId = message['gameId']?.toString();
 
@@ -1265,6 +1266,11 @@ class _ChessHomePageState extends State<ChessHomePage>
             currentGameChatAllowed = message['chatAllowed'] == true;
             completionReason = message['completionReason']?.toString();
             drawOfferBy = message['drawOfferBy']?.toString();
+            if (previousDrawOfferBy != drawOfferBy &&
+                (errorMessage == 'Соперник отклонил предложение ничьей.' ||
+                    errorMessage == 'Предложение ничьей истекло после хода соперника.')) {
+              errorMessage = '';
+            }
             historyLength = (message['historyLength'] as num?)?.toInt() ?? 0;
             movePending = false;
             promotionPending = false;
@@ -1494,11 +1500,15 @@ class _ChessHomePageState extends State<ChessHomePage>
             break;
 
           case 'draw_offer_declined':
-            errorMessage = 'Соперник отклонил предложение ничьей.';
+            if (message['gameId']?.toString() == currentGameId) {
+              errorMessage = 'Соперник отклонил предложение ничьей.';
+            }
             break;
 
           case 'draw_offer_expired':
-            errorMessage = 'Предложение ничьей истекло после хода соперника.';
+            if (message['gameId']?.toString() == currentGameId) {
+              errorMessage = 'Предложение ничьей истекло после хода соперника.';
+            }
             break;
 
           case 'error':
