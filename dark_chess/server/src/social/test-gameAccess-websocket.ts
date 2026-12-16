@@ -200,6 +200,7 @@ async function run(): Promise<void> {
   let white: TestClient | null = null;
   let black: TestClient | null = null;
   let spectator: TestClient | null = null;
+  let duplicateWhiteSession: TestClient | null = null;
   let earlyWhite: TestClient | null = null;
   let earlyBlack: TestClient | null = null;
 
@@ -245,6 +246,24 @@ async function run(): Promise<void> {
       "request owner's initial game state"
     );
     assert(!!gameId, "Два авторизованных игрока подключились к одной партии");
+
+    // Второе соединение пытается войти под тем же аккаунтом белых,
+    // пока первая сессия остаётся активной.
+    duplicateWhiteSession = await createClient(url);
+    duplicateWhiteSession.send({
+      type: "login",
+      login: white.login,
+      password: white.password
+    });
+    const duplicateSessionDenied = await duplicateWhiteSession.waitFor(
+      message => message.type === "error" &&
+        message.message === "Этот аккаунт уже подключён.",
+      "second connection for an already connected player is rejected"
+    );
+    assert(
+      duplicateSessionDenied.message === "Этот аккаунт уже подключён.",
+      "Сервер запрещает второе одновременное соединение того же аккаунта"
+    );
 
     // Посторонний аккаунт пытается отправить ход в активную партию,
     // указав её gameId напрямую. Сервер не должен доверять этому полю.
@@ -671,6 +690,7 @@ async function run(): Promise<void> {
     console.log("\nВсе WebSocket integration tests доступа, сдачи и чата пройдены.");
   } finally {
     await closeClient(earlyBlack);
+    await closeClient(duplicateWhiteSession);
     await closeClient(earlyWhite);
     await closeClient(spectator);
     await closeClient(black);
