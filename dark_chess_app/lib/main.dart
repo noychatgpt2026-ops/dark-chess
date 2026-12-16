@@ -757,6 +757,8 @@ class _ChessHomePageState extends State<ChessHomePage>
     if (gameId == currentGameId) return;
 
     setState(() {
+      showHistoryPage = false;
+      showLeaderboardPage = false;
       currentGameId = gameId;
       currentGameMode = null;
       currentGameReadOnly = false;
