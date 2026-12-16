@@ -5309,6 +5309,13 @@ void showInvitationDialog() {
               // В завершённой партии показываем итоговый результат,
               // а не результат выбранной исторической позиции.
               final resultWinner = gameCompleted ? winner : shownWinner;
+              final resultWinnerNickname = resultWinner == null
+                  ? null
+                  : resultWinner == playerColor
+                      ? (currentUserNickname ?? 'Вы')
+                      : opponentName;
+              final resultColorLabel =
+                  resultWinner == 'white' ? 'белые' : 'чёрные';
               return Container(
                 width: boardSize,
                 margin: const EdgeInsets.only(bottom: 8),
@@ -5341,7 +5348,7 @@ void showInvitationDialog() {
                       child: Text(
                         resultWinner == null
                             ? 'Ничья'
-                            : 'Победили: ${getPlayerName(resultWinner)}',
+                            : 'Победитель: $resultWinnerNickname ($resultColorLabel)',
                         style: const TextStyle(
                           fontSize: 16,
                           fontWeight: FontWeight.w800,
