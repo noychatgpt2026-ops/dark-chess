@@ -1725,8 +1725,8 @@ class _ChessHomePageState extends State<ChessHomePage>
 
                     return Tooltip(
                       message:
-                          'Дата: ${formatDate(playedAt)}\\n'
-                          'Время: ${formatTime(playedAt)}\\n'
+                          'Дата: ${formatDate(playedAt)}\n'
+                          'Время: ${formatTime(playedAt)}\n'
                           'Противник: ${opponentForGame(gameId)}',
                       child: InkWell(
                         onTap: gameId.isEmpty
