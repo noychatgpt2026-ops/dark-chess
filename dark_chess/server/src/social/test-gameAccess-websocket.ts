@@ -584,6 +584,34 @@ async function run(): Promise<void> {
       "early resignation request owner state"
     );
 
+    earlyWhite.send({
+      type: "move",
+      from: { row: 6, col: 4 },
+      to: { row: 4, col: 4 }
+    });
+    await earlyWhite.waitFor(
+      message => message.type === "game_state" &&
+        message.gameId === earlyGameId &&
+        message.historyLength >= 2,
+      "first move before early resignation"
+    );
+    earlyBlack.send({
+      type: "move",
+      from: { row: 1, col: 4 },
+      to: { row: 3, col: 4 }
+    });
+    const earlyActiveState = await earlyBlack.waitFor(
+      message => message.type === "game_state" &&
+        message.gameId === earlyGameId &&
+        message.historyLength >= 3,
+      "first move by each player before early resignation"
+    );
+    assert(
+      earlyActiveState.isActive === true &&
+        earlyActiveState.clock?.isRunning === true,
+      "Часы уже запущены после первого хода каждого игрока"
+    );
+
     earlyWhite.send({ type: "resign", gameId: earlyGameId });
     const earlyWhiteDiscard = await earlyWhite.waitFor(
       message => message.type === "game_discarded" &&
