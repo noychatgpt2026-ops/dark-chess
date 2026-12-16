@@ -152,6 +152,21 @@ async function run(): Promise<void> {
     const gameId = blackInitial.gameId as string;
     await white.waitFor(m => m.type === "game_state" && m.gameId === gameId, "white initial game state");
 
+    // Чёрные пытаются сделать ход до первого хода белых.
+    black.send({
+      type: "move",
+      from: { row: 1, col: 4 },
+      to: { row: 3, col: 4 }
+    });
+    const outOfTurnError = await black.waitFor(
+      m => m.type === "error" && m.action === "move",
+      "black move rejected before white's first move"
+    );
+    assert(
+      outOfTurnError.message === "Сейчас ход другого игрока.",
+      "Игрок не может сделать ход до наступления своей очереди"
+    );
+
     const firstMove = {
       type: "move",
       from: { row: 6, col: 4 },
