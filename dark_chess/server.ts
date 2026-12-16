@@ -2543,6 +2543,7 @@ if (message.type === "cancel_public_request") {
       send(socket, {
         type: "error",
         action: "move",
+          gameId: managedGame.id,
         message: "Сейчас ход другого игрока."
       });
       return;
@@ -2572,6 +2573,7 @@ if (message.type === "cancel_public_request") {
         send(socket, {
           type: "error",
           action: "move",
+          gameId: managedGame.id,
           message: "Эта партия уже завершена или больше не существует."
         });
         return;
@@ -2599,6 +2601,7 @@ if (message.type === "cancel_public_request") {
         send(socket, {
           type: "error",
           action: "move",
+          gameId: managedGame.id,
           message: "Эта партия уже завершена."
         });
         return;
@@ -2608,6 +2611,7 @@ if (message.type === "cancel_public_request") {
         send(socket, {
           type: "error",
           action: "move",
+          gameId: managedGame.id,
           message: "Сейчас ход другого игрока."
         });
         return;
@@ -2620,6 +2624,7 @@ if (message.type === "cancel_public_request") {
         send(socket, {
           type: "error",
           action: "move",
+          gameId: managedGame.id,
           message: "Некорректные координаты."
         });
         return;
@@ -2631,6 +2636,7 @@ if (message.type === "cancel_public_request") {
         send(socket, {
           type: "error",
           action: "move",
+          gameId: managedGame.id,
           message: "Нельзя ходить чужой фигурой."
         });
         return;
@@ -2652,6 +2658,7 @@ if (message.type === "cancel_public_request") {
         send(socket, {
           type: "error",
           action: "move",
+          gameId: managedGame.id,
           message: "Недопустимый тип превращения пешки."
         });
         return;
@@ -2670,6 +2677,7 @@ if (message.type === "cancel_public_request") {
         send(socket, {
           type: "error",
           action: "move",
+          gameId: managedGame.id,
           message: "Недопустимый ход."
         });
         return;
