@@ -4340,22 +4340,7 @@ void showInvitationDialog() {
                                     height: pieceHeight,
                                     child: Align(
                                       alignment: Alignment.center,
-                                      child: Text(
-                                        symbol,
-                                        style: TextStyle(
-                                          fontSize: 21,
-                                          color: capturedColor == 'white'
-                                              ? const Color(0xFFF9F7EC)
-                                              : const Color(0xFF171B20),
-                                          shadows: const [
-                                            Shadow(
-                                              color: Colors.black87,
-                                              blurRadius: 2,
-                                              offset: Offset(0, 1),
-                                            ),
-                                          ],
-                                        ),
-                                      ),
+                                      child: capturedImage,
                                     ),
                                   ),
                                 ),
