@@ -124,7 +124,23 @@ async function run(): Promise<void> {
       "blitz",
       5
     );
+    const completedMoves = [
+      [{ row: 6, col: 4 }, { row: 4, col: 4 }],
+      [{ row: 1, col: 4 }, { row: 3, col: 4 }],
+      [{ row: 7, col: 6 }, { row: 5, col: 5 }],
+      [{ row: 0, col: 1 }, { row: 2, col: 2 }]
+    ] as const;
+    for (const [from, to] of completedMoves) {
+      assert(
+        engine.makeMove(completedGame.state, from, to),
+        "Ход завершённой тестовой партии записан"
+      );
+    }
     await manager.activateManagedGame(completedGame.id);
+    assert(
+      completedGame.turnStartedAt !== null,
+      "Часы завершённой тестовой партии были запущены до ничьей"
+    );
     await manager.setManagedGameDrawOffer(completedGame.id, "black");
     const finished = await manager.finishManagedGame(
       completedGame.id,
