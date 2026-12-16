@@ -1,5 +1,6 @@
 import 'dart:async';
 import 'dart:convert';
+import 'package:image_picker/image_picker.dart';
 
 import 'package:material_ui/material_ui.dart';
 import 'package:flutter_secure_storage/flutter_secure_storage.dart';
@@ -652,6 +653,150 @@ class _ChessHomePageState extends State<ChessHomePage>
         errorMessage = 'Не удалось сохранить сессию.';
       });
     }
+  }
+
+  String avatarUrl(String value) {
+    if (value.startsWith('http://') || value.startsWith('https://')) {
+      return value;
+    }
+    final base = Uri.parse(serverAddress);
+    return base.replace(
+      scheme: base.scheme == 'wss' ? 'https' : 'http',
+      path: value,
+      query: null,
+      fragment: null,
+    ).toString();
+  }
+
+  ImageProvider? avatarImageProvider(String? avatar) {
+    if (avatar == null || avatar.isEmpty || avatar.startsWith('preset:')) {
+      return null;
+    }
+    return NetworkImage(avatarUrl(avatar));
+  }
+
+  IconData avatarPresetIcon(String? avatar) {
+    switch (avatar) {
+      case 'preset:knight':
+        return Icons.sports_esports;
+      case 'preset:crown':
+        return Icons.workspace_premium;
+      case 'preset:fox':
+        return Icons.pets;
+      case 'preset:owl':
+        return Icons.visibility;
+      case 'preset:robot':
+        return Icons.smart_toy;
+      case 'preset:dragon':
+        return Icons.whatshot;
+      default:
+        return Icons.person;
+    }
+  }
+
+  Future<void> showAvatarPicker() async {
+    final presets = <String, IconData>{
+      'preset:knight': Icons.sports_esports,
+      'preset:crown': Icons.workspace_premium,
+      'preset:fox': Icons.pets,
+      'preset:owl': Icons.visibility,
+      'preset:robot': Icons.smart_toy,
+      'preset:dragon': Icons.whatshot,
+    };
+
+    await showModalBottomSheet<void>(
+      context: context,
+      backgroundColor: const Color(0xFF1B242E),
+      builder: (sheetContext) => SafeArea(
+        child: Padding(
+          padding: const EdgeInsets.all(18),
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              const Text('Выбор аватара',
+                  style: TextStyle(fontSize: 18, fontWeight: FontWeight.bold)),
+              const SizedBox(height: 16),
+              ListTile(
+                leading: const Icon(Icons.photo_library_outlined),
+                title: const Text('Выбрать из галереи'),
+                onTap: () async {
+                  Navigator.pop(sheetContext);
+                  final picker = ImagePicker();
+                  final file = await picker.pickImage(
+                    source: ImageSource.gallery,
+                    imageQuality: 82,
+                    maxWidth: 512,
+                    maxHeight: 512,
+                  );
+                  if (file == null || !mounted) return;
+                  final bytes = await file.readAsBytes();
+                  if (bytes.length > 512 * 1024) {
+                    ScaffoldMessenger.of(context).showSnackBar(
+                      const SnackBar(
+                        content: Text('Изображение слишком большое. Выберите файл до 512 КБ.'),
+                      ),
+                    );
+                    return;
+                  }
+                  final lowerName = file.name.toLowerCase();
+                  final mime = lowerName.endsWith('.png')
+                      ? 'image/png'
+                      : lowerName.endsWith('.webp')
+                          ? 'image/webp'
+                          : 'image/jpeg';
+                  sendMessage({
+                    'type': 'change_avatar',
+                    'imageBase64': base64Encode(bytes),
+                    'mimeType': mime,
+                  });
+                },
+              ),
+              const Divider(),
+              const Align(
+                alignment: Alignment.centerLeft,
+                child: Text('Готовые аватары',
+                    style: TextStyle(color: Colors.white70)),
+              ),
+              const SizedBox(height: 10),
+              Wrap(
+                alignment: WrapAlignment.center,
+                spacing: 14,
+                runSpacing: 12,
+                children: presets.entries.map((entry) {
+                  return InkWell(
+                    borderRadius: BorderRadius.circular(40),
+                    onTap: () {
+                      Navigator.pop(sheetContext);
+                      sendMessage({
+                        'type': 'change_avatar',
+                        'preset': entry.key,
+                      });
+                    },
+                    child: CircleAvatar(
+                      radius: 27,
+                      backgroundColor: const Color(0xFF285D52),
+                      child: Icon(entry.value, color: Colors.white, size: 27),
+                    ),
+                  );
+                }).toList(),
+              ),
+              const SizedBox(height: 12),
+              TextButton.icon(
+                onPressed: () {
+                  Navigator.pop(sheetContext);
+                  sendMessage({
+                    'type': 'change_avatar',
+                    'preset': 'none',
+                  });
+                },
+                icon: const Icon(Icons.person_outline),
+                label: const Text('Убрать аватар'),
+              ),
+            ],
+          ),
+        ),
+      ),
+    );
   }
 
   void sendMessage(Map<String, dynamic> message) {
@@ -1491,6 +1636,13 @@ class _ChessHomePageState extends State<ChessHomePage>
 
           case 'profile_updated':
             errorMessage = '';
+            if (message['profile'] is Map && publicProfile != null) {
+              publicProfile = {
+                ...publicProfile!,
+                'profile': Map<String, dynamic>.from(message['profile']),
+              };
+            }
+            if (mounted) setState(() {});
             break;
 
           case 'opponent_connection':
@@ -2171,13 +2323,24 @@ class _ChessHomePageState extends State<ChessHomePage>
             backgroundColor: const Color(0xFF1B242E),
             title: Row(
               children: [
-                CircleAvatar(
-                  backgroundImage: profile['avatar'] != null
-                      ? NetworkImage(profile['avatar'].toString())
+                InkWell(
+                  onTap: publicProfileUserId == currentUserId
+                      ? showAvatarPicker
                       : null,
-                  child: profile['avatar'] == null
-                      ? const Icon(Icons.person)
-                      : null,
+                  customBorder: const CircleBorder(),
+                  child: CircleAvatar(
+                    radius: 24,
+                    backgroundColor: const Color(0xFF285D52),
+                    backgroundImage: avatarImageProvider(
+                      profile['avatar']?.toString(),
+                    ),
+                    child: avatarImageProvider(profile['avatar']?.toString()) == null
+                        ? Icon(
+                            avatarPresetIcon(profile['avatar']?.toString()),
+                            color: Colors.white,
+                          )
+                        : null,
+                  ),
                 ),
                 const SizedBox(width: 12),
                 Expanded(
@@ -2875,8 +3038,10 @@ void showInvitationDialog() {
                   SizedBox(width: 30, child: Text('$originalIndex.',
                     style: const TextStyle(color: Colors.white54, fontWeight: FontWeight.bold))),
                   CircleAvatar(
-                    backgroundImage: avatar != null && avatar.startsWith('http') ? NetworkImage(avatar) : null,
-                    child: avatar == null || !avatar.startsWith('http') ? const Icon(Icons.person) : null,
+                    backgroundImage: avatarImageProvider(avatar),
+                    child: avatarImageProvider(avatar) == null
+                        ? Icon(avatarPresetIcon(avatar))
+                        : null,
                   ),
                 ]),
                 title: Text(nickname, maxLines: 1, overflow: TextOverflow.ellipsis,
