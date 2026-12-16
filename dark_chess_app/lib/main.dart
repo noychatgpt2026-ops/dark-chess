@@ -3862,8 +3862,8 @@ void showInvitationDialog() {
     final background = !isVisible
         ? Colors.black
         : isLight
-            ? const Color(0xFFB7C7C4)
-            : const Color(0xFF526C70);
+            ? const Color(0xFFC7D8C1)
+            : const Color(0xFF58745C);
 
     final pieceType = piece?['type']?.toString() ?? '';
     final pieceColor = piece?['color']?.toString() ?? '';
