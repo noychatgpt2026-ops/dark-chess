@@ -133,7 +133,10 @@ const httpServer = createServer(async (request, response) => {
 });
 
 const wss = new WebSocketServer({
-  server: httpServer
+  server: httpServer,
+  // Клиентские сообщения невелики; лимита хватает даже для аватара 512 КБ
+  // в base64 с JSON-обёрткой и не позволяет присылать огромные кадры.
+  maxPayload: 1024 * 1024
 });
 
 const activeUserIds = new Set<string>();
