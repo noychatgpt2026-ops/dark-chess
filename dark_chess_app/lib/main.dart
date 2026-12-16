@@ -305,10 +305,12 @@ class _ChessHomePageState extends State<ChessHomePage>
       }).toList();
 
   List<Map<String, dynamic>> get gamesWhereMyTurn =>
-      activeMyGames.where((game) => game['yourTurn'] == true).toList();
+      activeMyGames.where((game) =>
+          game['gameId'] != currentGameId && game['yourTurn'] == true).toList();
 
   List<Map<String, dynamic>> get gamesWhereOpponentTurn =>
-      activeMyGames.where((game) => game['yourTurn'] != true).toList();
+      activeMyGames.where((game) =>
+          game['gameId'] != currentGameId && game['yourTurn'] != true).toList();
 
   @override
   void initState() {
@@ -4570,9 +4572,9 @@ void showInvitationDialog() {
         buildGameActions(boardSize),
         if (gamesWhereMyTurn.isNotEmpty) ...[
          const SizedBox(height: 14),
-          buildMyGamesList(
-            width: boardSize,
-            onlyMyTurn: true,
+          buildActiveGamesSection(
+            'ВАШ ХОД В ДРУГИХ ПАРТИЯХ',
+            gamesWhereMyTurn,
           ),
         ],
       ],
