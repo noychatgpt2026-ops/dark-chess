@@ -128,6 +128,8 @@ class _ChessHomePageState extends State<ChessHomePage>
 
   String connectionStatus = 'Подключение к серверу...';
   String? playerColor;
+  String? currentGameWhiteNickname;
+  String? currentGameBlackNickname;
   String currentTurn = 'white';
   String? winner;
   bool gameCompleted = false;
@@ -1404,6 +1406,10 @@ class _ChessHomePageState extends State<ChessHomePage>
             }
 
             playerColor = message['color']?.toString();
+            currentGameWhiteNickname =
+                message['whiteNickname']?.toString() ?? currentGameWhiteNickname;
+            currentGameBlackNickname =
+                message['blackNickname']?.toString() ?? currentGameBlackNickname;
             currentGameMode = message['mode']?.toString() ?? currentGameMode;
             currentTurn = message['currentTurn']?.toString() ?? 'white';
             winner = message['winner']?.toString();
@@ -4984,7 +4990,7 @@ void showInvitationDialog() {
             Text(
               winner == null
                   ? 'Ничья'
-                  : 'Победили: ${getPlayerName(winner)}',
+                  : 'Победитель: ${winner == 'white' ? currentGameWhiteNickname ?? 'Белые' : currentGameBlackNickname ?? 'Чёрные'}',
               style: const TextStyle(
                 fontWeight: FontWeight.bold,
                 fontSize: 16,
