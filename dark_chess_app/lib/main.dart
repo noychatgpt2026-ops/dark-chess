@@ -3839,20 +3839,23 @@ void showInvitationDialog() {
         shownWinner == null &&
         currentGameId != null;
 
-    final square = GestureDetector(
-      // Выделяем свою фигуру при нажатии, не дожидаясь завершения tap-жеста.
-      onTapDown: (_) {
+    final square = Listener(
+      // Сырой pointer event приходит сразу при нажатии и не ждёт
+      // разрешения gesture arena (tap/drag recognizers).
+      behavior: HitTestBehavior.opaque,
+      onPointerDown: (_) {
         if (piece != null && piece['color'] == playerColor) {
           onSquareTap(row, col);
         }
       },
-      // Клетки назначения обрабатываем после подтверждённого tap.
-      onTap: () {
-        if (piece == null || piece['color'] != playerColor) {
-          onSquareTap(row, col);
-        }
-      },
-      child: Container(
+      child: GestureDetector(
+        // Клетки назначения обрабатываем после подтверждённого tap.
+        onTap: () {
+          if (piece == null || piece['color'] != playerColor) {
+            onSquareTap(row, col);
+          }
+        },
+        child: Container(
         key: Key('board-square-$row-$col'),
         decoration: BoxDecoration(
           color: background,
@@ -4029,6 +4032,7 @@ void showInvitationDialog() {
             ),
           ],
         ),
+      ),
       ),
     );
 
