@@ -20,6 +20,7 @@ async function runTests(): Promise<void> {
       createManagedGame,
       getManagedGame,
       finishManagedGame,
+      completeManagedGame,
       setManagedGameDrawOffer,
       getManagedGameClock,
       hasEachPlayerMadeAtLeastMoves,
