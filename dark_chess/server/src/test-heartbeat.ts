@@ -197,7 +197,85 @@ async function runTest(): Promise<void> {
       oversizedCloseCode === 1009,
       "Сервер отклоняет WebSocket-сообщения больше 1 МБ"
     );
-    console.log("\\nТесты heartbeat и ограничения размера сообщений пройдены.");
+
+    // Проверяем, что некорректный JSON и неверная форма сообщения
+    // обрабатываются безопасно и не роняют соединение.
+    socket = new WebSocket("ws://127.0.0.1:3000");
+    await new Promise<void>((resolvePromise, reject) => {
+      const timeout = setTimeout(() => {
+        cleanup();
+        reject(new Error("Соединение для проверки входных сообщений не открылось."));
+      }, 5000);
+      const cleanup = () => {
+        clearTimeout(timeout);
+        socket?.off("open", onOpen);
+        socket?.off("error", onError);
+      };
+      const onOpen = () => {
+        cleanup();
+        resolvePromise();
+      };
+      const onError = (error: Error) => {
+        cleanup();
+        reject(error);
+      };
+      socket!.once("open", onOpen);
+      socket!.once("error", onError);
+    });
+
+    const receiveJson = (): Promise<Record<string, unknown>> =>
+      new Promise((resolvePromise, reject) => {
+        const timeout = setTimeout(() => {
+          cleanup();
+          reject(new Error("Сервер не ответил на некорректное сообщение."));
+        }, 5000);
+        const cleanup = () => {
+          clearTimeout(timeout);
+          socket?.off("message", onMessage);
+          socket?.off("error", onError);
+        };
+        const onMessage = (data: Buffer) => {
+          cleanup();
+          try {
+            const parsed: unknown = JSON.parse(data.toString());
+            if (typeof parsed !== "object" || parsed === null || Array.isArray(parsed)) {
+              reject(new Error("Сервер вернул ответ неожиданного формата."));
+              return;
+            }
+            resolvePromise(parsed as Record<string, unknown>);
+          } catch (error) {
+            reject(error);
+          }
+        };
+        const onError = (error: Error) => {
+          cleanup();
+          reject(error);
+        };
+        socket!.once("message", onMessage);
+        socket!.once("error", onError);
+      });
+
+    socket.send("{");
+    const malformedJsonResponse = await receiveJson();
+    assert(
+      malformedJsonResponse.type === "error" &&
+      malformedJsonResponse.message === "Некорректный формат сообщения.",
+      "Сервер корректно отклоняет некорректный JSON"
+    );
+
+    socket.send("[]");
+    const invalidShapeResponse = await receiveJson();
+    assert(
+      invalidShapeResponse.type === "error" &&
+      invalidShapeResponse.message === "Сообщение должно быть объектом.",
+      "Сервер отклоняет массив вместо объекта команды"
+    );
+    assert(
+      socket.readyState === WebSocket.OPEN,
+      "Некорректные сообщения не разрывают исправное соединение"
+    );
+
+    console.log("\\nТесты heartbeat, лимита сообщений и проверки входных данных пройдены.");
   } finally {
     if (
       socket &&
