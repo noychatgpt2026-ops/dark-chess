@@ -72,6 +72,12 @@ async function run(): Promise<void> {
     game.blackTimeRemainingMs = 300_000;
     game.turnStartedAt = new Date(Date.now() - 15_000).toISOString();
 
+    const offeredDraw = await manager.setManagedGameDrawOffer(game.id, "white");
+    assert(
+      offeredDraw?.drawOfferBy === "white",
+      "Предложение ничьей сохранено перед перезапуском сервера"
+    );
+
     await manager.saveManagedGames();
 
     const saved = await manager.getManagedGame(game.id);
@@ -232,6 +238,11 @@ async function run(): Promise<void> {
   );
 
   assert(restored.isActive === true, "Активное состояние партии восстановлено");
+
+  assert(
+    restored.drawOfferBy === "white",
+    "Ожидающее предложение ничьей восстановлено после перезапуска сервера"
+  );
 
   assert(
     restored.state.history.length === 1 + 2 * manager.MIN_MOVES_PER_PLAYER_TO_SAVE_ON_RESIGNATION,
