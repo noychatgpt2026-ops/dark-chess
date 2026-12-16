@@ -54,6 +54,20 @@ export interface ManagedGameClock {
   serverTime: string;
 }
 
+function validateGameSettings(mode: GameMode, duration: number): void {
+  if (mode !== "blitz" && mode !== "correspondence") {
+    throw new Error("Недопустимый режим партии.");
+  }
+
+  const allowedDurations = mode === "blitz"
+    ? [5, 10, 15]
+    : [1, 3, 5, 10, 15, 30];
+
+  if (!Number.isInteger(duration) || !allowedDurations.includes(duration)) {
+    throw new Error("Недопустимая продолжительность партии.");
+  }
+}
+
 function durationToMilliseconds(mode: GameMode, duration: number): number {
   return duration * (mode === "blitz" ? 60_000 : 86_400_000);
 }
@@ -223,6 +237,8 @@ export async function createManagedGame(
     if (!initialized) {
       throw new Error("Менеджер партий не инициализирован.");
     }
+
+    validateGameSettings(mode, duration);
 
     if (whitePlayerId === blackPlayerId) {
       throw new Error("Нельзя играть самому с собой.");
