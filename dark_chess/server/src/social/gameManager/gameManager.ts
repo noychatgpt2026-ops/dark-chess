@@ -173,7 +173,11 @@ export async function initializeGameManager(): Promise<void> {
           : durationMs;
 
       // Убираем устаревшее поле срока жизни из сохранений предыдущих версий.
-      const { draftExpiresAt: _legacyDraftExpiresAt, ...savedGameWithoutDraftExpiry } = legacyGame;
+      const {
+        draftExpiresAt: legacyDraftExpiresAt,
+        ...savedGameWithoutDraftExpiry
+      } = legacyGame;
+      void legacyDraftExpiresAt;
 
       const game: ManagedGame = {
         ...savedGameWithoutDraftExpiry,
