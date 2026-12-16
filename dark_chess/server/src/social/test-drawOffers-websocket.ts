@@ -124,6 +124,13 @@ async function run(): Promise<void> {
     const gameId = blackState.gameId as string;
     await white.waitFor(m => m.type === "game_state" && m.gameId === gameId, "white initial game state");
 
+    // Предложения ничьей разрешены только после запуска игровых часов.
+    white.send({ type: "move", from: { row: 6, col: 4 }, to: { row: 4, col: 4 } });
+    await white.waitFor(m => m.type === "game_state" && m.gameId === gameId && m.historyLength === 2, "first white move");
+    black.send({ type: "move", from: { row: 1, col: 4 }, to: { row: 3, col: 4 } });
+    const startedState = await black.waitFor(m => m.type === "game_state" && m.gameId === gameId && m.historyLength === 3, "first black move and clock activation");
+    assert(startedState.isActive === true && startedState.clock?.isRunning === true, "Часы запускаются до тестирования предложений ничьей");
+
     // Offer -> second offer rejected -> recipient declines -> offerer notified.
     white.send({ type: "offer_draw" });
     const offerState = await white.waitFor(m => m.type === "game_state" && m.gameId === gameId && m.drawOfferBy === "white", "white draw offer state");
