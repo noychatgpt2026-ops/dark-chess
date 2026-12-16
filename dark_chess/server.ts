@@ -43,6 +43,12 @@ import {
 } from "./server/src/social/invitations";
 
 import {
+  ensureRematchOffer,
+  getPendingRematchOffers,
+  dismissRematchOffer
+} from "./server/src/social/rematchOffers";
+
+import {
   createPublicRequest,
   getPublicRequests,
   getMyPublicRequests,
@@ -259,26 +265,46 @@ async function finalizeCompletedGame(gameId: string): Promise<void> {
     );
   }
 
-  // Реванш предлагаем только проигравшему и только после сохранения результата.
+  // Предложение сохраняется даже если проигравший сейчас офлайн.
+  // Запись создаётся один раз на партию и переживает перезапуск сервера.
   if (winner !== null && !rematchOfferSentForGames.has(gameId)) {
     const loserColor: Color = winner === "white" ? "black" : "white";
+    const loserUserId = loserColor === "white"
+      ? managedGame.whitePlayerId
+      : managedGame.blackPlayerId;
+    const opponentUserId = winner === "white"
+      ? managedGame.whitePlayerId
+      : managedGame.blackPlayerId;
+    const opponentNickname = winner === "white"
+      ? managedGame.whiteNickname
+      : managedGame.blackNickname;
+
+    const offer = await ensureRematchOffer(
+      gameId,
+      loserUserId,
+      opponentUserId,
+      opponentNickname,
+      managedGame.mode,
+      managedGame.duration
+    );
+
     const loserSocket = getGameConnection(gameId, loserColor);
-    if (loserSocket && loserSocket.readyState === WebSocket.OPEN) {
-      const opponentUserId = winner === "white"
-        ? managedGame.whitePlayerId
-        : managedGame.blackPlayerId;
-      const opponentNickname = winner === "white"
-        ? managedGame.whiteNickname
-        : managedGame.blackNickname;
+    if (
+      offer.status === "pending" &&
+      loserSocket &&
+      loserSocket.readyState === WebSocket.OPEN
+    ) {
       send(loserSocket, {
         type: "rematch_available",
-        opponentUserId,
-        opponentNickname,
-        mode: managedGame.mode,
-        duration: managedGame.duration
+        offerId: offer.id,
+        opponentUserId: offer.opponentUserId,
+        opponentNickname: offer.opponentNickname,
+        mode: offer.mode,
+        duration: offer.duration
       });
-      rematchOfferSentForGames.add(gameId);
     }
+
+    rematchOfferSentForGames.add(gameId);
   }
 
   console.log(
@@ -1058,6 +1084,18 @@ wss.on("connection", (socket) => {
         invitations
       });
 
+      const pendingRematchOffers = await getPendingRematchOffers(accountId);
+      for (const offer of pendingRematchOffers) {
+        send(socket, {
+          type: "rematch_available",
+          offerId: offer.id,
+          opponentUserId: offer.opponentUserId,
+          opponentNickname: offer.opponentNickname,
+          mode: offer.mode,
+          duration: offer.duration
+        });
+      }
+
       await sendPublicRequests(socket, accountId);
 
       if (currentGameId) {
@@ -1407,6 +1445,19 @@ requestId?: unknown;
   return;
 
 
+}
+
+if (message.type === "dismiss_rematch_offer") {
+  if (typeof message.offerId !== "string") {
+    send(socket, {
+      type: "error",
+      message: "Не указано предложение реванша."
+    });
+    return;
+  }
+
+  await dismissRematchOffer(message.offerId, userId);
+  return;
 }
 
 if (message.type === "create_invitation") {
