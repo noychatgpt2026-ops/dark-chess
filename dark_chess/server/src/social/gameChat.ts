@@ -85,6 +85,9 @@ export async function appendGameChatMessage(
       text,
       createdAt: new Date().toISOString()
     });
+    // Ограничиваем историю партии последними 500 сообщениями,
+    // чтобы файл чатов не рос бесконечно и не замедлял каждый запрос.
+    chat.messages = chat.messages.slice(-500);
     await saveChats(chats);
     return [...chat.messages];
   });
