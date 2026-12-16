@@ -66,7 +66,9 @@ import {
   advanceManagedGameClock,
   expireManagedGameIfNeeded,
   getAllManagedGames,
-  recordManagedGameMove
+  recordManagedGameMove,
+  hasEachPlayerMadeAtLeastMoves,
+  MIN_MOVES_PER_PLAYER_TO_SAVE_ON_RESIGNATION
 } from "./server/src/social/gameManager/gameManager";
 
 import {
@@ -512,7 +514,7 @@ async function sendGameTables(socket: WebSocket, accountId: string) {
       result: winner === "white" ? "1–0" :
         winner === "black" ? "0–1" :
         completedAt ? "½–½" : "—",
-      status: completedAt ? "Завершена" : (archived ? "Завершена" : game.isActive ? "Идёт" : "Черновик"),
+      status: completedAt ? "Завершена" : (archived ? "Завершена" : game.isActive ? "Идёт" : "Начинается"),
       isArchived: archived
     };
   };
@@ -585,10 +587,6 @@ function sendGameState(gameId: string) {
       currentTurn: game.currentTurn,
       winner: game.winner,
       completedAt: managedGame.completedAt,
-      draftExpiresAt: managedGame.draftExpiresAt,
-      draftRemainingMs: managedGame.isActive
-        ? null
-        : Math.max(0, Date.parse(managedGame.draftExpiresAt) - Date.now()),
       completionReason: managedGame.completionReason,
       drawOfferBy: managedGame.drawOfferBy,
       isActive: managedGame.isActive,
@@ -670,10 +668,6 @@ async function sendGameStateToSocket(
       currentTurn: managedGame.state.currentTurn,
       winner: managedGame.state.winner,
       completedAt: managedGame.completedAt,
-      draftExpiresAt: managedGame.draftExpiresAt,
-      draftRemainingMs: color && !managedGame.isActive
-        ? Math.max(0, Date.parse(managedGame.draftExpiresAt) - Date.now())
-        : null,
       completionReason: managedGame.completionReason,
       drawOfferBy: color ? managedGame.drawOfferBy : null,
       isActive: color ? managedGame.isActive : false,
@@ -1744,76 +1738,6 @@ if (message.type === "cancel_public_request") {
   return;
 }
 
-    // ----------------------------------------------
-    // Отмена незапущенной партии
-    // ----------------------------------------------
-
-    if (message.type === "cancel_game") {
-      if (typeof message.gameId !== "string") {
-        send(socket, {
-          type: "error",
-          message: "Не указан номер партии."
-        });
-        return;
-      }
-
-      const draftGame = getManagedGame(message.gameId);
-
-      if (!draftGame || !getPlayerColor(draftGame, userId)) {
-        send(socket, {
-          type: "error",
-          message: "Партия не найдена или вы не являетесь её участником."
-        });
-        return;
-      }
-
-      if (draftGame.isActive) {
-        send(socket, {
-          type: "error",
-          message: "Уже начавшуюся партию отменить нельзя."
-        });
-        return;
-      }
-
-      const opponentId = draftGame.whitePlayerId === userId
-        ? draftGame.blackPlayerId
-        : draftGame.whitePlayerId;
-
-      const removed = await removeManagedGame(draftGame.id);
-
-      if (!removed) {
-        send(socket, {
-          type: "error",
-          message: "Не удалось отменить партию."
-        });
-        return;
-      }
-
-      removeGameConnections(draftGame.id);
-
-      if (currentGameId === draftGame.id) {
-        currentGameId = null;
-      }
-
-      const cancellationNotice = {
-        type: "game_cancelled",
-        gameId: draftGame.id,
-        message: "Партия отменена до начала."
-      };
-
-      send(socket, cancellationNotice);
-
-      const opponent = onlineUsers.get(opponentId);
-      if (opponent && opponent.socket.readyState === WebSocket.OPEN) {
-        send(opponent.socket, cancellationNotice);
-        sendMyGames(opponent.socket, opponentId);
-      }
-
-      sendMyGames(socket, userId);
-      await broadcastOnlinePlayers();
-      return;
-    }
-
     if (message.type === "select_game") {
   if (typeof message.gameId !== "string") {
     send(socket, {
@@ -2027,11 +1951,11 @@ if (message.type === "cancel_public_request") {
           return;
         }
 
-        if (!currentManagedGame.isActive) {
+        if (!currentManagedGame.isActive && message.type !== "resign") {
           send(socket, {
             type: "error",
             action: message.type,
-            message: "Управление результатом доступно после начала партии."
+            message: "Это действие доступно после начала отсчёта игровых часов."
           });
           return;
         }
@@ -2050,6 +1974,51 @@ if (message.type === "cancel_public_request") {
 
         switch (message.type) {
           case "resign": {
+            if (!hasEachPlayerMadeAtLeastMoves(
+              currentManagedGame,
+              MIN_MOVES_PER_PLAYER_TO_SAVE_ON_RESIGNATION
+            )) {
+              const discardedGameId = currentManagedGame.id;
+              const players = [
+                { color: "white" as const, id: currentManagedGame.whitePlayerId },
+                { color: "black" as const, id: currentManagedGame.blackPlayerId }
+              ];
+              const playerConnections = players.map(player => ({
+                ...player,
+                socket: getGameConnection(discardedGameId, player.color)
+              }));
+
+              const removed = await removeManagedGame(discardedGameId);
+              if (!removed) {
+                send(socket, {
+                  type: "error",
+                  action: "resign",
+                  message: "Не удалось удалить несостоявшуюся партию."
+                });
+                return;
+              }
+
+              plannedMoves.delete(discardedGameId);
+              if (currentGameId === discardedGameId) {
+                currentGameId = null;
+              }
+
+              for (const player of playerConnections) {
+                if (player.socket) {
+                  send(player.socket, {
+                    type: "game_discarded",
+                    gameId: discardedGameId,
+                    message: "Партия не засчитана и удалена: каждый игрок не успел сделать по два хода."
+                  });
+                  sendMyGames(player.socket, player.id);
+                }
+              }
+
+              removeGameConnections(discardedGameId);
+              await broadcastOnlinePlayers();
+              return;
+            }
+
             const opponentColor: Color =
               color === "white" ? "black" : "white";
 
@@ -2443,11 +2412,13 @@ if (message.type === "cancel_public_request") {
 
       await saveManagedGames();
 
-      // Черновая партия становится активной только после четырёх ходов.
-      // Первый отсчёт начинается после второго хода каждого игрока.
+      // Игровые часы запускаются после первого хода каждого игрока.
       if (
         !currentManagedGame.isActive &&
-        game.history.length >= 5
+        hasEachPlayerMadeAtLeastMoves(
+          currentManagedGame,
+          1
+        )
       ) {
         await activateManagedGame(currentManagedGame.id);
       }
@@ -2510,7 +2481,7 @@ if (message.type === "cancel_public_request") {
 
         if (
           !currentManagedGame.isActive &&
-          game.history.length >= 5
+          hasEachPlayerMadeAtLeastMoves(currentManagedGame, 1)
         ) {
           await activateManagedGame(currentManagedGame.id);
         }
@@ -2698,38 +2669,6 @@ initializeGameManager()
 
               const managedGame = getManagedGame(listedGame.id);
               if (!managedGame || managedGame.completedAt) {
-                return;
-              }
-
-              // Срок черновика идёт независимо от присутствия игроков и
-              // не связан со сроком жизни приглашения/открытой заявки.
-              if (
-                !managedGame.isActive &&
-                Date.parse(managedGame.draftExpiresAt) <= Date.now()
-              ) {
-                const expiredDraftId = managedGame.id;
-                const players = [
-                  { color: "white" as const, id: managedGame.whitePlayerId },
-                  { color: "black" as const, id: managedGame.blackPlayerId }
-                ];
-                await removeManagedGame(expiredDraftId);
-                plannedMoves.delete(expiredDraftId);
-                for (const player of players) {
-                  const playerSocket = getGameConnection(
-                    expiredDraftId,
-                    player.color
-                  );
-                  if (playerSocket) {
-                    send(playerSocket, {
-                      type: "game_cancelled",
-                      gameId: expiredDraftId,
-                      message: "Срок черновика истёк. Партия удалена."
-                    });
-                    sendMyGames(playerSocket, player.id);
-                  }
-                }
-                removeGameConnections(expiredDraftId);
-                await broadcastOnlinePlayers();
                 return;
               }
 
