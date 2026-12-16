@@ -88,8 +88,7 @@ import {
   GameState
 } from "./server/src/engine/game";
 
-import { getGameChat, appendGameChatMessage, getGameChatForPlayer, deleteGameChat } from "./server/src/social/gameChat";
-import { getGlobalChat, appendGlobalChatMessage } from "./server/src/social/gameChat";
+import { getGameChat, appendGameChatMessage, getGameChatForPlayer, deleteGameChat, getGlobalChat, appendGlobalChatMessage } from "./server/src/social/gameChat";
 import { isGameParticipant } from "./server/src/social/gameAccess";
 
 const httpServer = createServer();
