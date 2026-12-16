@@ -454,8 +454,8 @@ async function run(): Promise<void> {
       "move is committed after sender disconnects before acknowledgement"
     );
     assert(
-      stateAfterInterruptedMove.board?.[2]?.[0]?.type === "pawn" &&
-        stateAfterInterruptedMove.board?.[2]?.[0]?.color === "black",
+      stateAfterInterruptedMove.historyLength === 7 &&
+        stateAfterInterruptedMove.currentTurn === "white",
       "Ход, отправленный перед обрывом соединения, сохранён на сервере"
     );
     black = await loginClient(url, blackLogin, blackPassword);
