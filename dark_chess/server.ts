@@ -4,7 +4,7 @@ import { join } from "node:path";
 import { WebSocket, WebSocketServer } from "ws";
 
 import { Color } from "./server/src/engine/board";
-import { Position } from "./server/src/engine/moves";
+import { Position, getPossibleMoves } from "./server/src/engine/moves";
 
 import {
   registerAccount,
@@ -597,6 +597,39 @@ function broadcastGameLists(gameId: string) {
 // Состояние отдельной партии
 // --------------------------------------------------
 
+function getPlayerPossibleMoves(
+  game: GameState,
+  color: Color,
+  visible: boolean[][]
+): Record<string, Position[]> {
+  const result: Record<string, Position[]> = {};
+
+  for (let row = 0; row < 8; row++) {
+    for (let col = 0; col < 8; col++) {
+      const piece = game.board[row][col];
+      if (!piece || piece.color !== color) continue;
+
+      const from = { row, col };
+      const moves = getPossibleMoves(game.board, from)
+        .filter(to => visible[to.row][to.col]);
+
+      // Рокировка — отдельное специальное правило движка.
+      if (piece.type === "king") {
+        for (const destination of getCastlingMoves(game, color)) {
+          const [toRow, toCol] = destination.split(",").map(Number);
+          if (!moves.some(move => move.row === toRow && move.col === toCol)) {
+            moves.push({ row: toRow, col: toCol });
+          }
+        }
+      }
+
+      result[`${row},${col}`] = moves;
+    }
+  }
+
+  return result;
+}
+
 function sendGameState(gameId: string) {
   const managedGame = getManagedGame(gameId);
 
@@ -623,6 +656,9 @@ function sendGameState(gameId: string) {
       chatAllowed: true,
       board: view.board,
       visible: view.visible,
+      possibleMoves: managedGame.completedAt === null
+        ? getPlayerPossibleMoves(game, color, view.visible)
+        : {},
       castlingMoves: getCastlingMoves(game, color),
       currentTurn: game.currentTurn,
       winner: game.winner,
@@ -706,6 +742,9 @@ async function sendGameStateToSocket(
       chatAllowed: color !== null,
       board: view.board,
       visible: view.visible,
+      possibleMoves: color && !revealAll
+        ? getPlayerPossibleMoves(managedGame.state, color, view.visible)
+        : {},
       castlingMoves: color ? getCastlingMoves(managedGame.state, color) : [],
       currentTurn: managedGame.state.currentTurn,
       winner: managedGame.state.winner,
