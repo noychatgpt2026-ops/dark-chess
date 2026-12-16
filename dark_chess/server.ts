@@ -89,6 +89,7 @@ import {
 } from "./server/src/engine/game";
 
 import { getGameChat, appendGameChatMessage, getGameChatForPlayer, deleteGameChat } from "./server/src/social/gameChat";
+import { getGlobalChat, appendGlobalChatMessage } from "./server/src/social/gameChat";
 import { isGameParticipant } from "./server/src/social/gameAccess";
 
 const httpServer = createServer();
@@ -1815,6 +1816,46 @@ if (message.type === "cancel_public_request") {
   }
   return;
 }
+    // Общий чат доступен всем авторизованным пользователям.
+    if (message.type === "get_global_chat" || message.type === "send_global_chat") {
+      if (message.type === "get_global_chat") {
+        send(socket, {
+          type: "global_chat",
+          messages: await getGlobalChat()
+        });
+        return;
+      }
+
+      if (typeof message.text !== "string") {
+        send(socket, { type: "error", message: "Текст сообщения некорректен." });
+        return;
+      }
+      const chatText = message.text.trim();
+      if (!chatText || chatText.length > 1000) {
+        send(socket, {
+          type: "error",
+          message: "Сообщение должно содержать от 1 до 1000 символов."
+        });
+        return;
+      }
+
+      const author = onlineUsers.get(userId);
+      const messages = await appendGlobalChatMessage(
+        userId,
+        author?.nickname ?? "Игрок",
+        chatText
+      );
+
+      // Обновляем общий список сообщений у каждого подключённого игрока.
+      for (const recipient of onlineUsers.values()) {
+        send(recipient.socket, {
+          type: "global_chat",
+          messages
+        });
+      }
+      return;
+    }
+
     // Чат привязан к конкретной партии и доступен только её участникам.
     if (message.type === "get_game_chat" || message.type === "send_game_chat") {
       if (typeof message.gameId !== "string") {
