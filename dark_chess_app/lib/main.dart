@@ -1514,6 +1514,13 @@ class _ChessHomePageState extends State<ChessHomePage>
             }
             break;
 
+          case 'password_changed':
+            ScaffoldMessenger.of(context).showSnackBar(
+              const SnackBar(content: Text('Пароль успешно изменён.')),
+            );
+            errorMessage = '';
+            break;
+
           case 'error':
             errorMessage =
                 message['message']?.toString() ?? 'Ошибка сервера';
@@ -1829,6 +1836,132 @@ class _ChessHomePageState extends State<ChessHomePage>
     requestPublicProfile(userId);
   }
 
+  Future<void> showChangePasswordDialog() async {
+    final currentPasswordController = TextEditingController();
+    final newPasswordController = TextEditingController();
+    final confirmPasswordController = TextEditingController();
+    String dialogError = '';
+    bool submitting = false;
+
+    await showDialog<void>(
+      context: context,
+      builder: (dialogContext) {
+        return StatefulBuilder(
+          builder: (context, updateDialog) {
+            void submit() {
+              final currentPassword = currentPasswordController.text;
+              final newPassword = newPasswordController.text;
+              final confirmPassword = confirmPasswordController.text;
+
+              if (currentPassword.isEmpty ||
+                  newPassword.isEmpty ||
+                  confirmPassword.isEmpty) {
+                updateDialog(() {
+                  dialogError = 'Заполните все поля.';
+                });
+                return;
+              }
+              if (newPassword.length < 8) {
+                updateDialog(() {
+                  dialogError = 'Новый пароль должен содержать не менее 8 символов.';
+                });
+                return;
+              }
+              if (newPassword != confirmPassword) {
+                updateDialog(() {
+                  dialogError = 'Новые пароли не совпадают.';
+                });
+                return;
+              }
+              if (currentPassword == newPassword) {
+                updateDialog(() {
+                  dialogError = 'Новый пароль должен отличаться от текущего.';
+                });
+                return;
+              }
+
+              updateDialog(() {
+                submitting = true;
+                dialogError = '';
+              });
+              sendMessage({
+                'type': 'change_password',
+                'currentPassword': currentPassword,
+                'newPassword': newPassword,
+              });
+              Navigator.pop(dialogContext);
+            }
+
+            return AlertDialog(
+              backgroundColor: const Color(0xFF1B242E),
+              title: const Text('Смена пароля'),
+              content: SizedBox(
+                width: 360,
+                child: Column(
+                  mainAxisSize: MainAxisSize.min,
+                  children: [
+                    TextField(
+                      controller: currentPasswordController,
+                      obscureText: true,
+                      autofocus: true,
+                      decoration: const InputDecoration(
+                        labelText: 'Текущий пароль',
+                        border: OutlineInputBorder(),
+                      ),
+                    ),
+                    const SizedBox(height: 12),
+                    TextField(
+                      controller: newPasswordController,
+                      obscureText: true,
+                      decoration: const InputDecoration(
+                        labelText: 'Новый пароль',
+                        hintText: 'Не менее 8 символов',
+                        border: OutlineInputBorder(),
+                      ),
+                    ),
+                    const SizedBox(height: 12),
+                    TextField(
+                      controller: confirmPasswordController,
+                      obscureText: true,
+                      onSubmitted: (_) => submit(),
+                      decoration: const InputDecoration(
+                        labelText: 'Повторите новый пароль',
+                        border: OutlineInputBorder(),
+                      ),
+                    ),
+                    if (dialogError.isNotEmpty) ...[
+                      const SizedBox(height: 10),
+                      Text(
+                        dialogError,
+                        style: const TextStyle(color: Colors.orangeAccent),
+                      ),
+                    ],
+                  ],
+                ),
+              ),
+              actions: [
+                TextButton(
+                  onPressed: submitting
+                      ? null
+                      : () => Navigator.pop(dialogContext),
+                  child: const Text('Отмена'),
+                ),
+                ElevatedButton(
+                  onPressed: submitting ? null : submit,
+                  child: const Text('Изменить пароль'),
+                ),
+              ],
+            );
+          },
+        );
+      },
+    );
+
+    currentPasswordController.dispose();
+    newPasswordController.dispose();
+    confirmPasswordController.dispose();
+  }
+
   void showPublicProfile() {
     if (publicProfile == null) return;
 
@@ -2113,6 +2246,22 @@ if (publicProfileUserId != currentUserId)
                                 'Дата регистрации: '
                                 '${formatDate(profile['createdAt'])}',
                               ),
+                              if (publicProfileUserId == currentUserId) ...[
+                                const SizedBox(height: 22),
+                                SizedBox(
+                                  width: double.infinity,
+                                  child: ElevatedButton.icon(
+                                    onPressed: showChangePasswordDialog,
+                                    icon: const Icon(Icons.lock_reset),
+                                    label: const Text('Сменить пароль'),
+                                    style: ElevatedButton.styleFrom(
+                                      backgroundColor: const Color(0xFF285D52),
+                                      foregroundColor: Colors.white,
+                                      padding: const EdgeInsets.symmetric(vertical: 13),
+                                    ),
+                                  ),
+                                ),
+                              ],
                               const SizedBox(height: 22),
                               const Text(
                                 'История смены никнейма',
