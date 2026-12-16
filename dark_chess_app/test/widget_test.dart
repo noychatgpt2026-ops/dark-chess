@@ -498,7 +498,7 @@ void main() {
     await tester.pump();
   });
 
-  testWidgets('keeps draft expiration countdown independent from game clocks',
+  testWidgets('allows resignation before game clocks start',
       (WidgetTester tester) async {
     tester.view.physicalSize = const Size(1000, 1400);
     tester.view.devicePixelRatio = 1;
@@ -513,7 +513,6 @@ void main() {
       8,
       (_) => List<bool>.filled(8, true),
     );
-    var simulatedNow = DateTime.utc(2026, 1, 1);
 
     await tester.pumpWidget(
       DarkChessApp(
@@ -521,26 +520,24 @@ void main() {
         initiallyAuthenticated: true,
         showTestGameBoard: true,
         testInteractiveBoard: true,
-        testNow: () => simulatedNow,
         testIncomingMessage: {
           'type': 'game_state',
           'gameId': 'widget-test-game',
           'color': 'white',
-          'mode': 'correspondence',
+          'mode': 'blitz',
           'currentTurn': 'white',
           'winner': null,
           'isActive': false,
           'completedAt': null,
-          'draftRemainingMs': 10000,
           'readOnly': false,
           'chatAllowed': true,
           'historyLength': 2,
           'board': emptyBoard,
           'visible': allVisible,
           'clock': {
-            'whiteTimeRemainingMs': 259200000,
-            'blackTimeRemainingMs': 259200000,
-            'currentTurn': 'white',
+            'whiteTimeRemainingMs': 300000,
+            'blackTimeRemainingMs': 300000,
+            'currentTurn': 'black',
             'isRunning': false,
           },
         },
@@ -548,24 +545,14 @@ void main() {
     );
     await tester.pump();
 
-    expect(find.text('Черновик · до удаления'), findsOneWidget);
-    expect(find.text('0 мин 10 с'), findsOneWidget);
-    expect(find.text('3д 00ч'), findsNWidgets(2));
-
-    simulatedNow = simulatedNow.add(const Duration(seconds: 2));
-    await tester.pump(const Duration(seconds: 2));
-
-    final updatedDraftText =
-        tester.widget<Text>(find.textContaining(' мин ')).data ?? '';
-    expect(updatedDraftText, isNot('0 мин 10 с'));
-    expect(updatedDraftText, startsWith('0 мин 0'));
-    expect(find.text('3д 00ч'), findsNWidgets(2));
+    expect(find.text('Игровые часы начнут отсчёт после первого хода каждого игрока.'), findsOneWidget);
+    expect(find.text('Сдаться'), findsOneWidget);
 
     await tester.pumpWidget(const SizedBox.shrink());
     await tester.pump();
   });
 
-  testWidgets('active game clock counts down while draft timer is hidden',
+  testWidgets('active game clock counts down',
       (WidgetTester tester) async {
     tester.view.physicalSize = const Size(1000, 1400);
     tester.view.devicePixelRatio = 1;
@@ -598,7 +585,6 @@ void main() {
           'winner': null,
           'isActive': true,
           'completedAt': null,
-          'draftRemainingMs': 10000,
           'readOnly': false,
           'chatAllowed': true,
           'historyLength': 2,
@@ -615,7 +601,6 @@ void main() {
     );
     await tester.pump();
 
-    expect(find.text('Черновик · до удаления'), findsNothing);
     expect(find.text('00:10'), findsOneWidget);
     expect(find.text('05:00'), findsOneWidget);
 
