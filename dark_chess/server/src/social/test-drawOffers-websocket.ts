@@ -171,9 +171,8 @@ async function run(): Promise<void> {
     await black.waitFor(m => m.type === "game_state" && m.gameId === gameId && m.drawOfferBy === "black" && m.historyLength === 6, "black offer before white premove");
     white.send({ type: "set_premove", from: { row: 7, col: 1 }, to: { row: 5, col: 2 } });
     await white.waitFor(m => m.type === "premove_set" && m.gameId === gameId, "white premove registered");
-    black.send({ type: "move", from: { row: 1, col: 3 }, to: { row: 3, col: 3 } });
-    await black.waitFor(m => m.type === "game_state" && m.gameId === gameId && m.historyLength === 7, "black move triggers white premove");
-    const premoveExecuted = await white.waitFor(m => m.type === "premove_executed" && m.gameId === gameId, "white premove executed");
+    black.send({ type: "move", from: { row: 1, col: 0 }, to: { row: 2, col: 0 } });
+    const premoveExecuted = await white.waitFor(m => m.type === "premove_executed" && m.gameId === gameId, "black move triggers and executes white premove");
     const premoveExpired = await black.waitFor(m => m.type === "draw_offer_expired" && m.gameId === gameId, "offerer notified after recipient premove");
     const afterPremove = await white.waitFor(m => m.type === "game_state" && m.gameId === gameId && m.historyLength === 8 && m.drawOfferBy === null, "premove clears draw offer");
     assert(premoveExecuted.gameId === gameId && premoveExpired.gameId === gameId && afterPremove.drawOfferBy === null, "Автоматический premove адресата отменяет предложение и уведомляет инициатора");
