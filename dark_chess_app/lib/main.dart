@@ -392,6 +392,32 @@ class _ChessHomePageState extends State<ChessHomePage>
     return '${minutes.toString().padLeft(2, '0')}:${rest.toString().padLeft(2, '0')}';
   }
 
+  void pauseClockDisplay() {
+    if (!clockDataReceived || !clockIsRunning) return;
+
+    whiteTimeRemainingMs = clockRemainingFor('white');
+    blackTimeRemainingMs = clockRemainingFor('black');
+    clockIsRunning = false;
+    clockReceivedAt = null;
+    clockUiTick.value++;
+  }
+
+  void applyClock(dynamic rawClock) {
+    if (rawClock is! Map) return;
+
+    whiteTimeRemainingMs =
+        (rawClock['whiteTimeRemainingMs'] as num?)?.toInt() ?? 0;
+    blackTimeRemainingMs =
+        (rawClock['blackTimeRemainingMs'] as num?)?.toInt() ?? 0;
+    clockTurn = rawClock['currentTurn']?.toString() ?? currentTurn;
+    clockIsRunning = rawClock['isRunning'] == true;
+    // Интерполяция начинается в момент получения снимка часов.
+    // Сервер остаётся единственным источником истины для флага.
+    clockReceivedAt = currentTime;
+    clockDataReceived = true;
+    clockUiTick.value++;
+  }
+
   int clockRemainingFor(String color) {
     final int remaining = color == 'white'
         ? whiteTimeRemainingMs
@@ -934,17 +960,17 @@ class _ChessHomePageState extends State<ChessHomePage>
           case 'game_discarded':
             final discardedGameId = message['gameId']?.toString();
 
-            if (cancelledGameId == null || cancelledGameId.isEmpty) {
+            if (discardedGameId == null || discardedGameId.isEmpty) {
               break;
             }
 
             // Удаляем несостоявшуюся партию из локального списка.
             myGames.removeWhere(
-              (game) => game['gameId']?.toString() == cancelledGameId,
+              (game) => game['gameId']?.toString() == discardedGameId,
             );
 
             // Если эта партия была открыта, возвращаем игрока в лобби.
-            if (currentGameId == cancelledGameId) {
+            if (currentGameId == discardedGameId) {
               currentGameId = null;
               playerColor = null;
               currentTurn = 'white';
