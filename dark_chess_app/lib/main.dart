@@ -4037,8 +4037,8 @@ void showInvitationDialog() {
                 ),
               ),
             AnimatedSwitcher(
-              duration: const Duration(milliseconds: 180),
-              switchInCurve: Curves.easeOutCubic,
+              duration: Duration.zero,
+              switchInCurve: Curves.linear,
               switchOutCurve: Curves.easeInCubic,
               transitionBuilder: (child, animation) {
                 return FadeTransition(
@@ -4255,8 +4255,8 @@ void showInvitationDialog() {
                       displayToRow * cellHeight,
                     ),
                   ),
-                  duration: const Duration(milliseconds: 180),
-                  curve: Curves.easeInOutCubic,
+                  duration: Duration.zero,
+                  curve: Curves.linear,
                   onEnd: () {
                     if (!mounted ||
                         moveAnimation?['id'] != animation['id']) {
