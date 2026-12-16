@@ -3106,6 +3106,11 @@ void showInvitationDialog() {
       if (!mounted) return;
       setState(() {
         movePending = false;
+        board = copyBoard(liveBoard);
+        visible = copyVisibility(liveVisible);
+        shownTurn = currentTurn;
+        shownWinner = winner;
+        moveAnimation = null;
         errorMessage = 'Не удалось отправить ход: $error';
       });
     }
