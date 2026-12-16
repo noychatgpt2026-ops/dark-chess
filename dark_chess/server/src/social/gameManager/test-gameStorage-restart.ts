@@ -116,6 +116,30 @@ async function run(): Promise<void> {
     correspondence.turnStartedAt = new Date(Date.now() - 15_000).toISOString();
     await manager.saveManagedGames();
 
+    const completedGame = await manager.createManagedGame(
+      "restart-test-completed-white",
+      "restart-test-completed-black",
+      "Завершённые белые",
+      "Завершённые чёрные",
+      "blitz",
+      5
+    );
+    await manager.activateManagedGame(completedGame.id);
+    await manager.setManagedGameDrawOffer(completedGame.id, "black");
+    const finished = await manager.finishManagedGame(
+      completedGame.id,
+      null,
+      "draw_agreed"
+    );
+    assert(
+      finished !== null &&
+      finished.completedAt !== null &&
+      finished.completionReason === "draw_agreed" &&
+      finished.drawOfferBy === null &&
+      finished.turnStartedAt === null,
+      "При завершении ничьей ожидающее предложение очищено, часы остановлены"
+    );
+
     const storagePath = join(TEST_DIRECTORY, "data", "active-games.json");
     const storedGames = JSON.parse(await readFile(storagePath, "utf8")) as any[];
     const damagedGame = JSON.parse(JSON.stringify(game));
@@ -156,7 +180,27 @@ async function run(): Promise<void> {
     return;
   }
 
+  const storagePath = join(TEST_DIRECTORY, "data", "active-games.json");
+  const persistedGames = JSON.parse(await readFile(storagePath, "utf8")) as any[];
+  const persistedCompleted = persistedGames.find(
+    game => game.whitePlayerId === "restart-test-completed-white"
+  );
+
+  assert(
+    persistedCompleted !== undefined &&
+    persistedCompleted.completedAt !== null &&
+    persistedCompleted.completionReason === "draw_agreed" &&
+    persistedCompleted.drawOfferBy === null &&
+    persistedCompleted.turnStartedAt === null,
+    "Завершённая ничья сохранена без предложения и без работающих часов"
+  );
+
   await manager.initializeGameManager();
+
+  assert(
+    manager.getPlayerManagedGames("restart-test-completed-white").length === 0,
+    "Завершённая партия не возвращается в список активных после перезапуска"
+  );
 
   const games = manager.getPlayerManagedGames(TEST_WHITE);
 
