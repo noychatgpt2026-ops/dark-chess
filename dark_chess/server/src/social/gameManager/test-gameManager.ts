@@ -162,6 +162,11 @@ async function runTests(): Promise<void> {
       "После ничьей часы остановлены, предложение очищено"
     );
     assert(
+      getManagedGame(game1.id)?.completedAt === drawCompleted?.completedAt &&
+        getAllManagedGames().some(game => game.id === game1.id),
+      "Завершённая партия остаётся доступной менеджеру для восстановления финализации"
+    );
+    assert(
       await setManagedGameDrawOffer(game1.id, "white") === null,
       "Нельзя создать предложение ничьей в завершённой партии"
     );
