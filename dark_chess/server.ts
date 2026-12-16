@@ -7,6 +7,7 @@ import { Position } from "./server/src/engine/moves";
 import {
   registerAccount,
   loginAccount,
+  changeAccountPassword,
   getAccountById,
   findAccountByLogin,
   getAllAccounts
@@ -1206,6 +1207,8 @@ wss.on("connection", (socket) => {
       type?: unknown;
       login?: unknown;
       password?: unknown;
+      currentPassword?: unknown;
+      newPassword?: unknown;
       token?: unknown;
       from?: unknown;
       to?: unknown;
@@ -1360,6 +1363,43 @@ requestId?: unknown;
     // ----------------------------------------------
     // Публичный профиль
     // ----------------------------------------------
+
+    // ----------------------------------------------
+    // Смена пароля
+    // ----------------------------------------------
+
+    if (message.type === "change_password") {
+      if (
+        typeof message.currentPassword !== "string" ||
+        typeof message.newPassword !== "string"
+      ) {
+        send(socket, {
+          type: "error",
+          message: "Укажите текущий и новый пароль."
+        });
+        return;
+      }
+
+      const result = await changeAccountPassword(
+        userId,
+        message.currentPassword,
+        message.newPassword
+      );
+
+      if (!result.success) {
+        send(socket, {
+          type: "error",
+          message: result.message
+        });
+        return;
+      }
+
+      send(socket, {
+        type: "password_changed",
+        message: result.message
+      });
+      return;
+    }
 
     if (message.type === "get_profile") {
       if (typeof message.userId !== "string") {
