@@ -2467,9 +2467,21 @@ if (message.type === "cancel_public_request") {
           } else {
             plannedMoves.set(current.managedGame.id, plans);
           }
+
           send(socket, {
             type: "premove_cancelled",
             gameId: current.managedGame.id
+          });
+
+          // После отмены сразу повторно отправляем актуальную полную
+          // таблицу ходов для всех фигур игрока. Клиент не зависит
+          // от сохранённого снимка подсказок до установки premove.
+          const currentView = getGameView(game, color);
+          send(socket, {
+            type: "possible_moves",
+            gameId: current.managedGame.id,
+            color,
+            moves: getPlayerPossibleMoves(game, color, currentView.visible)
           });
           return;
         }
