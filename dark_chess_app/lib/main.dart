@@ -267,14 +267,21 @@ class _ChessHomePageState extends State<ChessHomePage>
     };
 
     final symbol = (color == 'white' ? whiteSymbols : blackSymbols)[type] ?? '';
-    return Text(
-      symbol,
-      textAlign: TextAlign.center,
-      style: TextStyle(
-        fontSize: (size ?? 100) * 1.12,
-        height: 1.0,
-        fontWeight: FontWeight.w400,
-        color: color == 'white' ? const Color(0xFFFFFDF5) : const Color(0xFF080909),
+    return Transform.translate(
+      // У Unicode-шахматных символов визуальный центр выше геометрического.
+      // Сдвигаем рисунок вниз пропорционально размеру фигуры.
+      offset: Offset(0, (size ?? 100) * 0.12),
+      child: Text(
+        symbol,
+        textAlign: TextAlign.center,
+        style: TextStyle(
+          fontSize: (size ?? 100) * 1.12,
+          height: 1.0,
+          fontWeight: FontWeight.w400,
+          color: color == 'white'
+              ? const Color(0xFFFFFDF5)
+              : const Color(0xFF080909),
+        ),
       ),
     );
   }
