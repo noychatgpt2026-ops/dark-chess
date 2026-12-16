@@ -162,6 +162,7 @@ class _ChessHomePageState extends State<ChessHomePage>
   List<Map<String, dynamic>> leaderboardPlayers = [];
   bool isLoadingLeaderboard = false;
   bool showLeaderboardPage = false;
+  bool showHistoryPage = false;
   String leaderboardMode = 'blitz';
   bool leaderboardOnlyOnline = false;
   final TextEditingController leaderboardSearchController = TextEditingController();
@@ -299,14 +300,15 @@ class _ChessHomePageState extends State<ChessHomePage>
     });
   }
 
-  List<Map<String, dynamic>> get gamesWhereMyTurn {
-    return myGames.where((game) {
-      return game['gameId'] != currentGameId &&
-          game['yourTurn'] == true &&
-          game['winner'] == null &&
-          game['completedAt'] == null;
-    }).toList();
-  }
+  List<Map<String, dynamic>> get activeMyGames => myGames.where((game) {
+        return game['winner'] == null && game['completedAt'] == null;
+      }).toList();
+
+  List<Map<String, dynamic>> get gamesWhereMyTurn =>
+      activeMyGames.where((game) => game['yourTurn'] == true).toList();
+
+  List<Map<String, dynamic>> get gamesWhereOpponentTurn =>
+      activeMyGames.where((game) => game['yourTurn'] != true).toList();
 
   @override
   void initState() {
@@ -2352,9 +2354,19 @@ void showInvitationDialog() {
   void openLeaderboard() {
     setState(() {
       showLeaderboardPage = true;
+      showHistoryPage = false;
       errorMessage = '';
     });
     requestLeaderboard();
+  }
+
+  void openHistory() {
+    setState(() {
+      showHistoryPage = true;
+      showLeaderboardPage = false;
+      errorMessage = '';
+    });
+    requestMyGames();
   }
 
   String describeLastMove(dynamic value) {
@@ -4054,36 +4066,56 @@ void showInvitationDialog() {
     );
   }
 
-  Widget buildMyGamesList({
-    required double width,
-    required bool onlyMyTurn,
-  }) {
-    if (onlyMyTurn) {
-      final games = gamesWhereMyTurn;
-      if (games.isEmpty) return const SizedBox.shrink();
+  Widget buildActiveGamesSection(
+    String title,
+    List<Map<String, dynamic>> games,
+  ) {
+    if (games.isEmpty) return const SizedBox.shrink();
+
+    return Container(
+      width: double.infinity,
+      padding: const EdgeInsets.all(12),
+      decoration: BoxDecoration(
+        color: const Color(0xFF1B242E),
+        borderRadius: BorderRadius.circular(12),
+        border: Border.all(color: const Color(0xFF344650)),
+      ),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          Text(
+            title,
+            style: const TextStyle(
+              fontSize: 12,
+              letterSpacing: 1.3,
+              color: Colors.white54,
+              fontWeight: FontWeight.bold,
+            ),
+          ),
+          const SizedBox(height: 8),
+          ...games.map((game) => buildGameCard(game, compact: true)),
+        ],
+      ),
+    );
+  }
+
+  Widget buildActiveGames(double width) {
+    final myTurnGames = gamesWhereMyTurn;
+    final opponentTurnGames = gamesWhereOpponentTurn;
+
+    if (myTurnGames.isEmpty && opponentTurnGames.isEmpty) {
       return Container(
         width: width,
-        padding: const EdgeInsets.all(12),
+        padding: const EdgeInsets.all(18),
         decoration: BoxDecoration(
           color: const Color(0xFF1B242E),
           borderRadius: BorderRadius.circular(12),
           border: Border.all(color: const Color(0xFF344650)),
         ),
-        child: Column(
-          crossAxisAlignment: CrossAxisAlignment.stretch,
-          children: [
-            const Text(
-              'ВАШ ХОД В ДРУГИХ ПАРТИЯХ',
-              style: TextStyle(
-                fontSize: 12,
-                letterSpacing: 1.3,
-                color: Colors.white54,
-                fontWeight: FontWeight.bold,
-              ),
-            ),
-            const SizedBox(height: 8),
-            ...games.map((game) => buildGameCard(game, compact: true)),
-          ],
+        child: const Text(
+          'Активных партий пока нет.',
+          textAlign: TextAlign.center,
+          style: TextStyle(color: Colors.white70),
         ),
       );
     }
@@ -4091,6 +4123,38 @@ void showInvitationDialog() {
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
+        buildActiveGamesSection('ВАШ ХОД', myTurnGames),
+        if (myTurnGames.isNotEmpty && opponentTurnGames.isNotEmpty)
+          const SizedBox(height: 10),
+        buildActiveGamesSection('ХОД ПРОТИВНИКА', opponentTurnGames),
+      ],
+    );
+  }
+
+  Widget buildHistoryPage(double width) {
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        Row(
+          children: [
+            const Expanded(
+              child: Text(
+                'ИСТОРИЯ ИГР',
+                style: TextStyle(
+                  fontSize: 18,
+                  fontWeight: FontWeight.bold,
+                  letterSpacing: 1.2,
+                ),
+              ),
+            ),
+            IconButton(
+              tooltip: 'Обновить',
+              onPressed: requestMyGames,
+              icon: const Icon(Icons.refresh),
+            ),
+          ],
+        ),
+        const SizedBox(height: 8),
         SegmentedButton<String>(
           segments: const [
             ButtonSegment(value: 'my', label: Text('Мои')),
@@ -4520,22 +4584,38 @@ void showInvitationDialog() {
       children: [
         SizedBox(
           width: boardSize,
-          child: ElevatedButton.icon(
-            onPressed: openLeaderboard,
-            icon: const Icon(Icons.emoji_events),
-            label: const Text('Рейтинг игроков'),
-            style: ElevatedButton.styleFrom(
-              backgroundColor: const Color(0xFF285D52),
-              foregroundColor: Colors.white,
-              padding: const EdgeInsets.symmetric(vertical: 14),
-            ),
+          child: Row(
+            children: [
+              Expanded(
+                child: ElevatedButton.icon(
+                  onPressed: openLeaderboard,
+                  icon: const Icon(Icons.emoji_events),
+                  label: const Text('Рейтинг'),
+                  style: ElevatedButton.styleFrom(
+                    backgroundColor: const Color(0xFF285D52),
+                    foregroundColor: Colors.white,
+                    padding: const EdgeInsets.symmetric(vertical: 14),
+                  ),
+                ),
+              ),
+              const SizedBox(width: 8),
+              Expanded(
+                child: ElevatedButton.icon(
+                  onPressed: openHistory,
+                  icon: const Icon(Icons.history),
+                  label: const Text('История игр'),
+                  style: ElevatedButton.styleFrom(
+                    backgroundColor: const Color(0xFF285D52),
+                    foregroundColor: Colors.white,
+                    padding: const EdgeInsets.symmetric(vertical: 14),
+                  ),
+                ),
+              ),
+            ],
           ),
         ),
         const SizedBox(height: 12),
-        buildMyGamesList(
-          width: boardSize,
-          onlyMyTurn: false,
-        ),
+        buildActiveGames(boardSize),
         const SizedBox(height: 12),
         buildRequestsSection(boardSize),
         if (errorMessage.isNotEmpty) ...[
@@ -4598,9 +4678,12 @@ void showInvitationDialog() {
             ),
           ],
         ),
-        leading: showLeaderboardPage ? IconButton(
+        leading: (showLeaderboardPage || showHistoryPage) ? IconButton(
           tooltip: 'Назад',
-          onPressed: () => setState(() => showLeaderboardPage = false),
+          onPressed: () => setState(() {
+            showLeaderboardPage = false;
+            showHistoryPage = false;
+          }),
           icon: const Icon(Icons.arrow_back),
         ) : null,
         actions: [
@@ -4647,9 +4730,11 @@ void showInvitationDialog() {
                   constraints: const BoxConstraints(maxWidth: 720),
                   child: showLeaderboardPage
                       ? buildLeaderboard(boardSize)
-                      : currentGameId == null
-                          ? buildLobby(boardSize)
-                          : buildGameScreen(boardSize),
+                      : showHistoryPage
+                          ? buildHistoryPage(boardSize)
+                          : currentGameId == null
+                              ? buildLobby(boardSize)
+                              : buildGameScreen(boardSize),
                 ),
               ),
             );
