@@ -119,21 +119,29 @@ async function run(): Promise<void> {
     damagedGame.whiteTimeRemainingMs = -500;
     damagedGame.blackTimeRemainingMs = null;
     damagedGame.turnStartedAt = "not-a-valid-date";
-    // Активная партия не должна удаляться из-за истёкшего TTL черновика.
-    damagedGame.draftExpiresAt = new Date(Date.now() - 60_000).toISOString();
     storedGames.push(damagedGame);
 
-    const expiredDraft = JSON.parse(JSON.stringify(game));
-    expiredDraft.id = "restart-test-expired-draft";
-    expiredDraft.whitePlayerId = "restart-test-expired-white";
-    expiredDraft.blackPlayerId = "restart-test-expired-black";
-    expiredDraft.isActive = false;
-    expiredDraft.startedAt = null;
-    expiredDraft.turnStartedAt = null;
-    expiredDraft.state.history = [expiredDraft.state.history[0]];
-    expiredDraft.state.currentTurn = "white";
-    expiredDraft.draftExpiresAt = new Date(Date.now() - 60_000).toISOString();
-    storedGames.push(expiredDraft);
+    const waitingGame = JSON.parse(JSON.stringify(game));
+    waitingGame.id = "restart-test-waiting-game";
+    waitingGame.whitePlayerId = "restart-test-waiting-white";
+    waitingGame.blackPlayerId = "restart-test-waiting-black";
+    waitingGame.isActive = false;
+    waitingGame.startedAt = null;
+    waitingGame.turnStartedAt = null;
+    waitingGame.state.history = [waitingGame.state.history[0]];
+    waitingGame.state.currentTurn = "white";
+    storedGames.push(waitingGame);
+
+    const legacyReadyGame = JSON.parse(JSON.stringify(game));
+    legacyReadyGame.id = "restart-test-legacy-ready";
+    legacyReadyGame.whitePlayerId = "restart-test-legacy-white";
+    legacyReadyGame.blackPlayerId = "restart-test-legacy-black";
+    legacyReadyGame.isActive = false;
+    legacyReadyGame.startedAt = null;
+    legacyReadyGame.turnStartedAt = null;
+    legacyReadyGame.state.history = legacyReadyGame.state.history.slice(0, 3);
+    legacyReadyGame.state.currentTurn = "white";
+    storedGames.push(legacyReadyGame);
 
     await writeFile(storagePath, JSON.stringify(storedGames), "utf8");
 
@@ -187,9 +195,18 @@ async function run(): Promise<void> {
 
   const damaged = manager.getManagedGame("restart-test-damaged-clock");
 
+  const restoredWaiting = manager.getManagedGame("restart-test-waiting-game");
   assert(
-    manager.getManagedGame("restart-test-expired-draft") === null,
-    "Просроченный черновик не восстанавливается после перезапуска"
+    restoredWaiting !== null && restoredWaiting.isActive === false,
+    "Партия без первых ходов сохраняется после перезапуска без срока удаления"
+  );
+
+  const restoredLegacyReady = manager.getManagedGame("restart-test-legacy-ready");
+  assert(
+    restoredLegacyReady !== null &&
+    restoredLegacyReady.isActive === true &&
+    restoredLegacyReady.turnStartedAt !== null,
+    "Старая партия с первым ходом каждого игрока восстанавливается уже с работающими часами"
   );
 
   assert(
