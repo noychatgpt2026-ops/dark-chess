@@ -910,6 +910,7 @@ class _ChessHomePageState extends State<ChessHomePage>
       showHistoryPage = false;
       showLeaderboardPage = false;
       currentGameId = gameId;
+      possibleMovesBySquare.clear();
       currentGameMode = null;
       currentGameReadOnly = false;
       currentGameChatAllowed = false;
@@ -1483,15 +1484,13 @@ class _ChessHomePageState extends State<ChessHomePage>
               }
             }
 
-            setState(() {
-              possibleMovesBySquare = updatedMoves;
-              if (selectedRow != null && selectedCol != null) {
-                highlightedSquares = getServerPossibleMoves(
-                  selectedRow!,
-                  selectedCol!,
-                );
-              }
-            });
+            possibleMovesBySquare = updatedMoves;
+            if (selectedRow != null && selectedCol != null) {
+              highlightedSquares = getServerPossibleMoves(
+                selectedRow!,
+                selectedCol!,
+              );
+            }
             break;
 
           case 'game_state':
@@ -1551,7 +1550,6 @@ class _ChessHomePageState extends State<ChessHomePage>
             final rawBoard = message['board'];
             final rawVisible = message['visible'];
             final rawCastlingMoves = message['castlingMoves'];
-            final rawPossibleMoves = message['possibleMoves'];
 
             if (rawBoard is! List || rawVisible is! List) break;
 
