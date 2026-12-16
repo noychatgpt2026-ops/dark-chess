@@ -363,6 +363,15 @@ void main() {
 
     expect(find.text('Отменить ход заранее'), findsNothing);
 
+    final source = find.byKey(const ValueKey('board-square-7-4'));
+    final destination = find.byKey(const ValueKey('board-square-6-3'));
+    expect((tester.widget<Container>(source).decoration as BoxDecoration)
+        .border, isNotNull);
+    expect(
+      find.descendant(of: destination, matching: find.byType(DecoratedBox)),
+      findsOneWidget,
+    );
+
     await tester.pumpWidget(const SizedBox.shrink());
     await tester.pump();
   });
