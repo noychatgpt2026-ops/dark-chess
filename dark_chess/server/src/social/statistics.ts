@@ -245,35 +245,41 @@ export async function recordHeadToHeadResult(
       stats: PlayerStatistics,
       result: GameResult,
       change: number
-    ): void => {
+    ): number => {
       const modeStats = stats[mode];
+      const previousRating = modeStats.rating;
       modeStats.played++;
       if (result === "win") modeStats.wins++;
       else if (result === "loss") modeStats.losses++;
       else modeStats.draws++;
-      modeStats.rating = Math.max(0, modeStats.rating + change);
+      modeStats.rating = Math.max(0, previousRating + change);
+      const actualChange = modeStats.rating - previousRating;
       stats.ratingHistory.push({
         gameId,
         mode,
         result,
-        change: modeStats.rating - (modeStats.rating - change),
+        change: actualChange,
         ratingAfter: modeStats.rating,
         playedAt: new Date().toISOString()
       });
+      return actualChange;
     };
 
-    apply(
+    const actualWhiteChange = apply(
       whiteStats,
       winner === null ? "draw" : winner === "white" ? "win" : "loss",
       whiteChange
     );
-    apply(
+    const actualBlackChange = apply(
       blackStats,
       winner === null ? "draw" : winner === "black" ? "win" : "loss",
       blackChange
     );
 
     await saveAll(all);
-    return { whiteChange, blackChange };
+    return {
+      whiteChange: actualWhiteChange,
+      blackChange: actualBlackChange
+    };
   });
 }
