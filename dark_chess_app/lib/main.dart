@@ -4482,7 +4482,7 @@ void showInvitationDialog() {
                 alignment: Alignment.center,
                 children: [
                   buildBoard(boardDisplaySize - 8),
-                  if (isReviewing)
+                  if (isReviewing && !gameCompleted)
                     IgnorePointer(
                       child: SizedBox(
                         width: (boardDisplaySize - 8) / 4,
