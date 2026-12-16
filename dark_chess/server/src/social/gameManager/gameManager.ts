@@ -34,7 +34,6 @@ export interface ManagedGame {
   state: GameState;
 
   createdAt: string;
-  draftExpiresAt: string;
   isActive: boolean;
   startedAt: string | null;
   completedAt: string | null;
@@ -57,6 +56,17 @@ export interface ManagedGameClock {
 
 function durationToMilliseconds(mode: GameMode, duration: number): number {
   return duration * (mode === "blitz" ? 60_000 : 86_400_000);
+}
+
+// Начальная позиция занимает history[0], затем по одному элементу на ход.
+export const MIN_MOVES_PER_PLAYER_TO_START_CLOCKS = 1;
+export const MIN_MOVES_PER_PLAYER_TO_SAVE_ON_RESIGNATION = 2;
+
+export function hasEachPlayerMadeAtLeastMoves(
+  game: Pick<ManagedGame, "state">,
+  movesPerPlayer: number
+): boolean {
+  return game.state.history.length >= 1 + movesPerPlayer * 2;
 }
 
 function getClockValues(game: ManagedGame, now: number) {
@@ -126,24 +136,16 @@ export async function initializeGameManager(): Promise<void> {
         new Date().toISOString();
 
       const isActive =
-        typeof legacyGame.isActive === "boolean"
-          ? legacyGame.isActive
-          : (legacyGame.state?.history?.length ?? 0) >= 5;
+        legacyGame.isActive === true ||
+        hasEachPlayerMadeAtLeastMoves(
+          legacyGame,
+          MIN_MOVES_PER_PLAYER_TO_START_CLOCKS
+        );
 
       const durationMs = durationToMilliseconds(
         legacyGame.mode,
         legacyGame.duration
       );
-      const draftExpiresAt =
-        typeof legacyGame.draftExpiresAt === "string" &&
-        Number.isFinite(Date.parse(legacyGame.draftExpiresAt))
-          ? legacyGame.draftExpiresAt
-          : new Date(Date.parse(createdAt) + durationMs).toISOString();
-
-      // Истёкшие черновики не восстанавливаются после перезапуска.
-      if (!isActive && Date.parse(draftExpiresAt) <= Date.now()) {
-        continue;
-      }
 
       // Не допускаем зависания часов из-за повреждённой даты или остатка времени.
       const savedTurnStartedAt =
@@ -170,13 +172,15 @@ export async function initializeGameManager(): Promise<void> {
           ? legacyGame.blackTimeRemainingMs
           : durationMs;
 
+      // Убираем устаревшее поле срока жизни из сохранений предыдущих версий.
+      const { draftExpiresAt: _legacyDraftExpiresAt, ...savedGameWithoutDraftExpiry } = legacyGame;
+
       const game: ManagedGame = {
-        ...legacyGame,
+        ...savedGameWithoutDraftExpiry,
         createdAt,
-        draftExpiresAt,
         isActive,
         startedAt: isActive
-          ? legacyGame.startedAt ?? createdAt
+          ? legacyGame.startedAt ?? new Date().toISOString()
           : null,
         completionReason:
           legacyGame.completionReason ??
@@ -231,9 +235,6 @@ export async function createManagedGame(
       blackNickname,
       state: createGame(),
       createdAt: now,
-      draftExpiresAt: new Date(
-        Date.parse(now) + durationToMilliseconds(mode, duration)
-      ).toISOString(),
       isActive: false,
       startedAt: null,
       completedAt: null,
@@ -258,11 +259,7 @@ export async function createManagedGame(
   });
 }
 
-/**
- * Активирует партию после двух ходов каждого игрока.
- * Начальная позиция занимает history[0], поэтому history.length >= 5
- * означает, что оба игрока сделали по два хода.
- */
+/** Активирует игровые часы после первого хода каждого игрока. */
 export async function activateManagedGame(
   gameId: string
 ): Promise<ManagedGame | null> {
@@ -273,7 +270,7 @@ export async function activateManagedGame(
       return game ?? null;
     }
 
-    if (game.state.history.length < 5) {
+    if (!hasEachPlayerMadeAtLeastMoves(game, MIN_MOVES_PER_PLAYER_TO_START_CLOCKS)) {
       return game;
     }
 
