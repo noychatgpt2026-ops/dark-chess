@@ -2589,6 +2589,27 @@ if (message.type === "cancel_public_request") {
         );
         if (!executed) break;
 
+        // Автоматический premove адресата считается его ходом и
+        // отклоняет ожидающее предложение ничьей так же, как обычный ход.
+        if (
+          currentManagedGame.drawOfferBy !== null &&
+          currentManagedGame.drawOfferBy !== nextColor
+        ) {
+          const offererColor = currentManagedGame.drawOfferBy;
+          await setManagedGameDrawOffer(currentManagedGame.id, null);
+
+          const offererSocket = getGameConnection(
+            currentManagedGame.id,
+            offererColor
+          );
+          if (offererSocket) {
+            send(offererSocket, {
+              type: "draw_offer_expired",
+              gameId: currentManagedGame.id
+            });
+          }
+        }
+
         if (currentManagedGame.isActive) {
           await advanceManagedGameClock(
             currentManagedGame.id,
