@@ -18,6 +18,7 @@ async function runTests(): Promise<void> {
     const {
       initializeGameManager,
       createManagedGame,
+      activateManagedGame,
       getManagedGame,
       finishManagedGame,
       completeManagedGame,
@@ -194,7 +195,7 @@ async function runTests(): Promise<void> {
     );
     const completedHistoryLength = captureGame.state.history.length;
     assert(
-      !makeMove(captureGame.state, { row: 1, col: 0 }, { row: 0, col: 1 }) &&
+      !makeMove(captureGame.state, { row: 0, col: 0 }, { row: 0, col: 1 }) &&
       captureGame.state.history.length === completedHistoryLength,
       "После захвата короля новые ходы не принимаются"
     );
