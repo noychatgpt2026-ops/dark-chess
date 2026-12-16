@@ -43,6 +43,7 @@ import {
   createInvitation,
   getUserInvitations,
   respondToInvitation,
+  rollbackAcceptedInvitation,
   cancelInvitation
 } from "./server/src/social/invitations";
 
@@ -57,6 +58,7 @@ import {
   getPublicRequests,
   getMyPublicRequests,
   joinPublicRequest,
+  rollbackJoinedPublicRequest,
   cancelPublicRequest
 } from "./server/src/social/publicRequests";
 
@@ -1678,6 +1680,7 @@ if (message.type === "create_invitation") {
         return;
       }
 
+      let acceptedInvitationId: string | null = null;
       try {
         const invitation = await respondToInvitation(
           message.invitationId,
@@ -1686,6 +1689,7 @@ if (message.type === "create_invitation") {
         );
 
 if (invitation.status === "accepted") {
+  acceptedInvitationId = invitation.id;
   const fromProfile = await getProfile(invitation.fromUserId);
   const toProfile = await getProfile(invitation.toUserId);
 
@@ -1740,6 +1744,17 @@ send(socket, {
           invitations: await getUserInvitations(userId)
         });
       } catch (error) {
+        if (acceptedInvitationId) {
+          try {
+            await rollbackAcceptedInvitation(acceptedInvitationId, userId);
+            send(socket, {
+              type: "invitations",
+              invitations: await getUserInvitations(userId)
+            });
+          } catch (rollbackError) {
+            console.error("Не удалось вернуть приглашение после ошибки создания партии:", rollbackError);
+          }
+        }
         send(socket, {
           type: "error",
           message: error instanceof Error
@@ -1859,6 +1874,7 @@ if (message.type === "join_public_request") {
     return;
   }
 
+  let claimedRequestId: string | null = null;
   try {
     const availableRequests = await getPublicRequests(userId);
     const targetRequest = availableRequests.find(
@@ -1888,6 +1904,7 @@ if (message.type === "join_public_request") {
       message.requestId,
       userId
     );
+    claimedRequestId = request.id;
 
     const game = await createManagedGame(
       request.fromUserId,
@@ -1915,6 +1932,14 @@ if (message.type === "join_public_request") {
 
     await broadcastPublicRequests();
   } catch (error) {
+    if (claimedRequestId) {
+      try {
+        await rollbackJoinedPublicRequest(claimedRequestId, userId);
+        await broadcastPublicRequests();
+      } catch (rollbackError) {
+        console.error("Не удалось освободить открытую заявку после ошибки создания партии:", rollbackError);
+      }
+    }
     send(socket, {
       type: "error",
       message: error instanceof Error
