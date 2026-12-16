@@ -2294,9 +2294,22 @@ if (publicProfileUserId != currentUserId)
             heading('ЛИЧНЫЕ ПРИГЛАШЕНИЯ'),
             ...incoming.map((invitation) {
               return Card(
-                color: const Color(0xFF263440),
+                clipBehavior: Clip.antiAlias,
+                margin: const EdgeInsets.symmetric(vertical: 4),
+                shape: RoundedRectangleBorder(
+                  borderRadius: BorderRadius.circular(10),
+                  side: const BorderSide(
+                    color: Color(0xFF55C6A9),
+                    width: 1.4,
+                  ),
+                ),
+                color: const Color(0xFF263B3B),
                 child: ListTile(
                   contentPadding: const EdgeInsets.symmetric(horizontal: 10),
+                  leading: const CircleAvatar(
+                    backgroundColor: Color(0xFF285D52),
+                    child: Icon(Icons.mail_outline, color: Color(0xFF8CFFD5)),
+                  ),
                   title: Text(
                     invitation['fromNickname']?.toString() ?? 'Игрок',
                     style: const TextStyle(fontWeight: FontWeight.bold),
@@ -2334,9 +2347,19 @@ if (publicProfileUserId != currentUserId)
             heading('ОТКРЫТЫЕ ЗАЯВКИ ДРУГИХ ИГРОКОВ'),
             ...publicRequests.map((request) {
               return Card(
+                clipBehavior: Clip.antiAlias,
+                margin: const EdgeInsets.symmetric(vertical: 4),
+                shape: RoundedRectangleBorder(
+                  borderRadius: BorderRadius.circular(10),
+                  side: const BorderSide(color: Color(0xFF526C70)),
+                ),
                 color: const Color(0xFF263440),
                 child: ListTile(
                   contentPadding: const EdgeInsets.symmetric(horizontal: 10),
+                  leading: const CircleAvatar(
+                    backgroundColor: Color(0xFF344650),
+                    child: Icon(Icons.public, color: Color(0xFFB7C7C4)),
+                  ),
                   title: Text(
                     request['fromNickname']?.toString() ?? 'Игрок',
                     style: const TextStyle(fontWeight: FontWeight.bold),
@@ -2356,9 +2379,18 @@ if (publicProfileUserId != currentUserId)
             heading('ВАШИ ЗАЯВКИ'),
             ...myPublicRequests.map((request) {
               return Card(
+                margin: const EdgeInsets.symmetric(vertical: 4),
+                shape: RoundedRectangleBorder(
+                  borderRadius: BorderRadius.circular(10),
+                  side: const BorderSide(color: Color(0xFF46515A)),
+                ),
                 color: const Color(0xFF202830),
                 child: ListTile(
                   contentPadding: const EdgeInsets.symmetric(horizontal: 10),
+                  leading: const CircleAvatar(
+                    backgroundColor: Color(0xFF303A43),
+                    child: Icon(Icons.person_outline, color: Colors.white38),
+                  ),
                   title: const Text(
                     'Ваша заявка',
                     style: TextStyle(color: Colors.white54),
@@ -4804,6 +4836,84 @@ void showInvitationDialog() {
           ],
         ),
         const SizedBox(height: 8),
+
+        if (gameCompleted || shownWinner != null)
+          Container(
+            width: boardSize,
+            margin: const EdgeInsets.only(bottom: 8),
+            padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 11),
+            decoration: BoxDecoration(
+              color: shownWinner == null
+                  ? const Color(0xFF263440)
+                  : shownWinner == playerColor
+                      ? const Color(0xFF173F32)
+                      : playerColor == null
+                          ? const Color(0xFF263440)
+                          : const Color(0xFF482B32),
+              borderRadius: BorderRadius.circular(10),
+              border: Border.all(
+                color: shownWinner == null
+                    ? const Color(0xFF7C929D)
+                    : shownWinner == playerColor
+                        ? const Color(0xFF35D07F)
+                        : playerColor == null
+                            ? const Color(0xFF7C929D)
+                            : Colors.redAccent,
+                width: 1.5,
+              ),
+            ),
+            child: Row(
+              children: [
+                Icon(
+                  shownWinner == null
+                      ? Icons.handshake_outlined
+                      : shownWinner == playerColor
+                          ? Icons.emoji_events
+                          : playerColor == null
+                              ? Icons.flag_outlined
+                              : Icons.flag,
+                  color: shownWinner == null
+                      ? const Color(0xFFB7C7C4)
+                      : shownWinner == playerColor
+                          ? const Color(0xFF55E6A5)
+                          : playerColor == null
+                              ? const Color(0xFFB7C7C4)
+                              : Colors.redAccent,
+                  size: 25,
+                ),
+                const SizedBox(width: 10),
+                Expanded(
+                  child: Text(
+                    shownWinner == null
+                        ? 'Ничья'
+                        : playerColor == null
+                            ? 'Партия завершена'
+                            : shownWinner == playerColor
+                                ? 'Победа'
+                                : 'Поражение',
+                    style: const TextStyle(
+                      fontSize: 16,
+                      fontWeight: FontWeight.w800,
+                    ),
+                  ),
+                ),
+                if (completionReason != null)
+                  Text(
+                    completionReason == 'timeout'
+                        ? 'Время'
+                        : completionReason == 'resignation'
+                            ? 'Сдача'
+                            : completionReason == 'draw_agreed'
+                                ? 'Ничья'
+                                : '',
+                    style: const TextStyle(
+                      color: Colors.white70,
+                      fontSize: 12,
+                    ),
+                  ),
+              ],
+            ),
+          ),
 
         if (plannedPremove != null) ...[
           const SizedBox(height: 8),
