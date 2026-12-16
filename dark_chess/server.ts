@@ -1705,6 +1705,9 @@ if (invitation.status === "accepted") {
     invitation.mode,
     invitation.duration
   );
+  // После создания партии откатывать принятое приглашение уже нельзя:
+  // партия существует, даже если последующая рассылка состояния даст сбой.
+  acceptedInvitationId = null;
 
   const fromPlayer = onlineUsers.get(invitation.fromUserId);
 const toPlayer = onlineUsers.get(invitation.toUserId);
@@ -1747,10 +1750,23 @@ send(socket, {
         if (acceptedInvitationId) {
           try {
             await rollbackAcceptedInvitation(acceptedInvitationId, userId);
+            const refreshedInvitations = await getUserInvitations(userId);
             send(socket, {
               type: "invitations",
-              invitations: await getUserInvitations(userId)
+              invitations: refreshedInvitations
             });
+            const rolledBackInvitation = refreshedInvitations.find(
+              item => item.id === acceptedInvitationId
+            );
+            if (rolledBackInvitation) {
+              const sender = onlineUsers.get(rolledBackInvitation.fromUserId);
+              if (sender && sender.socket.readyState === WebSocket.OPEN) {
+                send(sender.socket, {
+                  type: "invitations",
+                  invitations: await getUserInvitations(rolledBackInvitation.fromUserId)
+                });
+              }
+            }
           } catch (rollbackError) {
             console.error("Не удалось вернуть приглашение после ошибки создания партии:", rollbackError);
           }
@@ -1914,6 +1930,9 @@ if (message.type === "join_public_request") {
       request.mode,
       request.duration
     );
+    // После создания партии заявка уже исполнена; дальнейшие ошибки
+    // рассылки не должны повторно открывать её для второго игрока.
+    claimedRequestId = null;
 
     connectPlayerToGame(game.id, "white", owner.socket);
     connectPlayerToGame(game.id, "black", socket);
