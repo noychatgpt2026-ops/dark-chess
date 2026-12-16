@@ -135,6 +135,50 @@ async function runTests(): Promise<void> {
       completedResign?.completionReason === "resignation",
       "Причина сдачи сохраняется"
     );
+    await setManagedGameDrawOffer(resignGame.id, "white");
+    await finishManagedGame(resignGame.id, "black", "resignation");
+    assert(
+      getManagedGame(resignGame.id)?.drawOfferBy === null,
+      "Предложение ничьей очищается при сдаче"
+    );
+
+    const captureGame = await createManagedGame(
+      `${suffix}-capture-white`,
+      `${suffix}-capture-black`,
+      "Белые",
+      "Чёрные",
+      "blitz",
+      5
+    );
+    captureGame.state.board = Array.from({ length: 8 }, () => Array(8).fill(null));
+    captureGame.state.board[1][0] = { type: "rook", color: "white" };
+    captureGame.state.board[0][0] = { type: "king", color: "black" };
+    captureGame.state.currentTurn = "white";
+    assert(
+      makeMove(captureGame.state, { row: 1, col: 0 }, { row: 0, col: 0 }),
+      "Белая ладья захватывает чёрного короля в тестовой позиции"
+    );
+    await setManagedGameDrawOffer(captureGame.id, "black");
+    await completeManagedGame(captureGame.id, "king_captured");
+    assert(
+      getManagedGame(captureGame.id)?.drawOfferBy === null,
+      "Предложение ничьей очищается при захвате короля"
+    );
+
+    const timeoutGame = await createManagedGame(
+      `${suffix}-timeout-white`,
+      `${suffix}-timeout-black`,
+      "Белые",
+      "Чёрные",
+      "blitz",
+      5
+    );
+    await setManagedGameDrawOffer(timeoutGame.id, "white");
+    await finishManagedGame(timeoutGame.id, "black", "timeout");
+    assert(
+      getManagedGame(timeoutGame.id)?.drawOfferBy === null,
+      "Предложение ничьей очищается при окончании времени"
+    );
 
     console.log("\\nВсе тесты исходов партии завершены.");
   } finally {
