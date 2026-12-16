@@ -5304,65 +5304,50 @@ void showInvitationDialog() {
         const SizedBox(height: 8),
 
         if (gameCompleted || shownWinner != null)
-          Container(
-            width: boardSize,
-            margin: const EdgeInsets.only(bottom: 8),
-            padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 11),
-            decoration: BoxDecoration(
-              color: shownWinner == null
-                  ? const Color(0xFF263440)
-                  : shownWinner == playerColor
-                      ? const Color(0xFF173F32)
-                      : playerColor == null
-                          ? const Color(0xFF263440)
-                          : const Color(0xFF482B32),
-              borderRadius: BorderRadius.circular(10),
-              border: Border.all(
-                color: shownWinner == null
-                    ? const Color(0xFF7C929D)
-                    : shownWinner == playerColor
-                        ? const Color(0xFF35D07F)
-                        : playerColor == null
-                            ? const Color(0xFF7C929D)
-                            : Colors.redAccent,
-                width: 1.5,
-              ),
-            ),
-            child: Row(
-              children: [
-                Icon(
-                  shownWinner == null
-                      ? Icons.handshake_outlined
-                      : shownWinner == playerColor
-                          ? Icons.emoji_events
-                          : playerColor == null
-                              ? Icons.flag_outlined
-                              : Icons.flag,
-                  color: shownWinner == null
-                      ? const Color(0xFFB7C7C4)
-                      : shownWinner == playerColor
-                          ? const Color(0xFF55E6A5)
-                          : playerColor == null
-                              ? const Color(0xFFB7C7C4)
-                              : Colors.redAccent,
-                  size: 25,
-                ),
-                const SizedBox(width: 10),
-                Expanded(
-                  child: Text(
-                    shownWinner == null
-                        ? 'Ничья'
-                        : playerColor == null
-                            ? 'Партия завершена'
-                            : shownWinner == playerColor
-                                ? 'Победа'
-                                : 'Поражение',
-                    style: const TextStyle(
-                      fontSize: 16,
-                      fontWeight: FontWeight.w800,
-                    ),
+          Builder(
+            builder: (context) {
+              // В завершённой партии показываем итоговый результат,
+              // а не результат выбранной исторической позиции.
+              final resultWinner = gameCompleted ? winner : shownWinner;
+              return Container(
+                width: boardSize,
+                margin: const EdgeInsets.only(bottom: 8),
+                padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 11),
+                decoration: BoxDecoration(
+                  color: resultWinner == null
+                      ? const Color(0xFF263440)
+                      : const Color(0xFF173F32),
+                  borderRadius: BorderRadius.circular(10),
+                  border: Border.all(
+                    color: resultWinner == null
+                        ? const Color(0xFF7C929D)
+                        : const Color(0xFF35D07F),
+                    width: 1.5,
                   ),
                 ),
+                child: Row(
+                  children: [
+                    Icon(
+                      resultWinner == null
+                          ? Icons.handshake_outlined
+                          : Icons.emoji_events,
+                      color: resultWinner == null
+                          ? const Color(0xFFB7C7C4)
+                          : const Color(0xFF55E6A5),
+                      size: 25,
+                    ),
+                    const SizedBox(width: 10),
+                    Expanded(
+                      child: Text(
+                        resultWinner == null
+                            ? 'Ничья'
+                            : 'Победили: ${getPlayerName(resultWinner)}',
+                        style: const TextStyle(
+                          fontSize: 16,
+                          fontWeight: FontWeight.w800,
+                        ),
+                      ),
+                    ),
                 if (completionReason != null)
                   Text(
                     completionReason == 'timeout'
@@ -5377,8 +5362,10 @@ void showInvitationDialog() {
                       fontSize: 12,
                     ),
                   ),
-              ],
-            ),
+                  ],
+                ),
+              );
+            },
           ),
 
         if (plannedPremove != null) ...[
