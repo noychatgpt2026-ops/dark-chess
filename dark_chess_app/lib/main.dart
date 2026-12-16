@@ -3569,6 +3569,19 @@ void showInvitationDialog() {
 
     final piece = board[row][col];
 
+    if (piece != null && piece['color'] == playerColor) {
+      final squareKey = '$row,$col';
+      final serverMoves = possibleMovesBySquare[squareKey];
+      debugPrint(
+        '[MOVE_HINTS] game=$currentGameId color=$playerColor '
+        'square=$squareKey piece=${piece['type']} '
+        'turn=$currentTurn visible=${visible[row][col]} '
+        'entryExists=${serverMoves != null} '
+        'moves=${serverMoves?.toList() ?? <String>[]} '
+        'entries=${possibleMovesBySquare.length}',
+      );
+    }
+
     if (selectedRow == null) {
       if (piece == null || piece['color'] != playerColor) return;
 
