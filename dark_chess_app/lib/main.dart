@@ -4427,46 +4427,55 @@ void showInvitationDialog() {
           child: Row(
             children: [
               Expanded(
-                child: IconButton(
-                  tooltip: 'Назад к списку партий',
-                  onPressed: () {
-                    setState(() {
-                      currentGameId = null;
-                      isReviewing = false;
-                      selectedRow = null;
-                      selectedCol = null;
-                      highlightedSquares.clear();
-                      currentGameReadOnly = false;
-                      errorMessage = '';
-                    });
-                    requestMyGames();
-                  },
-                  icon: const Icon(Icons.arrow_back, size: 28),
-                  style: IconButton.styleFrom(
-                    backgroundColor: const Color(0xFF285D52),
-                    foregroundColor: Colors.white,
-                    padding: const EdgeInsets.symmetric(vertical: 12),
+                child: SizedBox(
+                  height: 48,
+                  child: IconButton(
+                    tooltip: 'Назад к списку партий',
+                    onPressed: () {
+                      setState(() {
+                        currentGameId = null;
+                        isReviewing = false;
+                        selectedRow = null;
+                        selectedCol = null;
+                        highlightedSquares.clear();
+                        currentGameReadOnly = false;
+                        errorMessage = '';
+                      });
+                      requestMyGames();
+                    },
+                    icon: const Icon(Icons.arrow_back, size: 28),
+                    style: IconButton.styleFrom(
+                      backgroundColor: const Color(0xFF285D52),
+                      foregroundColor: Colors.white,
+                      padding: const EdgeInsets.symmetric(vertical: 12),
+                    ),
                   ),
                 ),
               ),
               const SizedBox(width: 8),
               Expanded(
-                child: OutlinedButton.icon(
-                  onPressed: currentGameChatAllowed ? openGameChat : null,
-                  icon: const Icon(Icons.chat_bubble_outline),
-                  label: const Text('Чат'),
+                child: SizedBox(
+                  height: 48,
+                  child: OutlinedButton.icon(
+                    onPressed: currentGameChatAllowed ? openGameChat : null,
+                    icon: const Icon(Icons.chat_bubble_outline),
+                    label: const Text('Чат'),
+                  ),
                 ),
               ),
               const SizedBox(width: 8),
               Expanded(
-                child: IconButton(
-                  tooltip: 'Обновить список партий',
-                  onPressed: requestMyGames,
-                  icon: const Icon(Icons.refresh),
-                  style: IconButton.styleFrom(
-                    backgroundColor: const Color(0xFF285D52),
-                    foregroundColor: Colors.white,
-                    padding: const EdgeInsets.symmetric(vertical: 12),
+                child: SizedBox(
+                  height: 48,
+                  child: IconButton(
+                    tooltip: 'Обновить список партий',
+                    onPressed: requestMyGames,
+                    icon: const Icon(Icons.refresh),
+                    style: IconButton.styleFrom(
+                      backgroundColor: const Color(0xFF285D52),
+                      foregroundColor: Colors.white,
+                      padding: const EdgeInsets.symmetric(vertical: 12),
+                    ),
                   ),
                 ),
               ),
