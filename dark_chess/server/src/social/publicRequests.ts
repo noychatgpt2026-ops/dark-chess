@@ -207,3 +207,37 @@ export async function cancelPublicRequest(
   });
 }
 
+
+
+/**
+ * Освобождает заявку, если после присоединения не удалось создать партию.
+ * Откат возможен только для того игрока, который занял именно эту заявку.
+ */
+export async function rollbackJoinedPublicRequest(
+  requestId: string,
+  userId: string
+): Promise<boolean> {
+  return withFileLock(requestsFile, async () => {
+    const requests = await loadRequests();
+    const request = requests.find(item => item.id === requestId);
+
+    if (
+      !request ||
+      request.status !== "joined" ||
+      request.joinedByUserId !== userId
+    ) {
+      return false;
+    }
+
+    if (requestExpiresAt(request) <= Date.now()) {
+      request.status = "cancelled";
+    } else {
+      request.status = "open";
+    }
+    request.joinedByUserId = null;
+    request.joinedAt = null;
+
+    await saveRequests(requests);
+    return request.status === "open";
+  });
+}
