@@ -10,6 +10,15 @@ function assert(condition: boolean, message: string): void {
   console.log(`PASS: ${message}`);
 }
 
+async function rejects(operation: () => Promise<unknown>): Promise<boolean> {
+  try {
+    await operation();
+    return false;
+  } catch {
+    return true;
+  }
+}
+
 async function runTests(): Promise<void> {
   const testDirectory = await mkdtemp(join(tmpdir(), "dark-chess-manager-"));
   process.env.DARK_CHESS_DATA_DIR = testDirectory;
@@ -44,6 +53,25 @@ async function runTests(): Promise<void> {
     const game1 = await createManagedGame(
       player1, player2, "Ной", "Игрок2", "blitz", 5
     );
+    assert(
+      await rejects(() => createManagedGame(
+        player1, player2, "Ной", "Игрок2", "blitz", 1
+      )),
+      "Менеджер отклоняет недопустимую длительность блица"
+    );
+    assert(
+      await rejects(() => createManagedGame(
+        player1, player2, "Ной", "Игрок2", "correspondence", 2
+      )),
+      "Менеджер отклоняет недопустимую длительность заочной партии"
+    );
+    assert(
+      await rejects(() => createManagedGame(
+        player1, player2, "Ной", "Игрок2", "rapid" as any, 10
+      )),
+      "Менеджер отклоняет неизвестный режим партии"
+    );
+
     const game2 = await createManagedGame(
       player3, player4, "Игрок3", "Игрок4", "correspondence", 3
     );
