@@ -3865,6 +3865,15 @@ void showInvitationDialog() {
 
     final pieceType = piece?['type']?.toString() ?? '';
     final pieceColor = piece?['color']?.toString() ?? '';
+    final premoveFrom = plannedPremove?['from'];
+    final premoveTo = plannedPremove?['to'];
+    final isPremoveSquare = isVisible &&
+        ((premoveFrom is Map &&
+                premoveFrom['row'] == row &&
+                premoveFrom['col'] == col) ||
+            (premoveTo is Map &&
+                premoveTo['row'] == row &&
+                premoveTo['col'] == col));
 
     final isAnimatingDestination = moveAnimation != null &&
         moveAnimation!['toRow'] == row &&
@@ -3888,6 +3897,11 @@ void showInvitationDialog() {
       // разрешения gesture arena (tap/drag recognizers).
       behavior: HitTestBehavior.opaque,
       onPointerDown: (_) {
+        // Любое касание доски отменяет ожидающий premove, включая
+        // пустые/чужие клетки и начало перетаскивания.
+        if (plannedPremove != null) {
+          cancelPlannedMove();
+        }
         if (piece != null && piece['color'] == playerColor) {
           onSquareTap(row, col);
         }
@@ -3981,39 +3995,22 @@ void showInvitationDialog() {
                   ),
                 ),
               ),
-            if (plannedPremove != null &&
-                plannedPremove!['to'] is Map &&
-                (plannedPremove!['to'] as Map)['row'] == row &&
-                (plannedPremove!['to'] as Map)['col'] == col &&
-                isVisible)
+            if (isPremoveSquare)
               Positioned.fill(
                 child: IgnorePointer(
                   child: AnimatedBuilder(
                     animation: moveHintController,
                     builder: (context, child) {
-                      final opacity = 0.35 + moveHintController.value * 0.65;
-                      final plannedPiece = plannedPremove!['piece'] as Map?;
-                      final plannedColor = plannedPiece?['color']?.toString() ?? '';
-                      final plannedType = plannedPiece?['type']?.toString() ?? '';
+                      final opacity = 0.30 + moveHintController.value * 0.70;
                       return DecoratedBox(
                         decoration: BoxDecoration(
                           border: Border.all(
-                            color: const Color(0xFFFFD54F).withValues(alpha: opacity),
+                            color: const Color(0xFFFFD54F)
+                                .withValues(alpha: opacity),
                             width: 3,
                           ),
-                          color: const Color(0xFFFFD54F).withValues(alpha: 0.10 * opacity),
-                        ),
-                        child: Center(
-                          child: Opacity(
-                            opacity: opacity,
-                            child: FittedBox(
-                              child: buildPieceImage(
-                                plannedColor,
-                                plannedType,
-                                size: 100,
-                              ),
-                            ),
-                          ),
+                          color: const Color(0xFFFFD54F)
+                              .withValues(alpha: 0.16 * opacity),
                         ),
                       );
                     },
