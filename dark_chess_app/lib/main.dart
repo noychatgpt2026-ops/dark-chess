@@ -3923,10 +3923,20 @@ void showInvitationDialog() {
             ? const Color(0xFFC1D9B4)
             : const Color(0xFF4F754F);
 
-    final pieceType = piece?['type']?.toString() ?? '';
-    final pieceColor = piece?['color']?.toString() ?? '';
     final premoveFrom = plannedPremove?['from'];
     final premoveTo = plannedPremove?['to'];
+    final premovePiece = plannedPremove?['piece'];
+    final isPremoveDestination = isVisible &&
+        premoveTo is Map &&
+        premoveTo['row'] == row &&
+        premoveTo['col'] == col;
+    // Показываем запланированную фигуру на клетке назначения,
+    // не меняя фактическое состояние доски.
+    final displayedPiece = isPremoveDestination && premovePiece is Map
+        ? premovePiece
+        : piece;
+    final pieceType = displayedPiece?['type']?.toString() ?? '';
+    final pieceColor = displayedPiece?['color']?.toString() ?? '';
     final isPremoveSquare = isVisible &&
         ((premoveFrom is Map &&
                 premoveFrom['row'] == row &&
@@ -4090,7 +4100,9 @@ void showInvitationDialog() {
                   ),
                 );
               },
-              child: isVisible && piece != null && !isAnimatingDestination
+              child: isVisible &&
+                  displayedPiece != null &&
+                  !isAnimatingDestination
                   ? Center(
                       key: ValueKey('${pieceColor}_$pieceType'),
                       child: Padding(
