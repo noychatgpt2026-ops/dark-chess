@@ -248,13 +248,13 @@ async function run(): Promise<void> {
       message => message.type === "game_tables" &&
         Array.isArray(message.allGames) &&
         message.allGames.some((row: ServerMessage) =>
-          row.gameId === gameId && row.status === "Черновик"
+          row.gameId === gameId && row.status === "Начинается"
         ),
       "live game table update for a spectator"
     );
     assert(
       liveTables.allGames.some((row: ServerMessage) =>
-        row.gameId === gameId && row.status === "Черновик" && row.color === null
+        row.gameId === gameId && row.status === "Начинается" && row.color === null
       ),
       "Новая партия появляется в таблице «Все» у уже подключённого зрителя"
     );
@@ -272,7 +272,7 @@ async function run(): Promise<void> {
     );
     assert(
       whiteAfterFirstMove.isActive === false,
-      "После первого хода партия остаётся черновиком"
+      "После хода только одного игрока игровые часы ещё не запущены"
     );
 
     // Белые планируют ход конём во время очереди чёрных.
@@ -325,12 +325,9 @@ async function run(): Promise<void> {
     );
     assert(
       Number(whiteAfterPremove.historyLength) === 4 &&
-        whiteAfterPremove.isActive === false,
-      "После трёх совершённых ходов партия остаётся черновиком (получено: " +
-        JSON.stringify({
-          historyLength: whiteAfterPremove.historyLength,
-          isActive: whiteAfterPremove.isActive
-        }) + ")"
+        whiteAfterPremove.isActive === true &&
+        whiteAfterPremove.clock?.isRunning === true,
+      "Игровые часы запускаются после первого хода каждого игрока, даже если следующий ход выполнился автоматически"
     );
 
     black.send({
@@ -342,11 +339,11 @@ async function run(): Promise<void> {
       message => message.type === "game_state" &&
         message.gameId === gameId &&
         message.historyLength >= 5,
-      "fourth move and draft activation"
+      "fourth move after clocks have already started"
     );
     assert(
       activatedState.isActive === true,
-      "Партия активируется после двух ходов каждого участника, включая исполненный premove"
+      "Партия уже активна после первого хода каждого участника"
     );
 
     // Чёрные планируют d7-d5. Белая пешка с d4 может занять d5
