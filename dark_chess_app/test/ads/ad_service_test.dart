@@ -1,0 +1,40 @@
+import 'package:flutter_test/flutter_test.dart';
+import 'package:dark_chess_app/ads/ad_service.dart';
+
+void main() {
+  group('NoAdsService', () {
+    const service = NoAdsService();
+
+    test('реклама выключена по умолчанию', () {
+      expect(service.isEnabled, isFalse);
+    });
+
+    test('баннер не занимает место в интерфейсе', () {
+      expect(
+        service.buildBanner(placement: AdPlacement.lobbyBanner),
+        isA<SizedBox>(),
+      );
+    });
+
+    test('межстраничная реклама безопасно пропускается', () async {
+      await expectLater(
+        service.showInterstitial(
+          placement: AdPlacement.afterGameInterstitial,
+        ),
+        completes,
+      );
+    });
+
+    test('наградное видео сообщает, что реклама недоступна', () async {
+      expect(
+        await service.showRewarded(),
+        RewardedAdResult.unavailable,
+      );
+    });
+
+    test('инициализация и освобождение ресурсов не требуют SDK', () async {
+      await service.initialize();
+      await service.dispose();
+    });
+  });
+}
