@@ -3963,6 +3963,8 @@ void showInvitationDialog() {
                         child: Center(
                           child: Opacity(
                             opacity: opacity,
+                            child: Transform.translate(
+                            offset: const Offset(0, 4),
                             child: Text(
                               plannedSymbol,
                               style: TextStyle(
@@ -4000,8 +4002,10 @@ void showInvitationDialog() {
                   ? Center(
                       key: ValueKey(symbol),
                       child: FittedBox(
-                        child: Text(
-                          symbol,
+                        child: Transform.translate(
+                          offset: const Offset(0, 4),
+                          child: Text(
+                            symbol,
                           style: TextStyle(
                             fontSize: 48,
                             color: isWhitePiece
@@ -4065,8 +4069,10 @@ void showInvitationDialog() {
               width: 52,
               height: 52,
               child: Center(
-                child: Text(
-                  symbol,
+                child: Transform.translate(
+                  offset: const Offset(0, 4),
+                  child: Text(
+                    symbol,
                   style: TextStyle(
                     fontSize: 52,
                     color: isWhitePiece
@@ -4222,6 +4228,8 @@ void showInvitationDialog() {
                     child: IgnorePointer(
                       child: Center(
                         child: FittedBox(
+                          child: Transform.translate(
+                          offset: const Offset(0, 4),
                           child: Text(
                             animatedSymbol,
                             style: TextStyle(
