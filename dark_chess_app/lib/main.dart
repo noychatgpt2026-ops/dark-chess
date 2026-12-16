@@ -4333,7 +4333,7 @@ void showInvitationDialog() {
     return Container(
       width: width,
       height: height,
-      padding: const EdgeInsets.symmetric(horizontal: 2, vertical: 6),
+      padding: const EdgeInsets.symmetric(horizontal: 0, vertical: 6),
       decoration: BoxDecoration(
         color: const Color(0xFF59636F),
         borderRadius: BorderRadius.circular(7),
@@ -4351,15 +4351,15 @@ void showInvitationDialog() {
                         final capturedImage = buildPieceImage(
                           capturedColor,
                           group.key,
-                          size: 21,
+                          size: 19,
                         );
-                        const pieceHeight = 24.0;
-                        const overlap = 16.8; // Перекрытие 30% высоты фигуры.
+                        const pieceHeight = 22.0;
+                        const overlap = 15.4; // Перекрытие 30% высоты фигуры.
                         final stackHeight =
                             pieceHeight + (group.value - 1) * overlap;
 
                         return SizedBox(
-                          width: width - 6,
+                          width: width,
                           height: stackHeight,
                           child: Stack(
                             clipBehavior: Clip.none,
@@ -4369,7 +4369,7 @@ void showInvitationDialog() {
                                   left: 0,
                                   top: i * overlap,
                                   child: SizedBox(
-                                    width: width - 8,
+                                    width: width,
                                     height: pieceHeight,
                                     child: Align(
                                       alignment: Alignment.center,
@@ -5124,7 +5124,7 @@ void showInvitationDialog() {
         : 'Соперник';
 
     final capturedPanelWidth =
-        (boardSize * 0.10).clamp(38.0, 48.0).toDouble();
+        ((boardSize * 0.10).clamp(38.0, 48.0) * 0.6).toDouble();
     final boardDisplaySize =
         boardSize - capturedPanelWidth * 2 - 4;
     final ownCaptureColor = playerColor ?? 'white';
