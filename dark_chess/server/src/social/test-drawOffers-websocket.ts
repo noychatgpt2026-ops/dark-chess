@@ -104,7 +104,7 @@ async function run(): Promise<void> {
   const child = spawn(process.execPath, [resolve(root, "node_modules/tsx/dist/cli.mjs"), resolve(root, "server.ts")], {
     cwd: temp,
     env: { ...process.env, DARK_CHESS_HEARTBEAT_INTERVAL_MS: "60000" },
-    stdio: ["ignore", "pipe", "pipe"]
+    stdio: ["pipe", "pipe", "pipe"]
   });
   let white: Client | null = null;
   let black: Client | null = null;
