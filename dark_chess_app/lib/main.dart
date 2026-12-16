@@ -377,22 +377,6 @@ class _ChessHomePageState extends State<ChessHomePage>
     return remaining > 0 ? remaining : 0;
   }
 
-  String formatRequestRemaining(int milliseconds, {required bool correspondence}) {
-    if (milliseconds <= 0) return 'истекла';
-    final seconds = (milliseconds / 1000).ceil();
-    if (correspondence) {
-      final days = seconds ~/ 86400;
-      final hours = (seconds % 86400) ~/ 3600;
-      final minutes = (seconds % 3600) ~/ 60;
-      if (days > 0) return '$days д ${hours.toString().padLeft(2, '0')} ч';
-      if (hours > 0) return '$hours ч ${minutes.toString().padLeft(2, '0')} мин';
-      return '$minutes мин ${(seconds % 60).toString().padLeft(2, '0')} с';
-    }
-    final minutes = seconds ~/ 60;
-    final rest = seconds % 60;
-    return '${minutes.toString().padLeft(2, '0')}:${rest.toString().padLeft(2, '0')}';
-  }
-
   void pauseClockDisplay() {
     if (!clockDataReceived || !clockIsRunning) return;
 
@@ -1884,11 +1868,7 @@ if (publicProfileUserId != currentUserId)
     final rules = request['mode']?.toString() == 'blitz'
         ? '$mode · $duration мин каждому'
         : '$mode · $duration дн. на ход';
-    final remaining = formatRequestRemaining(
-      requestRemainingMs(request),
-      correspondence: request['mode']?.toString() == 'correspondence',
-    );
-    return '$rules · осталось $remaining';
+    return rules;
   }
 
   void respondToIncomingInvitation(
