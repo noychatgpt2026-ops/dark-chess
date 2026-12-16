@@ -133,6 +133,7 @@ class _ChessHomePageState extends State<ChessHomePage>
   bool gameIsActive = false;
   bool currentGameReadOnly = false;
   bool currentGameChatAllowed = false;
+  bool rematchDialogOpen = false;
   String? completionReason;
   String? drawOfferBy;
   String? opponentConnectionStatus;
@@ -1050,6 +1051,14 @@ class _ChessHomePageState extends State<ChessHomePage>
               setState(() {
                 plannedPremove = null;
                 errorMessage = 'Запланированный ход выполнен.';
+              });
+            }
+            break;
+
+          case 'rematch_available':
+            if (!rematchDialogOpen) {
+              WidgetsBinding.instance.addPostFrameCallback((_) {
+                if (mounted) showRematchDialog(message);
               });
             }
             break;
@@ -4092,6 +4101,65 @@ void showInvitationDialog() {
         buildGamesTable(width),
       ],
     );
+  }
+
+  Future<void> showRematchDialog(Map<String, dynamic> invitationData) async {
+    if (!mounted || rematchDialogOpen) return;
+
+    final opponentUserId = invitationData['opponentUserId']?.toString();
+    if (opponentUserId == null || opponentUserId.isEmpty) return;
+
+    final opponentNickname =
+        invitationData['opponentNickname']?.toString() ?? 'сопернику';
+    final mode = invitationData['mode']?.toString();
+    final duration = (invitationData['duration'] as num?)?.toInt();
+    if ((mode != 'blitz' && mode != 'correspondence') || duration == null) {
+      return;
+    }
+
+    rematchDialogOpen = true;
+    try {
+      final rules = mode == 'blitz'
+          ? 'Блиц · $duration мин каждому'
+          : 'Заочная партия · $duration дн. на ход';
+
+      final accepted = await showDialog<bool>(
+        context: context,
+        barrierDismissible: false,
+        builder: (dialogContext) => AlertDialog(
+          backgroundColor: const Color(0xFF1B242E),
+          title: const Text('Реванш?'),
+          content: Text(
+            'Предложить реванш игроку $opponentNickname?\\n$rules',
+          ),
+          actions: [
+            TextButton(
+              onPressed: () => Navigator.pop(dialogContext, false),
+              child: const Text('Нет'),
+            ),
+            ElevatedButton(
+              style: ElevatedButton.styleFrom(
+                backgroundColor: const Color(0xFF285D52),
+                foregroundColor: Colors.white,
+              ),
+              onPressed: () => Navigator.pop(dialogContext, true),
+              child: const Text('Да'),
+            ),
+          ],
+        ),
+      );
+
+      if (!mounted || accepted != true) return;
+
+      sendMessage({
+        'type': 'create_invitation',
+        'userId': opponentUserId,
+        'mode': mode,
+        'duration': duration,
+      });
+    } finally {
+      rematchDialogOpen = false;
+    }
   }
 
   Future<void> confirmResign() async {
