@@ -55,7 +55,8 @@ check(
 );
 
 check(
-  game.history[1].board[6][4]?.type === "pawn" &&
+  game.history[1].board[6][4] === null &&
+  game.history[1].board[4][4]?.type === "pawn" &&
   game.history[1].board[4][4]?.color === "white",
   "Снимок первого хода не изменился после следующих ходов"
 );
