@@ -664,6 +664,13 @@ void main() {
     );
     await tester.pump();
 
+    expect(find.byType(DataTable), findsNothing);
+    expect(find.text('История игр'), findsOneWidget);
+    expect(find.text('Рейтинг'), findsOneWidget);
+
+    await tester.tap(find.text('История игр'));
+    await tester.pump();
+
     var table = tester.widget<DataTable>(find.byType(DataTable));
     expect(table.columns.length, 8);
     expect(table.rows.length, 1);
@@ -690,6 +697,67 @@ void main() {
           message['gameId'] == 'completed-game-1'),
       isTrue,
     );
+
+    await tester.pumpWidget(const SizedBox.shrink());
+    await tester.pump();
+  });
+
+  testWidgets('shows only active games grouped by whose turn it is on the lobby',
+      (WidgetTester tester) async {
+    tester.view.physicalSize = const Size(1100, 1500);
+    tester.view.devicePixelRatio = 1;
+    addTearDown(tester.view.resetPhysicalSize);
+    addTearDown(tester.view.resetDevicePixelRatio);
+
+    await tester.pumpWidget(
+      DarkChessApp(
+        enableServerConnection: false,
+        initiallyAuthenticated: true,
+        testIncomingMessage: {
+          'type': 'game_tables',
+          'myGames': [
+            {
+              'gameId': 'my-turn-game',
+              'opponentNickname': 'Алиса',
+              'yourTurn': true,
+              'winner': null,
+              'completedAt': null,
+              'mode': 'blitz',
+            },
+            {
+              'gameId': 'opponent-turn-game',
+              'opponentNickname': 'Борис',
+              'yourTurn': false,
+              'winner': null,
+              'completedAt': null,
+              'mode': 'correspondence',
+            },
+            {
+              'gameId': 'completed-game',
+              'opponentNickname': 'Вера',
+              'yourTurn': true,
+              'winner': 'white',
+              'completedAt': '2026-12-15T10:02:00.000Z',
+              'mode': 'blitz',
+            },
+          ],
+          'allGames': [],
+        },
+      ),
+    );
+    await tester.pump();
+
+    expect(find.text('ВАШ ХОД'), findsOneWidget);
+    expect(find.text('ХОД ПРОТИВНИКА'), findsOneWidget);
+    expect(find.text('Алиса'), findsOneWidget);
+    expect(find.text('Борис'), findsOneWidget);
+    expect(find.text('Вера'), findsNothing);
+    expect(find.byType(DataTable), findsNothing);
+    expect(find.text('История игр'), findsOneWidget);
+
+    final yourTurnHeading = tester.getTopLeft(find.text('ВАШ ХОД'));
+    final opponentHeading = tester.getTopLeft(find.text('ХОД ПРОТИВНИКА'));
+    expect(yourTurnHeading.dy, lessThan(opponentHeading.dy));
 
     await tester.pumpWidget(const SizedBox.shrink());
     await tester.pump();
