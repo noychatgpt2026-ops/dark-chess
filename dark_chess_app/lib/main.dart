@@ -2312,11 +2312,6 @@ void showInvitationDialog() {
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
         Row(children: [
-          IconButton(
-            tooltip: 'Назад',
-            onPressed: () => setState(() => showLeaderboardPage = false),
-            icon: const Icon(Icons.arrow_back),
-          ),
           const Expanded(child: Text('РЕЙТИНГ', style: TextStyle(
             fontSize: 18, fontWeight: FontWeight.bold, letterSpacing: 1.2,
           ))),
