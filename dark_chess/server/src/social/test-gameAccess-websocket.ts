@@ -424,6 +424,13 @@ async function run(): Promise<void> {
       "После повторного входа белый игрок получает ту же активную партию и актуальную очередь"
     );
 
+    assert(
+      reconnectedState.clock?.isRunning === true &&
+        reconnectedState.clock?.currentTurn === "black" &&
+        Number(reconnectedState.clock?.blackTimeRemainingMs) > 0,
+      "После переподключения сервер передаёт работающие часы без сброса партии"
+    );
+
     black.send({ type: "resign" });
     await black.waitFor(
       message => message.type === "game_state" &&
