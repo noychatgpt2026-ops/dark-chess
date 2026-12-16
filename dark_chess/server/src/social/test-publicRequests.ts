@@ -75,6 +75,39 @@ async function run(): Promise<void> {
       "К просроченной заявке нельзя присоединиться"
     );
 
+    const rollbackCandidate = await requests.createPublicRequest(
+      "rollback-owner",
+      "blitz",
+      5
+    );
+    await requests.joinPublicRequest(rollbackCandidate.id, "rollback-joiner");
+    assert(
+      (await requests.getPublicRequests("another-player")).every(
+        item => item.id !== rollbackCandidate.id
+      ),
+      "Занятая заявка не показывается другим игрокам"
+    );
+    assert(
+      await requests.rollbackJoinedPublicRequest(
+        rollbackCandidate.id,
+        "rollback-joiner"
+      ),
+      "Неудачное создание партии возвращает заявку в открытое состояние"
+    );
+    assert(
+      (await requests.getPublicRequests("another-player")).some(
+        item => item.id === rollbackCandidate.id
+      ),
+      "После отката заявку снова может увидеть другой игрок"
+    );
+    assert(
+      !(await requests.rollbackJoinedPublicRequest(
+        rollbackCandidate.id,
+        "different-player"
+      )),
+      "Откат заявки запрещён постороннему игроку"
+    );
+
     const legacy = {
       id: "legacy-expired-request",
       fromUserId: "legacy-owner",
