@@ -392,6 +392,7 @@ class _ChessHomePageState extends State<ChessHomePage>
           'to': {'row': 6, 'col': 4},
           'piece': {'type': 'king', 'color': 'white'},
         };
+        possibleMovesBySquare['7,4'] = {'6,4', '6,3', '6,5', '7,3', '7,5'};
       }
       shownTurn = 'white';
       gameCompleted = !widget.testInteractiveBoard;
@@ -3472,14 +3473,38 @@ void showInvitationDialog() {
     );
   }
 
-  void cancelPlannedMove() {
-    if (plannedPremove == null || currentGameId == null) return;
+  void cancelPlannedMove({bool restoreSelection = false}) {
+    final premove = plannedPremove;
+    if (premove == null || currentGameId == null) return;
+
+    final from = premove['from'];
+    final fromRow = from is Map ? (from['row'] as num?)?.toInt() : null;
+    final fromCol = from is Map ? (from['col'] as num?)?.toInt() : null;
+
     sendMessage({
       'type': 'cancel_premove',
       'gameId': currentGameId,
     });
+
     setState(() {
       plannedPremove = null;
+
+      // При отмене кнопкой возвращаем выделение исходной фигуры
+      // и её варианты ходов. При отмене касанием доски этого не делаем,
+      // чтобы не мешать выбору другой фигуры или нового назначения.
+      if (restoreSelection &&
+          fromRow != null &&
+          fromCol != null &&
+          fromRow >= 0 &&
+          fromRow < 8 &&
+          fromCol >= 0 &&
+          fromCol < 8 &&
+          board[fromRow][fromCol] != null &&
+          board[fromRow][fromCol]['color'] == playerColor) {
+        selectedRow = fromRow;
+        selectedCol = fromCol;
+        highlightedSquares = getServerPossibleMoves(fromRow, fromCol);
+      }
     });
   }
 
@@ -5330,7 +5355,7 @@ void showInvitationDialog() {
           SizedBox(
             width: boardSize,
             child: OutlinedButton.icon(
-              onPressed: cancelPlannedMove,
+              onPressed: () => cancelPlannedMove(restoreSelection: true),
               icon: const Icon(Icons.close, size: 18),
               label: const Text('Отменить ход заранее'),
               style: OutlinedButton.styleFrom(
