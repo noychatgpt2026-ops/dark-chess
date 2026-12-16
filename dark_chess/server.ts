@@ -126,6 +126,9 @@ interface PlannedMove {
 
 const plannedMoves = new Map<string, Partial<Record<Color, PlannedMove>>>();
 
+// Не отправляем предложение реванша повторно при повторной финализации партии.
+const rematchOfferSentForGames = new Set<string>();
+
 async function withGameOperationLock<T>(
   gameId: string,
   operation: () => Promise<T>
@@ -254,6 +257,28 @@ async function finalizeCompletedGame(gameId: string): Promise<void> {
       blackResult,
       blackChange
     );
+  }
+
+  // Реванш предлагаем только проигравшему и только после сохранения результата.
+  if (winner !== null && !rematchOfferSentForGames.has(gameId)) {
+    const loserColor: Color = winner === "white" ? "black" : "white";
+    const loserSocket = getGameConnection(gameId, loserColor);
+    if (loserSocket && loserSocket.readyState === WebSocket.OPEN) {
+      const opponentUserId = winner === "white"
+        ? managedGame.whitePlayerId
+        : managedGame.blackPlayerId;
+      const opponentNickname = winner === "white"
+        ? managedGame.whiteNickname
+        : managedGame.blackNickname;
+      send(loserSocket, {
+        type: "rematch_available",
+        opponentUserId,
+        opponentNickname,
+        mode: managedGame.mode,
+        duration: managedGame.duration
+      });
+      rematchOfferSentForGames.add(gameId);
+    }
   }
 
   console.log(
