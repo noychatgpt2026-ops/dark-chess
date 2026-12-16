@@ -112,6 +112,7 @@ class _ChessHomePageState extends State<ChessHomePage>
   int reconnectAttempts = 0;
   bool isDisposing = false;
   bool movePending = false;
+  String? pendingMoveGameId;
   bool promotionPending = false;
   Map<String, dynamic>? plannedPremove;
   Map<String, dynamic>? moveAnimation;
@@ -838,6 +839,7 @@ class _ChessHomePageState extends State<ChessHomePage>
       currentGameReadOnly = false;
       currentGameChatAllowed = false;
       movePending = false;
+      pendingMoveGameId = null;
       promotionPending = false;
       historyEntries = [];
       historyLength = 0;
@@ -1303,6 +1305,7 @@ class _ChessHomePageState extends State<ChessHomePage>
               shownWinner = null;
               historyLength = 0;
               movePending = false;
+              pendingMoveGameId = null;
               historyEntries = [];
               selectedPly = 0;
               isReviewing = false;
@@ -1426,7 +1429,10 @@ class _ChessHomePageState extends State<ChessHomePage>
               errorMessage = '';
             }
             historyLength = (message['historyLength'] as num?)?.toInt() ?? 0;
-            movePending = false;
+            if (pendingMoveGameId == incomingGameId) {
+              movePending = false;
+              pendingMoveGameId = null;
+            }
             promotionPending = false;
             applyClock(message['clock']);
 
@@ -1712,10 +1718,15 @@ class _ChessHomePageState extends State<ChessHomePage>
             break;
 
           case 'error':
-            errorMessage =
-                message['message']?.toString() ?? 'Ошибка сервера';
             if (message['action'] == 'move') {
+              final rejectedGameId = message['gameId']?.toString();
+              if (rejectedGameId == null ||
+                  rejectedGameId != pendingMoveGameId ||
+                  rejectedGameId != currentGameId) {
+                break;
+              }
               movePending = false;
+              pendingMoveGameId = null;
               promotionPending = false;
               // Сервер отклонил ход: возвращаем последнюю подтверждённую позицию.
               board = copyBoard(liveBoard);
@@ -1723,6 +1734,11 @@ class _ChessHomePageState extends State<ChessHomePage>
               shownTurn = currentTurn;
               shownWinner = winner;
               moveAnimation = null;
+              errorMessage =
+                  message['message']?.toString() ?? 'Сервер отклонил ход.';
+            } else {
+              errorMessage =
+                  message['message']?.toString() ?? 'Ошибка сервера';
             }
             authSubmitting = false;
             if (!isAuthenticated) authReady = true;
@@ -3382,7 +3398,7 @@ void showInvitationDialog() {
     });
   }
 
-  void sendMove(
+  Future<void> sendMove(
     int fromRow,
     int fromCol,
     int toRow,
@@ -3427,14 +3443,17 @@ void showInvitationDialog() {
       promotion: promotion,
     );
 
+    final moveGameId = currentGameId!;
+
     setState(() {
       movePending = true;
+      pendingMoveGameId = moveGameId;
       selectedRow = null;
       selectedCol = null;
       highlightedSquares.clear();
       errorMessage = '';
-      // Показываем ход сразу, не ожидая сетевого ответа.
-      // liveBoard остаётся подтверждённой сервером позицией.
+      // Сначала показываем локальный результат хода.
+      // liveBoard остаётся последней подтверждённой сервером позицией.
       if (optimisticBoard != null) {
         board = optimisticBoard;
         moveAnimation = null;
@@ -3442,6 +3461,15 @@ void showInvitationDialog() {
     });
 
     try {
+      // Даём Flutter завершить кадр с уже перемещённой фигурой
+      // до отправки хода и ожидания ответа сервера.
+      await WidgetsBinding.instance.endOfFrame;
+      if (!mounted ||
+          currentGameId != moveGameId ||
+          pendingMoveGameId != moveGameId) {
+        return;
+      }
+
       sendMessage({
         'type': 'move',
         'from': {
@@ -3455,9 +3483,13 @@ void showInvitationDialog() {
         'promotion': ?promotion,
       });
     } catch (error) {
-      if (!mounted) return;
+      if (!mounted || currentGameId != moveGameId ||
+          pendingMoveGameId != moveGameId) {
+        return;
+      }
       setState(() {
         movePending = false;
+        pendingMoveGameId = null;
         board = copyBoard(liveBoard);
         visible = copyVisibility(liveVisible);
         shownTurn = currentTurn;
