@@ -4779,13 +4779,19 @@ void showInvitationDialog() {
   }
 
   Widget buildLobby(double boardSize) {
+    final actionButtonWidth =
+        boardSize < 420 ? boardSize : (boardSize - 16) / 3;
+
     return Column(
       children: [
         SizedBox(
           width: boardSize,
-          child: Row(
+          child: Wrap(
+            spacing: 8,
+            runSpacing: 8,
             children: [
-              Expanded(
+              SizedBox(
+                width: actionButtonWidth,
                 child: ElevatedButton.icon(
                   onPressed: openLeaderboard,
                   icon: const Icon(Icons.emoji_events),
@@ -4797,8 +4803,8 @@ void showInvitationDialog() {
                   ),
                 ),
               ),
-              const SizedBox(width: 8),
-              Expanded(
+              SizedBox(
+                width: actionButtonWidth,
                 child: OutlinedButton.icon(
                   onPressed: openGlobalChat,
                   icon: const Icon(Icons.chat_bubble_outline),
@@ -4810,8 +4816,8 @@ void showInvitationDialog() {
                   ),
                 ),
               ),
-              const SizedBox(width: 8),
-              Expanded(
+              SizedBox(
+                width: actionButtonWidth,
                 child: ElevatedButton.icon(
                   onPressed: openHistory,
                   icon: const Icon(Icons.history),
