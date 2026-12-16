@@ -46,7 +46,7 @@ void main() {
     await tester.pump();
   });
 
-  testWidgets('shows the lobby and switches game table tabs',
+  testWidgets('shows the simplified lobby and opens game history separately',
       (WidgetTester tester) async {
     await tester.pumpWidget(
       const DarkChessApp(
@@ -55,15 +55,20 @@ void main() {
       ),
     );
 
-    expect(find.text('Рейтинг игроков'), findsOneWidget);
+    expect(find.text('Рейтинг'), findsOneWidget);
+    expect(find.text('История игр'), findsOneWidget);
     expect(find.text('ЗАЯВКИ НА ИГРУ'), findsOneWidget);
-    expect(find.text('Мои'), findsOneWidget);
-    expect(find.text('Все'), findsOneWidget);
-    expect(find.text('Пока нет партий для отображения.'), findsOneWidget);
+    expect(find.text('Активных партий пока нет.'), findsOneWidget);
+    expect(find.byType(DataTable), findsNothing);
+    expect(find.text('Мои'), findsNothing);
+    expect(find.text('Все'), findsNothing);
 
-    await tester.tap(find.text('Все'));
+    await tester.tap(find.text('История игр'));
     await tester.pump();
 
+    expect(find.text('ИСТОРИЯ ИГР'), findsOneWidget);
+    expect(find.text('Мои'), findsOneWidget);
+    expect(find.text('Все'), findsOneWidget);
     expect(find.text('Пока нет партий для отображения.'), findsOneWidget);
 
     await tester.pumpWidget(const SizedBox.shrink());
