@@ -60,8 +60,8 @@ async function run(): Promise<void> {
     }
 
     assert(
-      game.state.history.length === 5,
-      "История содержит начальную позицию и четыре хода"
+      game.state.history.length === 1 + 2 * manager.MIN_MOVES_PER_PLAYER_TO_SAVE_ON_RESIGNATION,
+      "История содержит начальную позицию и по два хода каждого игрока"
     );
 
     const activated = await manager.activateManagedGame(game.id);
@@ -234,8 +234,8 @@ async function run(): Promise<void> {
   assert(restored.isActive === true, "Активное состояние партии восстановлено");
 
   assert(
-    restored.state.history.length === 5,
-    "История всех четырёх ходов восстановлена"
+    restored.state.history.length === 1 + 2 * manager.MIN_MOVES_PER_PLAYER_TO_SAVE_ON_RESIGNATION,
+    "История всех ходов обоих игроков восстановлена"
   );
 
   assert(
