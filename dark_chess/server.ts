@@ -120,7 +120,7 @@ const httpServer = createServer(async (request, response) => {
       : match[2] === "webp" ? "image/webp" : "image/jpeg";
     response.writeHead(200, {
       "Content-Type": contentType,
-      "Cache-Control": "public, max-age=3600",
+      "Cache-Control": "no-cache",
       "X-Content-Type-Options": "nosniff"
     });
     response.end(file);
