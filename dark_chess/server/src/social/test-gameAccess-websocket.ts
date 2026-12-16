@@ -436,7 +436,43 @@ async function run(): Promise<void> {
       "Сервер сообщает чёрным об отмене ставшего невозможным premove"
     );
 
-    // Имитируем обрыв соединения белого игрока в активной партии.
+    // Чёрные отправляют ход и сразу теряют соединение, не дожидаясь
+    // подтверждения. Ход должен завершиться на сервере и сохраниться.
+    const blackLogin = black!.login;
+    const blackPassword = black!.password;
+    black.send({
+      type: "move",
+      from: { row: 1, col: 0 },
+      to: { row: 2, col: 0 }
+    });
+    await closeClient(black);
+    const stateAfterInterruptedMove = await white.waitFor(
+      message => message.type === "game_state" &&
+        message.gameId === gameId &&
+        message.historyLength === 7 &&
+        message.currentTurn === "white",
+      "move is committed after sender disconnects before acknowledgement"
+    );
+    assert(
+      stateAfterInterruptedMove.board?.[2]?.[0]?.type === "pawn" &&
+        stateAfterInterruptedMove.board?.[2]?.[0]?.color === "black",
+      "Ход, отправленный перед обрывом соединения, сохранён на сервере"
+    );
+    black = await loginClient(url, blackLogin, blackPassword);
+    const blackRestoredAfterMove = await black.waitFor(
+      message => message.type === "game_state" &&
+        message.gameId === gameId &&
+        message.historyLength === 7,
+      "black receives committed move after reconnect"
+    );
+    assert(
+      blackRestoredAfterMove.currentTurn === "white" &&
+        blackRestoredAfterMove.board?.[2]?.[0]?.type === "pawn" &&
+        blackRestoredAfterMove.board?.[2]?.[0]?.color === "black",
+      "После переподключения отправитель получает сохранённый ход и актуальную очередь"
+    );
+
+    // Имитируем отдельный обрыв соединения белого игрока в активной партии.
     // Состояние партии должно сохраниться, а чёрный игрок получает статус.
     const whiteLogin = white!.login;
     const whitePassword = white!.password;
@@ -467,14 +503,14 @@ async function run(): Promise<void> {
     );
     assert(
       reconnectedState.isActive === true &&
-        reconnectedState.currentTurn === "black",
+        reconnectedState.currentTurn === "white",
       "После повторного входа белый игрок получает ту же активную партию и актуальную очередь"
     );
 
     assert(
       reconnectedState.clock?.isRunning === true &&
-        reconnectedState.clock?.currentTurn === "black" &&
-        Number(reconnectedState.clock?.blackTimeRemainingMs) > 0,
+        reconnectedState.clock?.currentTurn === "white" &&
+        Number(reconnectedState.clock?.whiteTimeRemainingMs) > 0,
       "После переподключения сервер передаёт работающие часы без сброса партии"
     );
 
