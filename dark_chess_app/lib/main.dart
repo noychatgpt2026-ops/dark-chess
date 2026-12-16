@@ -4006,9 +4006,12 @@ void showInvitationDialog() {
                         child: Center(
                           child: Opacity(
                             opacity: opacity,
-                            child: buildPieceImage(
-                              plannedColor,
-                              plannedType,
+                            child: FittedBox(
+                              child: buildPieceImage(
+                                plannedColor,
+                                plannedType,
+                                size: 100,
+                              ),
                             ),
                           ),
                         ),
@@ -4035,7 +4038,13 @@ void showInvitationDialog() {
                       key: ValueKey('${pieceColor}_${pieceType}'),
                       child: Padding(
                         padding: const EdgeInsets.all(2),
-                        child: buildPieceImage(pieceColor, pieceType),
+                        child: FittedBox(
+                          child: buildPieceImage(
+                            pieceColor,
+                            pieceType,
+                            size: 100,
+                          ),
+                        ),
                       ),
                     )
                   : const SizedBox.shrink(
