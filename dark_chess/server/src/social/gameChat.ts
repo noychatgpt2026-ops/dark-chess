@@ -124,3 +124,61 @@ export async function getGameChatForPlayer(
     return { messages: [...chat.messages], unreadCount };
   });
 }
+
+
+export interface GlobalChatMessage {
+  id: string;
+  authorId: string;
+  authorNickname: string;
+  text: string;
+  createdAt: string;
+}
+
+const globalChatFile = join(dataDirectory, "global-chat.json");
+
+async function loadGlobalChat(): Promise<GlobalChatMessage[]> {
+  try {
+    const content = await readFile(globalChatFile, "utf8");
+    const messages: unknown = JSON.parse(content);
+    if (!Array.isArray(messages)) {
+      throw new Error("Некорректный файл общего чата.");
+    }
+    return messages as GlobalChatMessage[];
+  } catch (error) {
+    if ((error as NodeJS.ErrnoException).code === "ENOENT") return [];
+    throw error;
+  }
+}
+
+async function saveGlobalChat(messages: GlobalChatMessage[]): Promise<void> {
+  await mkdir(dataDirectory, { recursive: true });
+  await writeJsonAtomically(globalChatFile, messages);
+}
+
+export async function getGlobalChat(): Promise<GlobalChatMessage[]> {
+  return withFileLock(globalChatFile, async () => {
+    const messages = await loadGlobalChat();
+    return [...messages];
+  });
+}
+
+export async function appendGlobalChatMessage(
+  authorId: string,
+  authorNickname: string,
+  text: string
+): Promise<GlobalChatMessage[]> {
+  return withFileLock(globalChatFile, async () => {
+    const messages = await loadGlobalChat();
+    messages.push({
+      id: randomUUID(),
+      authorId,
+      authorNickname,
+      text,
+      createdAt: new Date().toISOString()
+    });
+    // Ограничиваем размер общей переписки последними 500 сообщениями.
+    const retained = messages.slice(-500);
+    await saveGlobalChat(retained);
+    return [...retained];
+  });
+}
