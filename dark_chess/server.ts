@@ -2917,7 +2917,23 @@ const heartbeatIntervalMs =
     : 30_000;
 
 initializeGameManager()
-  .then(() => {
+  .then(async () => {
+    // Завершённые партии могли сохраниться перед сбоем, но не успеть
+    // попасть в архив и/или статистику. Повторяем финализацию до открытия
+    // сервера игрокам; запись рейтинга защищена gameId от дублирования.
+    for (const game of getAllManagedGames()) {
+      if (!game.completedAt) continue;
+
+      try {
+        await finalizeCompletedGame(game.id);
+      } catch (error) {
+        console.error(
+          `Не удалось восстановить результат завершённой партии ${game.id}:`,
+          error
+        );
+      }
+    }
+
     httpServer.listen(3000, () => {
       console.log("Шахматный сервер запущен на порту 3000");
 
