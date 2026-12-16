@@ -88,7 +88,7 @@ import {
   GameState
 } from "./server/src/engine/game";
 
-import { getGameChat, appendGameChatMessage, getGameChatForPlayer } from "./server/src/social/gameChat";
+import { getGameChat, appendGameChatMessage, getGameChatForPlayer, deleteGameChat } from "./server/src/social/gameChat";
 import { isGameParticipant } from "./server/src/social/gameAccess";
 
 const httpServer = createServer();
@@ -1989,6 +1989,7 @@ if (message.type === "cancel_public_request") {
                 socket: getGameConnection(discardedGameId, player.color)
               }));
 
+              await deleteGameChat(discardedGameId);
               const removed = await removeManagedGame(discardedGameId);
               if (!removed) {
                 send(socket, {
