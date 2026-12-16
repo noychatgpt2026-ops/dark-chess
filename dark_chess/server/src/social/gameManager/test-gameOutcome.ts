@@ -124,6 +124,7 @@ async function runTests(): Promise<void> {
       "После двух ходов каждого игрока результат можно сохранить"
     );
 
+    await setManagedGameDrawOffer(resignGame.id, "white");
     await finishManagedGame(resignGame.id, "black", "resignation");
     const completedResign = getManagedGame(resignGame.id);
 
@@ -135,10 +136,8 @@ async function runTests(): Promise<void> {
       completedResign?.completionReason === "resignation",
       "Причина сдачи сохраняется"
     );
-    await setManagedGameDrawOffer(resignGame.id, "white");
-    await finishManagedGame(resignGame.id, "black", "resignation");
     assert(
-      getManagedGame(resignGame.id)?.drawOfferBy === null,
+      completedResign?.drawOfferBy === null,
       "Предложение ничьей очищается при сдаче"
     );
 
