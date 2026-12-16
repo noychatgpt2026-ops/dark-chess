@@ -3404,7 +3404,7 @@ void showInvitationDialog() {
     int toRow,
     int toCol, {
     String? promotion,
-  }) {
+  }) async {
     if (
       channel == null ||
       playerColor == null ||
