@@ -86,6 +86,8 @@ jobs:
         run: npx tsx server/src/social/test-gameAccess.ts
       - name: Test WebSocket access to completed games and private chat
         run: npx tsx server/src/social/test-gameAccess-websocket.ts
+      - name: Test draw offer WebSocket flows
+        run: npx tsx server/src/social/test-drawOffers-websocket.ts
       - name: Test persistent game storage
         run: npx tsx server/src/social/gameManager/test-gameStorage.ts
       - name: Test public request expiration
