@@ -180,9 +180,14 @@ async function run(): Promise<void> {
     // Offer -> accept -> both receive completed draw.
     black.send({ type: "offer_draw" });
     await black.waitFor(m => m.type === "game_state" && m.gameId === gameId && m.drawOfferBy === "black", "black draw offer state");
+    // Два почти одновременных принятия не должны завершить партию дважды.
+    white.send({ type: "accept_draw" });
     white.send({ type: "accept_draw" });
     const whiteCompleted = await white.waitFor(m => m.type === "game_state" && m.gameId === gameId && typeof m.completedAt === "string", "white receives completed draw");
+    const duplicateAcceptError = await white.waitFor(m => m.type === "error" && m.action === "accept_draw", "second concurrent accept rejected");
     const blackCompleted = await black.waitFor(m => m.type === "game_state" && m.gameId === gameId && typeof m.completedAt === "string", "black receives completed draw");
+    assert(duplicateAcceptError.message === "Эта партия уже завершена.", "Повторное одновременное принятие отклоняется после первого завершения");
+    assert(white.messages.filter(m => m.type === "game_state" && m.gameId === gameId && typeof m.completedAt === "string").length === 1, "Повторное принятие не создаёт второе завершение партии");
     assert(whiteCompleted.winner === null && blackCompleted.winner === null, "Принятая ничья завершает партию без победителя у обоих участников");
     assert(whiteCompleted.completionReason === "draw_agreed" && blackCompleted.completionReason === "draw_agreed", "Причина завершения draw_agreed передаётся обоим игрокам");
     assert(whiteCompleted.drawOfferBy === null && blackCompleted.drawOfferBy === null, "После принятия предложение очищено у обоих игроков");
