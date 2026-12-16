@@ -628,11 +628,11 @@ async function run(): Promise<void> {
       "До двух ходов каждым игроком сдача удаляет партию у обоих участников"
     );
 
-    spectator.send({ type: "select_game", gameId: earlyGameId });
-    const discardedGameLookup = await spectator.waitFor(
+    earlyWhite.send({ type: "select_game", gameId: earlyGameId });
+    const discardedGameLookup = await earlyWhite.waitFor(
       message => message.type === "error" &&
         message.message === "Партия не найдена или недоступна для просмотра.",
-      "spectator cannot open discarded early-resignation game"
+      "participant cannot reopen discarded early-resignation game"
     );
     assert(
       discardedGameLookup.type === "error",
