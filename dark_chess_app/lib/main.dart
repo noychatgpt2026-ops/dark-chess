@@ -531,6 +531,17 @@ class _ChessHomePageState extends State<ChessHomePage>
           if (!mounted || isDisposing) return;
           pauseClockDisplay();
           setState(() {
+            // При потере соединения снимаем оптимистичную блокировку.
+            // После переподключения доска будет синхронизирована с сервером.
+            if (pendingMoveGameId != null) {
+              movePending = false;
+              pendingMoveGameId = null;
+              board = copyBoard(liveBoard);
+              visible = copyVisibility(liveVisible);
+              shownTurn = currentTurn;
+              shownWinner = winner;
+              moveAnimation = null;
+            }
             connectionStatus = 'Ошибка соединения. Переподключаемся...';
             errorMessage = error.toString();
           });
@@ -544,6 +555,16 @@ class _ChessHomePageState extends State<ChessHomePage>
           if (!mounted || isDisposing) return;
           pauseClockDisplay();
           setState(() {
+            // Не оставляем оптимистичный ход и блокировку после разрыва связи.
+            if (pendingMoveGameId != null) {
+              movePending = false;
+              pendingMoveGameId = null;
+              board = copyBoard(liveBoard);
+              visible = copyVisibility(liveVisible);
+              shownTurn = currentTurn;
+              shownWinner = winner;
+              moveAnimation = null;
+            }
             connectionStatus = 'Соединение закрыто. Переподключаемся...';
           });
           scheduleReconnect();
@@ -1498,9 +1519,20 @@ class _ChessHomePageState extends State<ChessHomePage>
               selectedPly = historyLength > 0 ? historyLength - 1 : 0;
             }
 
-            selectedRow = null;
-            selectedCol = null;
-            highlightedSquares.clear();
+            final samePosition =
+                previousGameId == incomingGameId &&
+                jsonEncode(previousBoard) == jsonEncode(nextBoard);
+
+            if (!samePosition || hadOptimisticMove) {
+              selectedRow = null;
+              selectedCol = null;
+              highlightedSquares.clear();
+            } else if (selectedRow != null && selectedCol != null) {
+              // Повторная отправка того же состояния не должна снимать
+              // выделение фигуры и подсказки возможных ходов.
+              highlightedSquares =
+                  getServerPossibleMoves(selectedRow!, selectedCol!);
+            }
             errorMessage = '';
             connectionStatus = gameCompleted ? 'Партия завершена' : 'Партия активна';
 
@@ -3443,6 +3475,13 @@ void showInvitationDialog() {
       promotion: promotion,
     );
 
+    if (optimisticBoard == null) {
+      setState(() {
+        errorMessage = 'Не удалось подготовить локальное перемещение фигуры.';
+      });
+      return;
+    }
+
     final moveGameId = currentGameId!;
 
     setState(() {
@@ -3454,10 +3493,8 @@ void showInvitationDialog() {
       errorMessage = '';
       // Сначала показываем локальный результат хода.
       // liveBoard остаётся последней подтверждённой сервером позицией.
-      if (optimisticBoard != null) {
-        board = optimisticBoard;
-        moveAnimation = null;
-      }
+      board = optimisticBoard;
+      moveAnimation = null;
     });
 
     try {
