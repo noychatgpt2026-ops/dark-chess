@@ -1252,6 +1252,9 @@ wss.on("connection", (socket) => {
       accept?: unknown;
 requestId?: unknown;
       offerId?: unknown;
+      preset?: unknown;
+      imageBase64?: unknown;
+      mimeType?: unknown;
       text?: unknown;
     };
 
@@ -1492,7 +1495,7 @@ requestId?: unknown;
       const onlineUser = onlineUsers.get(userId);
       if (onlineUser) onlineUser.avatar = result.profile.avatar;
 
-      send(socket, { type: "profile_updated", profile: result.profile });
+      send(socket, { type: "avatar_updated", profile: result.profile });
       await broadcastOnlinePlayers();
       return;
     }
