@@ -68,6 +68,7 @@ import {
   getAllManagedGames,
   recordManagedGameMove,
   hasEachPlayerMadeAtLeastMoves,
+  MIN_MOVES_PER_PLAYER_TO_START_CLOCKS,
   MIN_MOVES_PER_PLAYER_TO_SAVE_ON_RESIGNATION
 } from "./server/src/social/gameManager/gameManager";
 
@@ -2417,7 +2418,7 @@ if (message.type === "cancel_public_request") {
         !currentManagedGame.isActive &&
         hasEachPlayerMadeAtLeastMoves(
           currentManagedGame,
-          1
+          MIN_MOVES_PER_PLAYER_TO_START_CLOCKS
         )
       ) {
         await activateManagedGame(currentManagedGame.id);
@@ -2481,7 +2482,10 @@ if (message.type === "cancel_public_request") {
 
         if (
           !currentManagedGame.isActive &&
-          hasEachPlayerMadeAtLeastMoves(currentManagedGame, 1)
+          hasEachPlayerMadeAtLeastMoves(
+            currentManagedGame,
+            MIN_MOVES_PER_PLAYER_TO_START_CLOCKS
+          )
         ) {
           await activateManagedGame(currentManagedGame.id);
         }
