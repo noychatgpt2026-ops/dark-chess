@@ -463,27 +463,41 @@ class _ChessHomePageState extends State<ChessHomePage>
         final isCorrespondence = mode == 'correspondence';
         final remaining = clockRemainingFor(color);
         final isActive = clockIsRunning && clockTurn == color;
-        final isLow = !isCorrespondence && remaining <= 30000;
+        final isCritical = !isCorrespondence && remaining <= 15000;
+        final isWarning = !isCorrespondence && remaining <= 60000;
 
-        return Container(
+        final signalColor = isCritical
+            ? Colors.redAccent
+            : isWarning
+                ? Colors.orangeAccent
+                : isActive
+                    ? const Color(0xFF55C6A9)
+                    : const Color(0xFF526C70);
+
+        return AnimatedContainer(
+          duration: const Duration(milliseconds: 180),
+          constraints: const BoxConstraints(minWidth: 112),
           margin: const EdgeInsets.only(right: 10),
-          padding: const EdgeInsets.symmetric(horizontal: 9, vertical: 5),
+          padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
           decoration: BoxDecoration(
-            color: isActive
-                ? const Color(0xFF285D52)
-                : const Color(0xFF263440),
-            borderRadius: BorderRadius.circular(6),
-            border: Border.all(
-              color: isLow ? Colors.redAccent : const Color(0xFF526C70),
-            ),
+            color: isCritical
+                ? const Color(0xFF512B32)
+                : isWarning
+                    ? const Color(0xFF493A27)
+                    : isActive
+                        ? const Color(0xFF285D52)
+                        : const Color(0xFF263440),
+            borderRadius: BorderRadius.circular(8),
+            border: Border.all(color: signalColor, width: 1.6),
           ),
           child: Text(
             formatClock(remaining, correspondence: isCorrespondence),
+            textAlign: TextAlign.center,
             style: TextStyle(
-              fontFeatures: const [],
-              fontSize: 14,
-              fontWeight: FontWeight.bold,
-              color: isLow ? Colors.redAccent : Colors.white,
+              fontSize: 18,
+              fontWeight: FontWeight.w800,
+              color: isCritical || isWarning ? signalColor : Colors.white,
+              fontFeatures: const [FontFeature.tabularFigures()],
             ),
           ),
         );
@@ -3305,31 +3319,82 @@ void showInvitationDialog() {
 
   Widget buildPlayer(String name, String color) {
     final isWhite = color == 'white';
+    final isCurrentTurn = !gameCompleted &&
+        shownWinner == null &&
+        !isReviewing &&
+        shownTurn == color;
 
-    return Row(
-      children: [
-        CircleAvatar(
-          radius: 16,
-          backgroundColor: isWhite
-              ? const Color(0xFF55C6A9)
-              : const Color(0xFF526C70),
-          child: Icon(
-            Icons.person,
-            color: isWhite
-                ? const Color(0xFF102019)
-                : Colors.white,
-            size: 20,
+    return AnimatedContainer(
+      duration: const Duration(milliseconds: 180),
+      padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 5),
+      decoration: BoxDecoration(
+        color: isCurrentTurn
+            ? const Color(0xFF17382F)
+            : const Color(0x0010151D),
+        borderRadius: BorderRadius.circular(9),
+        border: Border.all(
+          color: isCurrentTurn
+              ? const Color(0xFF35D07F)
+              : const Color(0xFF344650),
+          width: isCurrentTurn ? 2 : 1,
+        ),
+        boxShadow: isCurrentTurn
+            ? [
+                BoxShadow(
+                  color: const Color(0xFF35D07F).withValues(alpha: 0.16),
+                  blurRadius: 8,
+                  spreadRadius: 1,
+                ),
+              ]
+            : const [],
+      ),
+      child: Row(
+        children: [
+          CircleAvatar(
+            radius: 16,
+            backgroundColor: isWhite
+                ? const Color(0xFF55C6A9)
+                : const Color(0xFF526C70),
+            child: Icon(
+              Icons.person,
+              color: isWhite
+                  ? const Color(0xFF102019)
+                  : Colors.white,
+              size: 20,
+            ),
           ),
-        ),
-        const SizedBox(width: 9),
-        Text(
-          name,
-          style: const TextStyle(fontWeight: FontWeight.w600),
-        ),
-        const Spacer(),
-        buildClock(color),
-
-      ],
+          const SizedBox(width: 9),
+          Container(
+            width: 10,
+            height: 10,
+            decoration: BoxDecoration(
+              color: isWhite
+                  ? const Color(0xFFF4F1E8)
+                  : const Color(0xFF171B20),
+              shape: BoxShape.circle,
+              border: Border.all(
+                color: isWhite
+                    ? const Color(0xFF8A9693)
+                    : const Color(0xFF87939B),
+                width: 1,
+              ),
+            ),
+          ),
+          const SizedBox(width: 8),
+          Expanded(
+            child: Text(
+              name,
+              maxLines: 1,
+              overflow: TextOverflow.ellipsis,
+              style: TextStyle(
+                fontWeight: isCurrentTurn ? FontWeight.w800 : FontWeight.w600,
+                color: isCurrentTurn ? const Color(0xFF8CFFD5) : Colors.white,
+              ),
+            ),
+          ),
+          buildClock(color),
+        ],
+      ),
     );
   }
 
@@ -4708,7 +4773,9 @@ void showInvitationDialog() {
               child: Stack(
                 alignment: Alignment.center,
                 children: [
-                  buildBoard(boardDisplaySize - 8),
+                  RepaintBoundary(
+                    child: buildBoard(boardDisplaySize - 8),
+                  ),
                   if (isReviewing && !gameCompleted)
                     IgnorePointer(
                       child: SizedBox(
