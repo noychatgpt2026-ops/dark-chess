@@ -246,6 +246,35 @@ async function run(): Promise<void> {
     );
     assert(!!gameId, "Два авторизованных игрока подключились к одной партии");
 
+    // Посторонний аккаунт пытается отправить ход в активную партию,
+    // указав её gameId напрямую. Сервер не должен доверять этому полю.
+    spectator.send({
+      type: "move",
+      gameId,
+      from: { row: 6, col: 4 },
+      to: { row: 4, col: 4 }
+    });
+    const foreignMoveDenied = await spectator.waitFor(
+      message => message.type === "error" &&
+        message.message === "Выберите партию или дождитесь приглашения.",
+      "outsider move attempt against another active game"
+    );
+    assert(
+      foreignMoveDenied.type === "error",
+      "Посторонний игрок не может сделать ход в чужой активной партии по gameId"
+    );
+
+    black.send({ type: "get_history" });
+    const historyAfterForeignMove = await black.waitFor(
+      message => message.type === "game_history" && message.gameId === gameId,
+      "game history remains unchanged after outsider move attempt"
+    );
+    assert(
+      Array.isArray(historyAfterForeignMove.entries) &&
+        historyAfterForeignMove.entries.length === 1,
+      "Попытка постороннего игрока не изменила историю чужой партии"
+    );
+
     const liveTables = await spectator.waitFor(
       message => message.type === "game_tables" &&
         Array.isArray(message.allGames) &&
