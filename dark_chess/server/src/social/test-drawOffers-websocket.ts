@@ -154,6 +154,30 @@ async function run(): Promise<void> {
     const noOfferError = await black.waitFor(m => m.type === "error" && m.action === "accept_draw", "accept without offer rejected");
     assert(noOfferError.message === "Нет предложения ничьей от соперника.", "Нельзя принять отозванное предложение");
 
+    // Обычный ход адресата автоматически снимает предложение.
+    white.send({ type: "offer_draw" });
+    await white.waitFor(m => m.type === "game_state" && m.gameId === gameId && m.drawOfferBy === "white" && m.historyLength === 3, "offer before recipient normal move");
+    white.send({ type: "move", from: { row: 6, col: 3 }, to: { row: 4, col: 3 } });
+    await white.waitFor(m => m.type === "game_state" && m.gameId === gameId && m.historyLength === 4, "offerer makes a move");
+    black.send({ type: "move", from: { row: 0, col: 6 }, to: { row: 2, col: 5 } });
+    const afterRecipientMove = await black.waitFor(m => m.type === "game_state" && m.gameId === gameId && m.historyLength === 5 && m.drawOfferBy === null, "recipient normal move clears offer");
+    const normalExpired = await white.waitFor(m => m.type === "draw_offer_expired" && m.gameId === gameId, "offerer notified after recipient normal move");
+    assert(afterRecipientMove.drawOfferBy === null && normalExpired.gameId === gameId, "Обычный ход адресата автоматически отменяет предложение и уведомляет инициатора");
+
+    // Автоматически исполненный premove адресата также снимает предложение.
+    white.send({ type: "move", from: { row: 6, col: 2 }, to: { row: 4, col: 2 } });
+    await white.waitFor(m => m.type === "game_state" && m.gameId === gameId && m.historyLength === 6, "prepare black turn for premove");
+    black.send({ type: "offer_draw" });
+    await black.waitFor(m => m.type === "game_state" && m.gameId === gameId && m.drawOfferBy === "black" && m.historyLength === 6, "black offer before white premove");
+    white.send({ type: "set_premove", from: { row: 7, col: 1 }, to: { row: 5, col: 2 } });
+    await white.waitFor(m => m.type === "premove_set" && m.gameId === gameId, "white premove registered");
+    black.send({ type: "move", from: { row: 1, col: 3 }, to: { row: 3, col: 3 } });
+    await black.waitFor(m => m.type === "game_state" && m.gameId === gameId && m.historyLength === 7, "black move triggers white premove");
+    const premoveExecuted = await white.waitFor(m => m.type === "premove_executed" && m.gameId === gameId, "white premove executed");
+    const premoveExpired = await black.waitFor(m => m.type === "draw_offer_expired" && m.gameId === gameId, "offerer notified after recipient premove");
+    const afterPremove = await white.waitFor(m => m.type === "game_state" && m.gameId === gameId && m.historyLength === 8 && m.drawOfferBy === null, "premove clears draw offer");
+    assert(premoveExecuted.gameId === gameId && premoveExpired.gameId === gameId && afterPremove.drawOfferBy === null, "Автоматический premove адресата отменяет предложение и уведомляет инициатора");
+
     // Offer -> accept -> both receive completed draw.
     black.send({ type: "offer_draw" });
     await black.waitFor(m => m.type === "game_state" && m.gameId === gameId && m.drawOfferBy === "black", "black draw offer state");
