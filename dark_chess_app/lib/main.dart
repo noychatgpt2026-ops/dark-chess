@@ -237,6 +237,7 @@ class _ChessHomePageState extends State<ChessHomePage>
   int? selectedCol;
   Set<String> highlightedSquares = {};
   Set<String> castlingMoves = {};
+  Map<String, Set<String>> possibleMovesBySquare = {};
 
   late final AnimationController moveHintController;
 
@@ -1432,6 +1433,7 @@ class _ChessHomePageState extends State<ChessHomePage>
             final rawBoard = message['board'];
             final rawVisible = message['visible'];
             final rawCastlingMoves = message['castlingMoves'];
+            final rawPossibleMoves = message['possibleMoves'];
 
             if (rawBoard is! List || rawVisible is! List) break;
 
@@ -1447,6 +1449,19 @@ class _ChessHomePageState extends State<ChessHomePage>
             castlingMoves = rawCastlingMoves is List
                 ? rawCastlingMoves.map((move) => move.toString()).toSet()
                 : <String>{};
+            possibleMovesBySquare = {};
+            if (rawPossibleMoves is Map) {
+              for (final entry in rawPossibleMoves.entries) {
+                final destinations = entry.value;
+                if (destinations is List) {
+                  possibleMovesBySquare[entry.key.toString()] = destinations
+                      .whereType<Map>()
+                      .map((position) =>
+                          '${position['row']},${position['col']}')
+                      .toSet();
+                }
+              }
+            }
             for (final move in castlingMoves) {
               final coordinates = move.split(',');
               if (coordinates.length != 2) continue;
@@ -3528,7 +3543,7 @@ void showInvitationDialog() {
       setState(() {
         selectedRow = row;
         selectedCol = col;
-        highlightedSquares = calculatePossibleMoves(row, col);
+        highlightedSquares = getServerPossibleMoves(row, col);
         errorMessage = '';
       });
       return;
@@ -3538,7 +3553,7 @@ void showInvitationDialog() {
       setState(() {
         selectedRow = row;
         selectedCol = col;
-        highlightedSquares = calculatePossibleMoves(row, col);
+        highlightedSquares = getServerPossibleMoves(row, col);
         errorMessage = '';
       });
       return;
@@ -3613,159 +3628,8 @@ void showInvitationDialog() {
     );
   }
 
-  Set<String> calculatePossibleMoves(int fromRow, int fromCol) {
-    final result = <String>{};
-
-    if (fromRow < 0 ||
-        fromRow > 7 ||
-        fromCol < 0 ||
-        fromCol > 7) {
-      return result;
-    }
-
-    final piece = board[fromRow][fromCol];
-
-    if (piece == null || piece['color'] != playerColor) {
-      return result;
-    }
-
-    final color = piece['color'] as String;
-    final type = piece['type'] as String;
-
-    bool inside(int row, int col) {
-      return row >= 0 && row < 8 && col >= 0 && col < 8;
-    }
-
-    bool addIfAvailable(int row, int col) {
-      if (!inside(row, col) || !visible[row][col]) return false;
-
-      final target = board[row][col];
-
-      if (target != null && target['color'] == color) {
-        return false;
-      }
-
-      result.add('$row,$col');
-      return target == null;
-    }
-
-    void addRay(int rowStep, int colStep) {
-      var row = fromRow + rowStep;
-      var col = fromCol + colStep;
-
-      while (inside(row, col) && visible[row][col]) {
-        final target = board[row][col];
-
-        if (target == null) {
-          result.add('$row,$col');
-        } else {
-          if (target['color'] != color) {
-            result.add('$row,$col');
-          }
-          break;
-        }
-
-        row += rowStep;
-        col += colStep;
-      }
-    }
-
-    switch (type) {
-      case 'pawn':
-        final direction = color == 'white' ? -1 : 1;
-        final oneRow = fromRow + direction;
-
-        if (inside(oneRow, fromCol) &&
-            visible[oneRow][fromCol] &&
-            board[oneRow][fromCol] == null) {
-          result.add('$oneRow,$fromCol');
-
-          final startRow = color == 'white' ? 6 : 1;
-          final twoRow = fromRow + direction * 2;
-
-          if (fromRow == startRow &&
-              inside(twoRow, fromCol) &&
-              visible[twoRow][fromCol] &&
-              board[twoRow][fromCol] == null) {
-            result.add('$twoRow,$fromCol');
-          }
-        }
-
-        for (final dc in [-1, 1]) {
-          final row = fromRow + direction;
-          final col = fromCol + dc;
-
-          if (inside(row, col) && visible[row][col]) {
-            final target = board[row][col];
-
-            if (target != null && target['color'] != color) {
-              result.add('$row,$col');
-            }
-          }
-        }
-        break;
-
-      case 'knight':
-        for (final delta in [
-          [-2, -1],
-          [-2, 1],
-          [-1, -2],
-          [-1, 2],
-          [1, -2],
-          [1, 2],
-          [2, -1],
-          [2, 1],
-        ]) {
-          addIfAvailable(
-            fromRow + delta[0],
-            fromCol + delta[1],
-          );
-        }
-        break;
-
-      case 'bishop':
-        addRay(-1, -1);
-        addRay(-1, 1);
-        addRay(1, -1);
-        addRay(1, 1);
-        break;
-
-      case 'rook':
-        addRay(-1, 0);
-        addRay(1, 0);
-        addRay(0, -1);
-        addRay(0, 1);
-        break;
-
-      case 'queen':
-        addRay(-1, -1);
-        addRay(-1, 1);
-        addRay(1, -1);
-        addRay(1, 1);
-        addRay(-1, 0);
-        addRay(1, 0);
-        addRay(0, -1);
-        addRay(0, 1);
-        break;
-
-      case 'king':
-        for (var dr = -1; dr <= 1; dr++) {
-          for (var dc = -1; dc <= 1; dc++) {
-            if (dr != 0 || dc != 0) {
-              addIfAvailable(
-                fromRow + dr,
-                fromCol + dc,
-              );
-            }
-          }
-        }
-        if (fromCol == 4 && fromRow == (color == 'white' ? 7 : 0)) {
-          result.addAll(castlingMoves);
-        }
-        break;
-    }
-
-    return result;
+  Set<String> getServerPossibleMoves(int fromRow, int fromCol) {
+    return possibleMovesBySquare['$fromRow,$fromCol'] ?? <String>{};
   }
 
   String getPlayerName(String? color) {
@@ -4140,7 +4004,7 @@ void showInvitationDialog() {
               selectedRow = row;
               selectedCol = col;
               highlightedSquares =
-                  calculatePossibleMoves(row, col);
+                  getServerPossibleMoves(row, col);
               errorMessage = '';
             });
           },
