@@ -3964,17 +3964,20 @@ void showInvitationDialog() {
                           child: Opacity(
                             opacity: opacity,
                             child: Transform.translate(
-                            offset: const Offset(0, 4),
-                            child: Text(
-                              plannedSymbol,
-                              style: TextStyle(
-                                fontSize: 62,
-                                color: white
-                                    ? const Color(0xFFF9F7EC)
-                                    : const Color(0xFF171B20),
-                                shadows: const [
-                                  Shadow(color: Colors.black54, blurRadius: 3),
-                                ],
+                              offset: const Offset(0, 4),
+                              child: FittedBox(
+                                child: Text(
+                                  plannedSymbol,
+                                  style: TextStyle(
+                                    fontSize: 62,
+                                    color: white
+                                        ? const Color(0xFFF9F7EC)
+                                        : const Color(0xFF171B20),
+                                    shadows: const [
+                                      Shadow(color: Colors.black54, blurRadius: 3),
+                                    ],
+                                  ),
+                                ),
                               ),
                             ),
                           ),
@@ -3992,8 +3995,7 @@ void showInvitationDialog() {
                 return FadeTransition(
                   opacity: animation,
                   child: ScaleTransition(
-                    scale: Tween<double>(begin: 0.94, end: 1.0)
-                        .animate(animation),
+                    scale: Tween<double>(begin: 0.94, end: 1.0).animate(animation),
                     child: child,
                   ),
                 );
@@ -4006,18 +4008,19 @@ void showInvitationDialog() {
                           offset: const Offset(0, 4),
                           child: Text(
                             symbol,
-                          style: TextStyle(
-                            fontSize: 62,
-                            color: isWhitePiece
-                                ? const Color(0xFFF9F7EC)
-                                : const Color(0xFF171B20),
-                            shadows: const [
-                              Shadow(
-                                color: Colors.black54,
-                                blurRadius: 2,
-                                offset: Offset(1, 2),
-                              ),
-                            ],
+                            style: TextStyle(
+                              fontSize: 62,
+                              color: isWhitePiece
+                                  ? const Color(0xFFF9F7EC)
+                                  : const Color(0xFF171B20),
+                              shadows: const [
+                                Shadow(
+                                  color: Colors.black54,
+                                  blurRadius: 2,
+                                  offset: Offset(1, 2),
+                                ),
+                              ],
+                            ),
                           ),
                         ),
                       ),
@@ -4066,18 +4069,21 @@ void showInvitationDialog() {
           feedback: Material(
             color: Colors.transparent,
             child: SizedBox(
-              width: 52,
-              height: 52,
+              width: 68,
+              height: 68,
               child: Center(
                 child: Transform.translate(
                   offset: const Offset(0, 4),
-                  child: Text(
-                    symbol,
-                  style: TextStyle(
-                    fontSize: 68,
-                    color: isWhitePiece
-                        ? const Color(0xFFF9F7EC)
-                        : const Color(0xFF171B20),
+                  child: FittedBox(
+                    child: Text(
+                      symbol,
+                      style: TextStyle(
+                        fontSize: 68,
+                        color: isWhitePiece
+                            ? const Color(0xFFF9F7EC)
+                            : const Color(0xFF171B20),
+                      ),
+                    ),
                   ),
                 ),
               ),
@@ -4229,21 +4235,22 @@ void showInvitationDialog() {
                       child: Center(
                         child: FittedBox(
                           child: Transform.translate(
-                          offset: const Offset(0, 4),
-                          child: Text(
-                            animatedSymbol,
-                            style: TextStyle(
-                              fontSize: 62,
-                              color: isWhiteAnimatedPiece
-                                  ? const Color(0xFFF9F7EC)
-                                  : const Color(0xFF171B20),
-                              shadows: const [
-                                Shadow(
-                                  color: Colors.black54,
-                                  blurRadius: 2,
-                                  offset: Offset(1, 2),
-                                ),
-                              ],
+                            offset: const Offset(0, 4),
+                            child: Text(
+                              animatedSymbol,
+                              style: TextStyle(
+                                fontSize: 62,
+                                color: isWhiteAnimatedPiece
+                                    ? const Color(0xFFF9F7EC)
+                                    : const Color(0xFF171B20),
+                                shadows: const [
+                                  Shadow(
+                                    color: Colors.black54,
+                                    blurRadius: 2,
+                                    offset: Offset(1, 2),
+                                  ),
+                                ],
+                              ),
                             ),
                           ),
                         ),
