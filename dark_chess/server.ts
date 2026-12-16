@@ -29,7 +29,7 @@ import {
 
 import {
   getStatistics,
-  recordGameResult,
+  recordHeadToHeadResult,
   GameMode
 } from "./server/src/social/statistics";
 import {
@@ -242,61 +242,13 @@ async function finalizeCompletedGame(gameId: string): Promise<void> {
     });
   }
 
-  const [whiteStats, blackStats] = await Promise.all([
-    getStatistics(managedGame.whitePlayerId),
-    getStatistics(managedGame.blackPlayerId)
-  ]);
-
-  const whiteExisting = whiteStats.ratingHistory.find(
-    item => item.gameId === gameId
+  const { whiteChange, blackChange } = await recordHeadToHeadResult(
+    managedGame.whitePlayerId,
+    managedGame.blackPlayerId,
+    gameId,
+    managedGame.mode as GameMode,
+    winner
   );
-  const blackExisting = blackStats.ratingHistory.find(
-    item => item.gameId === gameId
-  );
-
-  const whiteRatingBefore = whiteExisting
-    ? whiteExisting.ratingAfter - whiteExisting.change
-    : whiteStats[managedGame.mode].rating;
-  const blackRatingBefore = blackExisting
-    ? blackExisting.ratingAfter - blackExisting.change
-    : blackStats[managedGame.mode].rating;
-
-  const expectedWhite = 1 / (
-    1 + Math.pow(10, (blackRatingBefore - whiteRatingBefore) / 400)
-  );
-  const whiteScore = winner === "white"
-    ? 1
-    : winner === "black"
-      ? 0
-      : 0.5;
-  const whiteChange = Math.round(32 * (whiteScore - expectedWhite));
-  const blackChange = -whiteChange;
-  const whiteResult = winner === null
-    ? "draw"
-    : winner === "white" ? "win" : "loss";
-  const blackResult = winner === null
-    ? "draw"
-    : winner === "black" ? "win" : "loss";
-
-  if (!whiteExisting) {
-    await recordGameResult(
-      managedGame.whitePlayerId,
-      gameId,
-      managedGame.mode as GameMode,
-      whiteResult,
-      whiteChange
-    );
-  }
-
-  if (!blackExisting) {
-    await recordGameResult(
-      managedGame.blackPlayerId,
-      gameId,
-      managedGame.mode as GameMode,
-      blackResult,
-      blackChange
-    );
-  }
 
   // Предложение сохраняется даже если проигравший сейчас офлайн.
   // Запись создаётся один раз на партию и переживает перезапуск сервера.
