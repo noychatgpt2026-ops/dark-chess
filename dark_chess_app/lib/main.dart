@@ -4109,8 +4109,6 @@ void showInvitationDialog() {
     final opponentUserId = invitationData['opponentUserId']?.toString();
     if (opponentUserId == null || opponentUserId.isEmpty) return;
 
-    final opponentNickname =
-        invitationData['opponentNickname']?.toString() ?? 'сопернику';
     final mode = invitationData['mode']?.toString();
     final duration = (invitationData['duration'] as num?)?.toInt();
     if ((mode != 'blitz' && mode != 'correspondence') || duration == null) {
@@ -4119,19 +4117,12 @@ void showInvitationDialog() {
 
     rematchDialogOpen = true;
     try {
-      final rules = mode == 'blitz'
-          ? 'Блиц · $duration мин каждому'
-          : 'Заочная партия · $duration дн. на ход';
-
       final accepted = await showDialog<bool>(
         context: context,
         barrierDismissible: false,
         builder: (dialogContext) => AlertDialog(
           backgroundColor: const Color(0xFF1B242E),
           title: const Text('Реванш?'),
-          content: Text(
-            'Предложить реванш игроку $opponentNickname?\\n$rules',
-          ),
           actions: [
             TextButton(
               onPressed: () => Navigator.pop(dialogContext, false),
