@@ -7,6 +7,15 @@ function assert(condition: boolean, message: string): void {
   console.log(`PASS: ${message}`);
 }
 
+async function rejects(operation: () => Promise<unknown>): Promise<boolean> {
+  try {
+    await operation();
+    return false;
+  } catch {
+    return true;
+  }
+}
+
 async function run(): Promise<void> {
   const originalDirectory = process.cwd();
   const directory = await mkdtemp(join(tmpdir(), "dark-chess-invitations-"));
@@ -20,6 +29,16 @@ async function run(): Promise<void> {
       "recipient",
       "blitz",
       5
+    );
+
+    assert(
+      await rejects(() => invitations.createInvitation(
+        "recipient",
+        "sender",
+        "blitz",
+        5
+      )),
+      "Встречное приглашение не создаётся, пока между игроками уже есть pending-заявка"
     );
 
     await invitations.respondToInvitation(
