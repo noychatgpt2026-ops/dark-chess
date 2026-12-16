@@ -76,6 +76,8 @@ jobs:
         run: npx tsx server/src/social/gameManager/test-gameConnections.ts
       - name: Test game outcomes
         run: npx tsx server/src/social/gameManager/test-gameOutcome.ts
+      - name: Test persistent rematch offers
+        run: npx tsx server/src/social/test-rematchOffers.ts
       - name: Test premove legality
         run: npx tsx server/src/social/gameManager/test-premove.ts
       - name: Test private game chat storage
