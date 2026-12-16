@@ -3966,7 +3966,7 @@ void showInvitationDialog() {
                             child: Text(
                               plannedSymbol,
                               style: TextStyle(
-                                fontSize: 39,
+                                fontSize: 48,
                                 color: white
                                     ? const Color(0xFFF9F7EC)
                                     : const Color(0xFF171B20),
@@ -4003,7 +4003,7 @@ void showInvitationDialog() {
                         child: Text(
                           symbol,
                           style: TextStyle(
-                            fontSize: 39,
+                            fontSize: 48,
                             color: isWhitePiece
                                 ? const Color(0xFFF9F7EC)
                                 : const Color(0xFF171B20),
@@ -4068,7 +4068,7 @@ void showInvitationDialog() {
                 child: Text(
                   symbol,
                   style: TextStyle(
-                    fontSize: 44,
+                    fontSize: 52,
                     color: isWhitePiece
                         ? const Color(0xFFF9F7EC)
                         : const Color(0xFF171B20),
@@ -4225,7 +4225,7 @@ void showInvitationDialog() {
                           child: Text(
                             animatedSymbol,
                             style: TextStyle(
-                              fontSize: 39,
+                              fontSize: 48,
                               color: isWhiteAnimatedPiece
                                   ? const Color(0xFFF9F7EC)
                                   : const Color(0xFF171B20),
