@@ -1727,7 +1727,8 @@ class _ChessHomePageState extends State<ChessHomePage>
                       message:
                           'Дата: ${formatDate(playedAt)}\n'
                           'Время: ${formatTime(playedAt)}\n'
-                          'Противник: ${opponentForGame(gameId)}',
+                          'Противник: ${opponentForGame(gameId)}\n'
+                          'Дельта: ${change > 0 ? '+' : ''}$change очков',
                       child: InkWell(
                         onTap: gameId.isEmpty
                             ? null
