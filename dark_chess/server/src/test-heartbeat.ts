@@ -149,19 +149,6 @@ async function runTest(): Promise<void> {
     // Проверяем серверный лимит входящего WebSocket-кадра.
     socket = new WebSocket("ws://127.0.0.1:3000");
 
-    // Начинаем принимать сообщения сразу после создания сокета:
-    // auth_required может прийти раньше события open.
-    const incomingMessages: Buffer[] = [];
-    const messageWaiters: Array<(data: Buffer) => void> = [];
-    socket.on("message", (data: Buffer) => {
-      const waiter = messageWaiters.shift();
-      if (waiter) {
-        waiter(data);
-      } else {
-        incomingMessages.push(data);
-      }
-    });
-
     await new Promise<void>((resolvePromise, reject) => {
       const timeout = setTimeout(() => {
         cleanup();
@@ -215,6 +202,19 @@ async function runTest(): Promise<void> {
     // Проверяем, что некорректный JSON и неверная форма сообщения
     // обрабатываются безопасно и не роняют соединение.
     socket = new WebSocket("ws://127.0.0.1:3000");
+    // Начинаем принимать сообщения сразу после создания сокета:
+    // auth_required может прийти раньше события open.
+    const incomingMessages: Buffer[] = [];
+    const messageWaiters: Array<(data: Buffer) => void> = [];
+    socket.on("message", (data: Buffer) => {
+      const waiter = messageWaiters.shift();
+      if (waiter) {
+        waiter(data);
+      } else {
+        incomingMessages.push(data);
+      }
+    });
+
     await new Promise<void>((resolvePromise, reject) => {
       const timeout = setTimeout(() => {
         cleanup();
