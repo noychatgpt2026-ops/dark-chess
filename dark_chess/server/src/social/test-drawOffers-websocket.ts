@@ -73,6 +73,13 @@ async function register(url: string, login: string): Promise<Client> {
   return client;
 }
 
+async function login(url: string, login: string): Promise<Client> {
+  const client = await connect(url);
+  client.send({ type: "login", login, password: "integration-test-password" });
+  await client.waitFor(m => m.type === "auth_success", "account login");
+  return client;
+}
+
 async function close(client: Client | null): Promise<void> {
   if (!client || client.socket.readyState === WebSocket.CLOSED) return;
   await new Promise<void>(resolveClose => {
@@ -130,6 +137,14 @@ async function run(): Promise<void> {
     black.send({ type: "move", from: { row: 1, col: 4 }, to: { row: 3, col: 4 } });
     const startedState = await black.waitFor(m => m.type === "game_state" && m.gameId === gameId && m.historyLength === 3, "first black move and clock activation");
     assert(startedState.isActive === true && startedState.clock?.isRunning === true, "Часы запускаются до тестирования предложений ничьей");
+
+    // Ожидающее предложение восстанавливается после переподключения адресата.
+    white.send({ type: "offer_draw" });
+    await white.waitFor(m => m.type === "game_state" && m.gameId === gameId && m.drawOfferBy === "white", "offer before recipient reconnect");
+    await close(black);
+    black = await login(url, `db${suffix}`);
+    const reconnectedState = await black.waitFor(m => m.type === "game_state" && m.gameId === gameId, "game state after recipient reconnect");
+    assert(reconnectedState.drawOfferBy === "white", "Предложение ничьей восстанавливается у адресата после переподключения");
 
     // Offer -> second offer rejected -> recipient declines -> offerer notified.
     white.send({ type: "offer_draw" });
