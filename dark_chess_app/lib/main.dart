@@ -249,15 +249,9 @@ class _ChessHomePageState extends State<ChessHomePage>
     String type, {
     double? size,
   }) {
-    const whiteSymbols = <String, String>{
-      'king': '♔',
-      'queen': '♕',
-      'rook': '♖',
-      'bishop': '♗',
-      'knight': '♘',
-      'pawn': '♙',
-    };
-    const blackSymbols = <String, String>{
+    // Используем заполненные глифы чёрных фигур для обоих цветов.
+    // Белые рисуем белой заливкой поверх чёрного контура.
+    const symbols = <String, String>{
       'king': '♚',
       'queen': '♛',
       'rook': '♜',
@@ -266,23 +260,53 @@ class _ChessHomePageState extends State<ChessHomePage>
       'pawn': '♟',
     };
 
-    final symbol = (color == 'white' ? whiteSymbols : blackSymbols)[type] ?? '';
+    final symbol = symbols[type] ?? '';
+    final fontSize = (size ?? 100) * 1.12;
+
     return Transform.translate(
-      // У Unicode-шахматных символов визуальный центр выше геометрического.
-      // Сдвигаем рисунок вниз пропорционально размеру фигуры.
+      // Сохраняем настроенное визуальное центрирование по вертикали.
       offset: Offset(0, (size ?? 100) * 0.12),
-      child: Text(
-        symbol,
-        textAlign: TextAlign.center,
-        style: TextStyle(
-          fontSize: (size ?? 100) * 1.12,
-          height: 1.0,
-          fontWeight: FontWeight.w400,
-          color: color == 'white'
-              ? const Color(0xFFFFFDF5)
-              : const Color(0xFF080909),
-        ),
-      ),
+      child: color == 'white'
+          ? Stack(
+              alignment: Alignment.center,
+              children: [
+                Text(
+                  symbol,
+                  textAlign: TextAlign.center,
+                  style: TextStyle(
+                    fontSize: fontSize,
+                    height: 1.0,
+                    fontWeight: FontWeight.w400,
+                    foreground: Paint()
+                      ..style = PaintingStyle.stroke
+                      ..strokeWidth = 2.2
+                      ..color = const Color(0xFF080909),
+                  ),
+                ),
+                Text(
+                  symbol,
+                  textAlign: TextAlign.center,
+                  style: TextStyle(
+                    fontSize: fontSize,
+                    height: 1.0,
+                    fontWeight: FontWeight.w400,
+                    foreground: Paint()
+                      ..style = PaintingStyle.fill
+                      ..color = const Color(0xFFFFFDF5),
+                  ),
+                ),
+              ],
+            )
+          : Text(
+              symbol,
+              textAlign: TextAlign.center,
+              style: TextStyle(
+                fontSize: fontSize,
+                height: 1.0,
+                fontWeight: FontWeight.w400,
+                color: const Color(0xFF080909),
+              ),
+            ),
     );
   }
 
