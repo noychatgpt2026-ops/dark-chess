@@ -249,8 +249,6 @@ class _ChessHomePageState extends State<ChessHomePage>
     String type, {
     double? size,
   }) {
-    // Используем заполненные глифы чёрных фигур для обоих цветов.
-    // Белые рисуем белой заливкой поверх чёрного контура.
     const symbols = <String, String>{
       'king': '♚',
       'queen': '♛',
@@ -262,51 +260,43 @@ class _ChessHomePageState extends State<ChessHomePage>
 
     final symbol = symbols[type] ?? '';
     final fontSize = (size ?? 100) * 1.12;
+    final fillColor = color == 'white'
+        ? const Color(0xFFFFFDF5)
+        : const Color(0xFF303638);
 
     return Transform.translate(
-      // Сохраняем настроенное визуальное центрирование по вертикали.
       offset: Offset(0, (size ?? 100) * 0.12),
-      child: color == 'white'
-          ? Stack(
-              alignment: Alignment.center,
-              children: [
-                Text(
-                  symbol,
-                  textAlign: TextAlign.center,
-                  style: TextStyle(
-                    fontSize: fontSize,
-                    height: 1.0,
-                    fontWeight: FontWeight.w400,
-                    foreground: Paint()
-                      ..style = PaintingStyle.stroke
-                      ..strokeWidth = 2.2
-                      ..color = const Color(0xFF080909),
-                  ),
-                ),
-                Text(
-                  symbol,
-                  textAlign: TextAlign.center,
-                  style: TextStyle(
-                    fontSize: fontSize,
-                    height: 1.0,
-                    fontWeight: FontWeight.w400,
-                    foreground: Paint()
-                      ..style = PaintingStyle.fill
-                      ..color = const Color(0xFFFFFDF5),
-                  ),
-                ),
-              ],
-            )
-          : Text(
-              symbol,
-              textAlign: TextAlign.center,
-              style: TextStyle(
-                fontSize: fontSize,
-                height: 1.0,
-                fontWeight: FontWeight.w400,
-                color: const Color(0xFF080909),
-              ),
+      child: Stack(
+        alignment: Alignment.center,
+        children: [
+          Text(
+            symbol,
+            textAlign: TextAlign.center,
+            style: TextStyle(
+              fontSize: fontSize,
+              height: 1.0,
+              fontWeight: FontWeight.w400,
+              foreground: Paint()
+                ..style = PaintingStyle.stroke
+                ..strokeWidth = 3.4
+                ..strokeJoin = StrokeJoin.round
+                ..color = const Color(0xFF000000),
             ),
+          ),
+          Text(
+            symbol,
+            textAlign: TextAlign.center,
+            style: TextStyle(
+              fontSize: fontSize,
+              height: 1.0,
+              fontWeight: FontWeight.w400,
+              foreground: Paint()
+                ..style = PaintingStyle.fill
+                ..color = fillColor,
+            ),
+          ),
+        ],
+      ),
     );
   }
 
