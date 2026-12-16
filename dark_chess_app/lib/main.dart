@@ -1304,7 +1304,7 @@ class _ChessHomePageState extends State<ChessHomePage>
             'gameId': currentGameId,
           });
         } else {
-          // Черновая партия могла быть отменена сервером при отключении.
+          // Партия могла быть удалена сервером до восстановления соединения.
           setState(() {
             currentGameId = null;
             playerColor = null;
