@@ -730,6 +730,7 @@ class _ChessHomePageState extends State<ChessHomePage>
                   );
                   if (file == null || !mounted) return;
                   final bytes = await file.readAsBytes();
+                  if (!mounted) return;
                   if (bytes.length > 512 * 1024) {
                     ScaffoldMessenger.of(context).showSnackBar(
                       const SnackBar(
