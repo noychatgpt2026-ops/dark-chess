@@ -2575,7 +2575,7 @@ if (message.type === "cancel_public_request") {
       const games = getPlayerManagedGames(userId);
 
       for (const managedGame of games) {
-        // Черновики и активные партии переживают закрытие приложения,
+        // Незавершённые партии переживают закрытие приложения,
         // потерю сети и выход из аккаунта. Отключаем только сокет игрока.
         const disconnectedColor = getPlayerColor(managedGame, userId);
         const opponentColor: Color | null = disconnectedColor
@@ -2607,7 +2607,7 @@ if (message.type === "cancel_public_request") {
       }
     } finally {
       // Не разрешаем повторный вход, пока очистка старого соединения
-      // не завершена: иначе можно удалить черновую партию уже после входа.
+      // не завершена: иначе можно удалить партию уже после повторного входа.
       activeUserIds.delete(userId);
       await broadcastOnlinePlayers();
     }
