@@ -155,6 +155,8 @@ async function run(): Promise<void> {
     const secondBlackState = await black.waitFor(m => m.type === "game_state" && m.gameId !== gameId, "second game state for black");
     const secondGameId = secondBlackState.gameId as string;
     await white.waitFor(m => m.type === "game_state" && m.gameId === secondGameId, "second game state for white");
+    white.send({ type: "select_game", gameId });
+    await white.waitFor(m => m.type === "game_state" && m.gameId === gameId, "white returns to first active game");
 
     white.send({ type: "offer_draw" });
     await white.waitFor(m => m.type === "game_state" && m.gameId === gameId && m.drawOfferBy === "white", "offer in first game before switching");
