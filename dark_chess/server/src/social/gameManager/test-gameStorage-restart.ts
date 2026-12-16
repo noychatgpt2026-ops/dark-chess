@@ -218,6 +218,14 @@ async function run(): Promise<void> {
     "Завершённая партия не возвращается в список активных после перезапуска"
   );
 
+  assert(
+    manager.getAllManagedGames().some(
+      game => game.whitePlayerId === "restart-test-completed-white" &&
+        game.completedAt !== null
+    ),
+    "Завершённая партия остаётся доступной для восстановления архива и статистики"
+  );
+
   const games = manager.getPlayerManagedGames(TEST_WHITE);
 
   assert(
