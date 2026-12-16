@@ -243,56 +243,55 @@ class _ChessHomePageState extends State<ChessHomePage>
 
   late final AnimationController moveHintController;
 
-  // Векторные изображения фигур: геометрия рисунка не зависит от метрик шрифта.
+  // Фигуры в плоском классическом стиле по загруженному образцу.
+  // Контуры рассчитаны на почти полную высоту клетки, с небольшими полями.
   Widget buildPieceImage(
     String color,
     String type, {
     double? size,
   }) {
     final isWhite = color == 'white';
-    final fill = isWhite ? '#F9F7EC' : '#171B20';
-    final stroke = isWhite ? '#343B42' : '#E5E9E7';
+    final fill = isWhite ? '#FFFDF5' : '#080909';
+    final stroke = isWhite ? '#171717' : '#080909';
     final common = '''
-      <path d="M25 86 H75 L70 78 H30 Z" />
-      <path d="M30 77 H70 L65 69 H35 Z" />
+      <path d="M12 94 L18 84 L82 84 L88 94 Z"/>
+      <path d="M18 82 L23 76 L77 76 L82 82 Z"/>
     ''';
     final shape = switch (type) {
       'king' => '''
-        <path d="M43 67 L47 34 H53 L57 67 Z"/>
-        <path d="M38 43 H62 V49 H38 Z"/>
-        <path d="M47 22 H53 V39 H47 Z"/>
-        <path d="M41 28 H59 V34 H41 Z"/>
+        <path d="M27 75 Q31 67 34 57 L38 43 Q40 38 46 36 L46 24 L38 24 L38 18 L46 18 L46 7 L54 7 L54 18 L62 18 L62 24 L54 24 L54 36 Q61 39 63 47 L68 75 Z"/>
+        <path d="M33 53 Q50 59 67 53" fill="none" stroke-width="3"/>
       ''',
       'queen' => '''
-        <path d="M34 68 L39 42 L50 54 L61 42 L66 68 Z"/>
-        <path d="M34 42 L29 29 L42 37 L50 23 L58 37 L71 29 L66 42 Z"/>
-        <circle cx="29" cy="27" r="4"/><circle cx="50" cy="20" r="4"/>
-        <circle cx="71" cy="27" r="4"/>
+        <path d="M27 75 L31 52 L23 35 L39 43 L50 22 L61 43 L77 35 L69 52 L73 75 Z"/>
+        <circle cx="23" cy="31" r="6"/><circle cx="50" cy="16" r="6"/><circle cx="77" cy="31" r="6"/>
+        <path d="M31 58 Q50 64 69 58" fill="none" stroke-width="3"/>
       ''',
       'rook' => '''
-        <path d="M34 68 L37 39 H63 L66 68 Z"/>
-        <path d="M32 29 H42 V38 H32 Z M45 29 H55 V38 H45 Z M58 29 H68 V38 H58 Z"/>
+        <path d="M27 75 L31 38 L69 38 L73 75 Z"/>
+        <path d="M22 18 L38 18 L38 31 L45 31 L45 18 L55 18 L55 31 L62 31 L62 18 L78 18 L75 39 L25 39 Z"/>
+        <path d="M31 48 H69" fill="none" stroke-width="3"/>
       ''',
       'bishop' => '''
-        <path d="M35 68 L39 51 Q36 39 44 31 Q50 24 56 31 Q64 39 61 51 L65 68 Z"/>
-        <path d="M48 30 L54 42 L48 50" fill="none" stroke-width="4"/>
-        <circle cx="50" cy="24" r="4"/>
+        <path d="M27 75 Q31 66 34 56 Q28 47 34 35 Q39 24 50 18 Q61 24 66 35 Q72 47 66 56 Q69 66 73 75 Z"/>
+        <path d="M40 31 L59 51 M60 31 L41 51" fill="none" stroke-width="3.5"/>
+        <circle cx="50" cy="15" r="5"/>
       ''',
       'knight' => '''
-        <path d="M31 68 L35 55 Q31 47 39 40 L43 29 L57 23 L67 34 L61 39
-          L69 51 L65 68 Z"/>
-        <path d="M43 30 L50 39 L60 39" fill="none" stroke-width="3"/>
-        <circle cx="57" cy="31" r="2.5" fill="$stroke" stroke="none"/>
+        <path d="M22 75 L26 62 Q23 54 30 47 L34 35 L29 26 L43 27 L48 17 L64 21 L76 36 L69 43 L77 53 L73 75 Z"/>
+        <path d="M34 35 L47 40 L61 39 L69 46" fill="none" stroke-width="3.5"/>
+        <path d="M48 23 L58 30" fill="none" stroke-width="3"/>
+        <circle cx="61" cy="28" r="2.7" fill="$stroke" stroke="none"/>
       ''',
       'pawn' => '''
-        <circle cx="50" cy="31" r="12"/>
-        <path d="M42 44 Q44 51 39 58 L35 68 H65 L61 58 Q56 51 58 44 Z"/>
+        <circle cx="50" cy="25" r="13"/>
+        <path d="M41 39 Q44 48 38 57 Q33 65 31 75 H69 Q67 65 62 57 Q56 48 59 39 Z"/>
       ''',
       _ => '',
     };
     final svg = '''
       <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 100 100">
-        <g fill="$fill" stroke="$stroke" stroke-width="3.2"
+        <g fill="$fill" stroke="$stroke" stroke-width="3.5"
            stroke-linejoin="round" stroke-linecap="round">
           $common
           $shape
@@ -306,7 +305,6 @@ class _ChessHomePageState extends State<ChessHomePage>
       fit: BoxFit.contain,
     );
   }
-
 
   int get latestPly {
     if (historyEntries.isNotEmpty) {
