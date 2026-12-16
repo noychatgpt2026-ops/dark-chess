@@ -145,7 +145,59 @@ async function runTest(): Promise<void> {
       socket.readyState === WebSocket.CLOSED,
       "Сервер принудительно закрыл соединение без ответа pong"
     );
-    console.log("\\nТест heartbeat при потере pong пройден.");
+
+    // Проверяем серверный лимит входящего WebSocket-кадра.
+    socket = new WebSocket("ws://127.0.0.1:3000");
+    await new Promise<void>((resolvePromise, reject) => {
+      const timeout = setTimeout(() => {
+        cleanup();
+        reject(new Error("Соединение для проверки лимита не открылось вовремя."));
+      }, 5000);
+      const cleanup = () => {
+        clearTimeout(timeout);
+        socket?.off("open", onOpen);
+        socket?.off("error", onError);
+      };
+      const onOpen = () => {
+        cleanup();
+        resolvePromise();
+      };
+      const onError = (error: Error) => {
+        cleanup();
+        reject(error);
+      };
+      socket!.once("open", onOpen);
+      socket!.once("error", onError);
+    });
+
+    const oversizedCloseCode = await new Promise<number>((resolvePromise, reject) => {
+      const timeout = setTimeout(() => {
+        cleanup();
+        reject(new Error("Сервер не закрыл соединение с чрезмерно большим сообщением."));
+      }, 5000);
+      const cleanup = () => {
+        clearTimeout(timeout);
+        socket?.off("close", onClose);
+        socket?.off("error", onError);
+      };
+      const onClose = (code: number) => {
+        cleanup();
+        resolvePromise(code);
+      };
+      const onError = (error: Error) => {
+        cleanup();
+        reject(error);
+      };
+      socket!.once("close", onClose);
+      socket!.once("error", onError);
+      socket!.send("x".repeat(1024 * 1024 + 1));
+    });
+
+    assert(
+      oversizedCloseCode === 1009,
+      "Сервер отклоняет WebSocket-сообщения больше 1 МБ"
+    );
+    console.log("\\nТесты heartbeat и ограничения размера сообщений пройдены.");
   } finally {
     if (
       socket &&
