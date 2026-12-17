@@ -18,7 +18,10 @@ class YandexMobileAdsService implements AdService {
       String.fromEnvironment('YANDEX_AD_REWARDED_ID');
 
   static const bool _ageRestricted =
-      bool.fromEnvironment('YANDEX_ADS_AGE_RESTRICTED');
+      bool.fromEnvironment(
+        'YANDEX_ADS_AGE_RESTRICTED',
+        defaultValue: true,
+      );
 
   // Personal-data targeting stays disabled until an explicit consent flow exists.
 
