@@ -97,17 +97,6 @@ async function run(): Promise<void> {
       "Переписка одной партии не попадает в чат другой"
     );
 
-    const unreadCounts = await chat.getGameChatUnreadCountsForPlayer(
-      ["game-chat-test", "other-game", "missing-game"],
-      "white-player"
-    );
-    assert(
-      unreadCounts.get("game-chat-test") === 0 &&
-      unreadCounts.get("other-game") === 1 &&
-      unreadCounts.get("missing-game") === 0,
-      "Пакетный запрос возвращает персональные счётчики непрочитанного по партиям"
-    );
-
     const persisted = await chat.getGameChatForPlayer(
       "game-chat-test",
       "white-player"
@@ -141,6 +130,17 @@ async function run(): Promise<void> {
     assert(
       preservedOtherChat.messages.length === 1,
       "Удаление чата одной партии не затрагивает остальные партии"
+    );
+
+    const unreadCounts = await chat.getGameChatUnreadCountsForPlayer(
+      ["game-chat-test", "other-game", "missing-game"],
+      "white-player"
+    );
+    assert(
+      unreadCounts.get("game-chat-test") === 0 &&
+      unreadCounts.get("other-game") === 1 &&
+      unreadCounts.get("missing-game") === 0,
+      "Пакетный запрос возвращает персональные счётчики непрочитанного по партиям"
     );
 
     for (let index = 0; index < 505; index++) {
