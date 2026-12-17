@@ -58,7 +58,7 @@
     // Local Flutter web runs therefore remain independent from the SDK.
     (function () {
       const host = window.location.hostname.toLowerCase();
-      const isYandexHost = /(^|\\.)yandex\\.(ru|com|net|kz|by|uz)$/.test(host);
+      const isYandexHost = host.includes('yandex.');
       let ysdk = null;
       let sdkLoading = null;
 
