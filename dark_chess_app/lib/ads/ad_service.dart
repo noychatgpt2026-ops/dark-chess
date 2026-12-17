@@ -1,7 +1,8 @@
 import 'package:flutter/widgets.dart';
 
 import 'ad_service_stub.dart'
-    if (dart.library.js_interop) 'ad_service_web.dart' as platform;
+    if (dart.library.js_interop) 'ad_service_web.dart'
+    if (dart.library.io) 'ad_service_mobile.dart' as platform;
 
 /// Места размещения рекламы.
 enum AdPlacement {
@@ -25,6 +26,9 @@ abstract interface class AdService {
   Future<void> setGameplayActive(bool active);
 
   Future<void> showInterstitial({required AdPlacement placement});
+
+  /// Returns true only when the user actually earned the rewarded ad reward.
+  Future<bool> showRewardedAd();
 
   Future<void> dispose();
 }
@@ -58,6 +62,9 @@ class NoAdsService implements AdService {
 
   @override
   Future<void> showInterstitial({required AdPlacement placement}) async {}
+
+  @override
+  Future<bool> showRewardedAd() async => false;
 
   @override
   Future<void> dispose() async {}
