@@ -819,7 +819,10 @@ void main() {
 
     expect(find.text('ВАШ ХОД В ДРУГИХ ПАРТИЯХ'), findsOneWidget);
     expect(find.text('Карл'), findsOneWidget);
-    expect(find.text('Ваш ход · Блиц'), findsOneWidget);
+    // Статус и режим отображаются отдельными строками; режим сопровождается иконкой.
+    expect(find.text('Ваш ход'), findsOneWidget);
+    expect(find.text('Блиц'), findsOneWidget);
+    expect(find.byIcon(Icons.timer_outlined), findsOneWidget);
 
     await tester.tap(find.text('Карл'));
     await tester.pump();
