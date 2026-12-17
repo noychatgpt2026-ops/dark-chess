@@ -2768,7 +2768,8 @@ if (message.type === "cancel_public_request") {
         await advanceManagedGameClock(
           currentManagedGame.id,
           color,
-          moveReceivedAt
+          moveReceivedAt,
+          Date.now()
         );
       }
 
