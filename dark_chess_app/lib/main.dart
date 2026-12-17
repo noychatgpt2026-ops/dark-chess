@@ -4222,16 +4222,18 @@ void showInvitationDialog() {
 
 
 
-    final canDrag = !currentGameReadOnly &&
+    final canReceiveDrop = !currentGameReadOnly &&
         isVisible &&
-        piece != null &&
-        piece['color'] == playerColor &&
         currentTurn == playerColor &&
         !isReviewing &&
         !movePending &&
         !gameCompleted &&
         shownWinner == null &&
         currentGameId != null;
+
+    final canDrag = canReceiveDrop &&
+        piece != null &&
+        piece['color'] == playerColor;
 
     final square = Listener(
       // Сырой pointer event приходит сразу при нажатии и не ждёт
@@ -4376,6 +4378,10 @@ void showInvitationDialog() {
       ),
       ),
     );
+
+    // В истории, на скрытых клетках и когда ходить нельзя,
+    // клетке не нужен DragTarget: она всё равно не примет перенос.
+    if (!canReceiveDrop) return square;
 
     return DragTarget<int>(
       onWillAcceptWithDetails: (details) {
