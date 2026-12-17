@@ -393,20 +393,6 @@ async function buildLeaderboardPlayers(
   }));
 }
 
-async function sendLeaderboard(socket: WebSocket) {
-  const [accounts, completedGames] = await Promise.all([
-    getAllAccounts(),
-    getAllCompletedGames()
-  ]);
-  const players = await buildLeaderboardPlayers(
-    accounts,
-    completedGames,
-    getAllManagedGames()
-  );
-
-  send(socket, { type: "leaderboard", players });
-}
-
 async function broadcastOnlinePlayers() {
   const users = Array.from(onlineUsers.entries());
   if (users.length === 0) return;
@@ -431,20 +417,20 @@ async function broadcastOnlinePlayers() {
         blitzRating: player.blitzRating,
         correspondenceRating: player.correspondenceRating
       }
-    ])
+    ] as const)
   );
 
-  const onlinePlayers = users.map(([userId, user]) => {
-    const ratings = ratingsByUserId.get(userId);
+  const onlinePlayers = await Promise.all(users.map(async ([userId, user]) => {
+    const ratings = ratingsByUserId.get(userId) ?? await getStatistics(userId);
     return {
       userId,
       login: user.login,
       nickname: user.nickname,
       avatar: user.avatar,
-      blitzRating: ratings?.blitzRating ?? 1200,
-      correspondenceRating: ratings?.correspondenceRating ?? 1200
+      blitzRating: ratings.blitzRating,
+      correspondenceRating: ratings.correspondenceRating
     };
-  });
+  }));
 
   const gameTablesSnapshot = { managedGames, archivedGames };
 
