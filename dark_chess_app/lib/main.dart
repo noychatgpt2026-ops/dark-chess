@@ -3079,7 +3079,7 @@ class _ChessHomePageState extends State<ChessHomePage>
                     runSpacing: 8,
                     children: [
                       ChoiceChip(
-                        label: const Text('Блиц'),
+                        label: buildGameModeLabel('blitz', iconSize: 18),
                         selected: selectedMode == 'blitz',
                         selectedColor: const Color(0xFF285D52),
                         onSelected: (_) => updateDialog(() {
@@ -3088,7 +3088,7 @@ class _ChessHomePageState extends State<ChessHomePage>
                         }),
                       ),
                       ChoiceChip(
-                        label: const Text('Заочная партия'),
+                        label: buildGameModeLabel('correspondence', iconSize: 18),
                         selected: selectedMode == 'correspondence',
                         selectedColor: const Color(0xFF285D52),
                         onSelected: (_) => updateDialog(() {
