@@ -84,6 +84,26 @@ async function run(): Promise<void> {
       "В архиве остаётся ровно одна запись партии"
     );
 
+    const concurrentGame = {
+      ...archived,
+      id: "archive-concurrent-game"
+    };
+    const concurrentSaves = await Promise.allSettled([
+      archive.saveCompletedGame(concurrentGame),
+      archive.saveCompletedGame(concurrentGame)
+    ]);
+    assert(
+      concurrentSaves.filter(result => result.status === "fulfilled").length === 1 &&
+        concurrentSaves.filter(result => result.status === "rejected").length === 1,
+      "Одновременное сохранение одной партии не создаёт дубликат"
+    );
+    assert(
+      (await archive.getAllCompletedGames()).filter(
+        item => item.id === concurrentGame.id
+      ).length === 1,
+      "После параллельной записи в архиве хранится одна копия партии"
+    );
+
     console.log("\\nВсе тесты архива завершённых партий пройдены.");
   } finally {
     if (originalDataDirectory === undefined) {
