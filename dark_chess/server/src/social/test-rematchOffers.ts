@@ -10,11 +10,11 @@ function assert(condition: boolean, message: string): void {
 }
 
 async function runTests(): Promise<void> {
-  const originalDirectory = process.cwd();
+  const originalDataDirectory = process.env.DARK_CHESS_DATA_DIR;
   const testDirectory = await mkdtemp(join(tmpdir(), "dark-chess-rematch-"));
-  process.chdir(testDirectory);
 
   try {
+    process.env.DARK_CHESS_DATA_DIR = testDirectory;
     const {
       ensureRematchOffer,
       getPendingRematchOffers,
@@ -78,7 +78,11 @@ async function runTests(): Promise<void> {
 
     console.log("\\nВсе тесты предложений реванша завершены.");
   } finally {
-    process.chdir(originalDirectory);
+    if (originalDataDirectory === undefined) {
+      delete process.env.DARK_CHESS_DATA_DIR;
+    } else {
+      process.env.DARK_CHESS_DATA_DIR = originalDataDirectory;
+    }
     await rm(testDirectory, { recursive: true, force: true });
   }
 }
