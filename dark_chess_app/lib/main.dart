@@ -1162,7 +1162,7 @@ class _ChessHomePageState extends State<ChessHomePage>
                 onPressed: () => Navigator.pop(dialogContext),
                 icon: const Icon(
                   Icons.close,
-                  size: 64,
+                  size: 32,
                   color: Colors.white70,
                 ),
               ),
@@ -1284,7 +1284,7 @@ class _ChessHomePageState extends State<ChessHomePage>
                       },
                       icon: const Icon(
                         Icons.send,
-                        size: 64,
+                          size: 32,
                         color: Color(0xFF55C6A9),
                       ),
                     ),
@@ -1337,7 +1337,7 @@ class _ChessHomePageState extends State<ChessHomePage>
                   onPressed: () => Navigator.pop(dialogContext),
                   icon: const Icon(
                     Icons.close,
-                    size: 64,
+                  size: 32,
                     color: Colors.white70,
                   ),
                 ),
@@ -1460,7 +1460,7 @@ class _ChessHomePageState extends State<ChessHomePage>
                         },
                         icon: const Icon(
                           Icons.send,
-                          size: 64,
+                          size: 32,
                           color: Color(0xFF55C6A9),
                         ),
                       ),
