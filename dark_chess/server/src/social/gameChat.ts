@@ -1,6 +1,5 @@
 import { randomUUID } from "node:crypto";
 import { readFile, mkdir } from "node:fs/promises";
-import { join } from "node:path";
 import { dataDirectory, getDataFilePath } from "../storage/dataDirectory";
 
 import {
