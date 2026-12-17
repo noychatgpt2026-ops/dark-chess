@@ -4099,7 +4099,16 @@ void showInvitationDialog() {
     );
   }
 
-  Widget buildSquare(int row, int col) {
+  Widget buildSquare(
+    int row,
+    int col, {
+    int? premoveFromRow,
+    int? premoveFromCol,
+    int? premoveToRow,
+    int? premoveToCol,
+    int? animationToRow,
+    int? animationToCol,
+  }) {
     final isLight = (row + col) % 2 == 0;
     final isVisible = visible[row][col];
     final piece = board[row][col];
@@ -4112,21 +4121,14 @@ void showInvitationDialog() {
             ? const Color(0xFFC1D9B4)
             : const Color(0xFF4F754F);
 
-    final premoveFrom = plannedPremove?['from'];
-    final premoveTo = plannedPremove?['to'];
     final pieceType = piece?['type']?.toString() ?? '';
     final pieceColor = piece?['color']?.toString() ?? '';
     final isPremoveSquare = isVisible &&
-        ((premoveFrom is Map &&
-                premoveFrom['row'] == row &&
-                premoveFrom['col'] == col) ||
-            (premoveTo is Map &&
-                premoveTo['row'] == row &&
-                premoveTo['col'] == col));
+        ((premoveFromRow == row && premoveFromCol == col) ||
+            (premoveToRow == row && premoveToCol == col));
 
-    final isAnimatingDestination = moveAnimation != null &&
-        moveAnimation!['toRow'] == row &&
-        moveAnimation!['toCol'] == col;
+    final isAnimatingDestination =
+        animationToRow == row && animationToCol == col;
 
 
 
@@ -4379,6 +4381,20 @@ void showInvitationDialog() {
           final cellWidth = constraints.maxWidth / 8;
           final cellHeight = constraints.maxHeight / 8;
           final animation = moveAnimation;
+          final planned = plannedPremove;
+          final rawPremoveFrom = planned?['from'];
+          final rawPremoveTo = planned?['to'];
+          final premoveFrom = rawPremoveFrom is Map ? rawPremoveFrom : null;
+          final premoveTo = rawPremoveTo is Map ? rawPremoveTo : null;
+
+          // Координаты общих для доски состояний читаем один раз,
+          // а не повторяем извлечение из Map для каждой из 64 клеток.
+          final premoveFromRow = (premoveFrom?['row'] as num?)?.toInt();
+          final premoveFromCol = (premoveFrom?['col'] as num?)?.toInt();
+          final premoveToRow = (premoveTo?['row'] as num?)?.toInt();
+          final premoveToCol = (premoveTo?['col'] as num?)?.toInt();
+          final animationToRow = (animation?['toRow'] as num?)?.toInt();
+          final animationToCol = (animation?['toCol'] as num?)?.toInt();
 
           final fromRow = animation == null
               ? 0
@@ -4430,7 +4446,16 @@ void showInvitationDialog() {
                         ? 7 - displayCol
                         : displayCol;
 
-                    return buildSquare(row, col);
+                    return buildSquare(
+                      row,
+                      col,
+                      premoveFromRow: premoveFromRow,
+                      premoveFromCol: premoveFromCol,
+                      premoveToRow: premoveToRow,
+                      premoveToCol: premoveToCol,
+                      animationToRow: animationToRow,
+                      animationToCol: animationToCol,
+                    );
                   },
                 ),
               ),
