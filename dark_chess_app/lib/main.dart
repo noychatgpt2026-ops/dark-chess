@@ -2894,7 +2894,7 @@ class _ChessHomePageState extends State<ChessHomePage>
                             children: [
                               buildModeStats('Блиц', 'blitz'),
                               buildModeStats(
-                                'Заочные партии',
+                                'Заочные',
                                 'correspondence',
                               ),
                             ],
