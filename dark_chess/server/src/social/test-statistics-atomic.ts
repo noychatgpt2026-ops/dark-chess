@@ -66,7 +66,7 @@ async function run(): Promise<void> {
       "Ничья записывается обоим игрокам без изменения рейтинга");
 
     const blackWin = await statistics.recordHeadToHeadResult(
-      "black-winner", "white-loser", "atomic-game-black-win", "correspondence", "black"
+      "white-loser", "black-winner", "atomic-game-black-win", "correspondence", "black"
     );
     const [blackWinnerStats, whiteLoserStats] = await Promise.all([
       statistics.getStatistics("black-winner"),
@@ -75,7 +75,7 @@ async function run(): Promise<void> {
     assert(blackWin.whiteChange === -16 && blackWin.blackChange === 16 &&
       blackWinnerStats.correspondence.wins === 1 &&
       whiteLoserStats.correspondence.losses === 1,
-      `Победа чёрных корректно меняет рейтинг и статистику обоих игроков: ${JSON.stringify({ blackWin, blackWinnerStats, whiteLoserStats })}`);
+      "Победа чёрных корректно меняет рейтинг и статистику обоих игроков");
     assert(blackWinnerStats.blitz.rating === 1200 &&
       blackWinnerStats.blitz.played === 0,
       "Результат заочной партии не затрагивает рейтинг блица");
