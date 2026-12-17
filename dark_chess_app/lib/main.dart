@@ -1750,7 +1750,6 @@ class _ChessHomePageState extends State<ChessHomePage>
             final previousGameId = currentGameId;
             final previousHistoryLength = historyLength;
             final previousDrawOfferBy = drawOfferBy;
-            final wasGameActive = gameIsActive;
             final hadOptimisticMove = movePending;
             final incomingGameId = message['gameId']?.toString();
 
