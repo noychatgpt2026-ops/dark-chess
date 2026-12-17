@@ -53,6 +53,58 @@ async function run(): Promise<void> {
       whiteRepeated.blitz.played === 1 && blackRepeated.blitz.played === 1,
       "Повторная финализация не начисляет рейтинг и статистику повторно");
 
+    const draw = await statistics.recordHeadToHeadResult(
+      "draw-white", "draw-black", "atomic-game-draw", "correspondence", null
+    );
+    const [drawWhite, drawBlack] = await Promise.all([
+      statistics.getStatistics("draw-white"),
+      statistics.getStatistics("draw-black")
+    ]);
+    assert(draw.whiteChange === 0 && draw.blackChange === 0 &&
+      drawWhite.correspondence.draws === 1 &&
+      drawBlack.correspondence.draws === 1,
+      "Ничья записывается обоим игрокам без изменения рейтинга");
+
+    const blackWin = await statistics.recordHeadToHeadResult(
+      "black-winner", "white-loser", "atomic-game-black-win", "correspondence", "black"
+    );
+    const [blackWinnerStats, whiteLoserStats] = await Promise.all([
+      statistics.getStatistics("black-winner"),
+      statistics.getStatistics("white-loser")
+    ]);
+    assert(blackWin.whiteChange === -16 && blackWin.blackChange === 16 &&
+      blackWinnerStats.correspondence.wins === 1 &&
+      whiteLoserStats.correspondence.losses === 1,
+      "Победа чёрных корректно меняет рейтинг и статистику обоих игроков");
+    assert(blackWinnerStats.blitz.rating === 1200 &&
+      blackWinnerStats.blitz.played === 0,
+      "Результат заочной партии не затрагивает рейтинг блица");
+
+    assert(await rejects(() => statistics.recordHeadToHeadResult(
+      "invalid-white", "invalid-black", "atomic-game-invalid-mode",
+      "rapid" as any, "white"
+    )), "Недопустимый режим не принимается при записи рейтинга");
+    assert(await rejects(() => statistics.recordHeadToHeadResult(
+      "invalid-white", "invalid-black", "atomic-game-invalid-winner",
+      "blitz", "unknown" as any
+    )), "Недопустимый победитель не принимается при записи рейтинга");
+
+    const concurrentGameIds = ["atomic-game-concurrent-1", "atomic-game-concurrent-2"];
+    await Promise.all(concurrentGameIds.map(gameId =>
+      statistics.recordHeadToHeadResult(
+        "concurrent-white", "concurrent-black", gameId, "blitz", "white"
+      )
+    ));
+    const [concurrentWhite, concurrentBlack] = await Promise.all([
+      statistics.getStatistics("concurrent-white"),
+      statistics.getStatistics("concurrent-black")
+    ]);
+    assert(concurrentWhite.blitz.played === 2 &&
+      concurrentBlack.blitz.played === 2 &&
+      concurrentWhite.ratingHistory.length === 2 &&
+      concurrentBlack.ratingHistory.length === 2,
+      "Параллельное завершение разных партий сохраняет обе записи рейтинга");
+
     await statistics.recordGameResult(
       "partial-white", "atomic-game-partial", "blitz", "win", 16
     );
