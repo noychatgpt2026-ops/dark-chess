@@ -102,7 +102,7 @@ import {
   GameState
 } from "./server/src/engine/game";
 
-import { getGameChat, appendGameChatMessage, getGameChatForPlayer, deleteGameChat, getGlobalChat, appendGlobalChatMessage } from "./server/src/social/gameChat";
+import { getGameChat, appendGameChatMessage, getGameChatForPlayer, getGameChatUnreadCountsForPlayer, deleteGameChat, getGlobalChat, appendGlobalChatMessage } from "./server/src/social/gameChat";
 import { isGameParticipant } from "./server/src/social/gameAccess";
 import { buildLastMoveAtByUser } from "./server/src/social/leaderboardActivity";
 
@@ -649,7 +649,28 @@ async function sendGameTables(
   const myGames = allGames.filter(game =>
     game.color === "white" || game.color === "black"
   );
-  send(socket, { type: "game_tables", myGames, allGames });
+  const unreadByGame = await getGameChatUnreadCountsForPlayer(
+    myGames.map(game => game.gameId),
+    accountId
+  );
+  const myGamesWithUnread = myGames.map(game => ({
+    ...game,
+    chatUnreadCount: unreadByGame.get(game.gameId) ?? 0
+  }));
+  const unreadByGameId = new Map(
+    myGamesWithUnread.map(game => [game.gameId, game.chatUnreadCount] as const)
+  );
+  const allGamesWithUnread = allGames.map(game => ({
+    ...game,
+    chatUnreadCount: game.color === "white" || game.color === "black"
+      ? unreadByGameId.get(game.gameId) ?? 0
+      : 0
+  }));
+  send(socket, {
+    type: "game_tables",
+    myGames: myGamesWithUnread,
+    allGames: allGamesWithUnread
+  });
 }
 
 function broadcastGameLists(gameId: string) {
