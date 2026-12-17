@@ -421,14 +421,16 @@ async function broadcastOnlinePlayers() {
   );
 
   const onlinePlayers = await Promise.all(users.map(async ([userId, user]) => {
-    const ratings = ratingsByUserId.get(userId) ?? await getStatistics(userId);
+    const ratings = ratingsByUserId.get(userId);
+    const statistics = ratings ? null : await getStatistics(userId);
     return {
       userId,
       login: user.login,
       nickname: user.nickname,
       avatar: user.avatar,
-      blitzRating: ratings.blitzRating,
-      correspondenceRating: ratings.correspondenceRating
+      blitzRating: ratings?.blitzRating ?? statistics!.blitz.rating,
+      correspondenceRating:
+        ratings?.correspondenceRating ?? statistics!.correspondence.rating
     };
   }));
 
