@@ -1564,6 +1564,14 @@ class _ChessHomePageState extends State<ChessHomePage>
                 ? receivedAll.whereType<Map>()
                     .map((item) => Map<String, dynamic>.from(item)).toList()
                 : [];
+            gameChatUnreadByGame
+              ..clear()
+              ..addEntries(myGames.map((game) {
+                final gameId = game['gameId']?.toString();
+                final unread =
+                    (game['chatUnreadCount'] as num?)?.toInt() ?? 0;
+                return MapEntry(gameId ?? '', unread);
+              }).where((entry) => entry.key.isNotEmpty));
             break;
 
           case 'my_games':
