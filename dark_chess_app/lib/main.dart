@@ -405,7 +405,7 @@ class _ChessHomePageState extends State<ChessHomePage>
     moveHintController = AnimationController(
       vsync: this,
       duration: const Duration(milliseconds: 850),
-    )..repeat(reverse: true);
+    );
 
     if (widget.enableServerConnection) {
       connectToServer();
@@ -5688,8 +5688,20 @@ void showInvitationDialog() {
     super.dispose();
   }
 
+  void syncMoveHintAnimation() {
+    final needsAnimation = currentGameId != null &&
+        !isReviewing &&
+        (highlightedSquares.isNotEmpty || plannedPremove != null);
+    if (needsAnimation && !moveHintController.isAnimating) {
+      moveHintController.repeat(reverse: true);
+    } else if (!needsAnimation && moveHintController.isAnimating) {
+      moveHintController.stop();
+    }
+  }
+
   @override
   Widget build(BuildContext context) {
+    syncMoveHintAnimation();
     final isCompactWidth = MediaQuery.sizeOf(context).width < 420;
     final isLobbyVisible = isAuthenticated &&
         !showLeaderboardPage &&
