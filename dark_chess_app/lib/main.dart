@@ -2800,27 +2800,58 @@ class _ChessHomePageState extends State<ChessHomePage>
                           ),
                         ),
                         IconButton(
+                          constraints: const BoxConstraints.tightFor(
+                            width: 48,
+                            height: 48,
+                          ),
+                          padding: EdgeInsets.zero,
                           tooltip: 'Статистика',
                           onPressed: () => tabController.animateTo(0),
                           icon: Icon(
                             Icons.bar_chart,
+                            size: 25,
                             color: tabController.index == 0
                                 ? const Color(0xFF55C6A9)
                                 : Colors.white70,
                           ),
                         ),
                         IconButton(
+                          constraints: const BoxConstraints.tightFor(
+                            width: 48,
+                            height: 48,
+                          ),
+                          padding: EdgeInsets.zero,
                           tooltip: 'Дополнительно',
                           onPressed: () => tabController.animateTo(1),
                           icon: Icon(
                             Icons.settings,
+                            size: 24,
                             color: tabController.index == 1
                                 ? const Color(0xFF55C6A9)
                                 : Colors.white70,
                           ),
                         ),
+                        IconButton(
+                          constraints: const BoxConstraints.tightFor(
+                            width: 48,
+                            height: 48,
+                          ),
+                          padding: EdgeInsets.zero,
+                          tooltip: 'Закрыть профиль',
+                          onPressed: () => Navigator.pop(dialogContext),
+                          icon: const Icon(
+                            Icons.close,
+                            size: 25,
+                            color: Colors.white70,
+                          ),
+                        ),
                         if (publicProfileUserId != currentUserId)
                           IconButton(
+                            constraints: const BoxConstraints.tightFor(
+                              width: 48,
+                              height: 48,
+                            ),
+                            padding: EdgeInsets.zero,
                             tooltip: 'Пригласить в партию',
                             icon: const Icon(
                               Icons.sports_esports,
@@ -2936,13 +2967,7 @@ class _ChessHomePageState extends State<ChessHomePage>
                 ],
               ),
             ),
-            actions: [
-              TextButton(
-                onPressed: () => Navigator.pop(dialogContext),
-                child: const Text('Закрыть'),
-              ),
-            ],
-          ),
+         ),
         );
       },
     );
