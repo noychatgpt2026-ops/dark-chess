@@ -2649,12 +2649,18 @@ class _ChessHomePageState extends State<ChessHomePage>
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
-              Text(
-                title,
-                style: const TextStyle(
-                  fontSize: 16,
-                  fontWeight: FontWeight.bold,
-                ),
+              Row(
+                children: [
+                  buildGameModeIcon(mode, iconSize: 20),
+                  const SizedBox(width: 8),
+                  const Text(
+                    'Статистика',
+                    style: TextStyle(
+                      fontSize: 16,
+                      fontWeight: FontWeight.bold,
+                    ),
+                  ),
+                ],
               ),
               const SizedBox(height: 12),
               Text(
@@ -2922,14 +2928,27 @@ if (publicProfileUserId != currentUserId)
       incomingInvitations.length + publicRequests.length;
 
   String describeRequest(Map<String, dynamic> request) {
-    final mode = request['mode']?.toString() == 'blitz'
-        ? 'Блиц'
-        : 'Заочная партия';
     final duration = request['duration']?.toString() ?? '?';
-    final rules = request['mode']?.toString() == 'blitz'
-        ? '$mode · $duration мин каждому'
-        : '$mode · $duration дн. на ход';
-    return rules;
+    return request['mode']?.toString() == 'blitz'
+        ? '$duration мин каждому'
+        : '$duration дн. на ход';
+  }
+
+  Widget buildRequestModeDescription(
+    Map<String, dynamic> request, {
+    Color textColor = Colors.white70,
+  }) {
+    return Row(
+      mainAxisSize: MainAxisSize.min,
+      children: [
+        buildGameModeIcon(request['mode']?.toString(), iconSize: 16),
+        const SizedBox(width: 6),
+        Text(
+          describeRequest(request),
+          style: TextStyle(color: textColor, fontSize: 12),
+        ),
+      ],
+    );
   }
 
   void respondToIncomingInvitation(
@@ -3144,7 +3163,7 @@ if (publicProfileUserId != currentUserId)
                     invitation['fromNickname']?.toString() ?? 'Игрок',
                     style: const TextStyle(fontWeight: FontWeight.bold),
                   ),
-                  subtitle: Text(describeRequest(invitation)),
+                  subtitle: buildRequestModeDescription(invitation),
                   trailing: Wrap(
                     spacing: 0,
                     children: [
@@ -3194,7 +3213,7 @@ if (publicProfileUserId != currentUserId)
                     request['fromNickname']?.toString() ?? 'Игрок',
                     style: const TextStyle(fontWeight: FontWeight.bold),
                   ),
-                  subtitle: Text(describeRequest(request)),
+                  subtitle: buildRequestModeDescription(request),
                   trailing: ValueListenableBuilder<int>(
                     valueListenable: requestUiTick,
                     builder: (context, _, child) {
@@ -3231,9 +3250,9 @@ if (publicProfileUserId != currentUserId)
                     'Ваша заявка',
                     style: TextStyle(color: Colors.white54),
                   ),
-                  subtitle: Text(
-                    describeRequest(request),
-                    style: const TextStyle(color: Colors.white38),
+                  subtitle: buildRequestModeDescription(
+                    request,
+                    textColor: Colors.white38,
                   ),
                   trailing: TextButton(
                     onPressed: () => cancelOwnRequest(request),
@@ -3396,16 +3415,23 @@ void showInvitationDialog() {
       ? Icons.timer_outlined
       : Icons.wb_sunny_outlined;
 
+  Widget buildGameModeIcon(String? mode, {double iconSize = 17}) {
+    return Tooltip(
+      message: mode == 'blitz' ? 'Блиц' : 'Заочные',
+      child: Icon(
+        gameModeIcon(mode),
+        size: iconSize,
+        color: const Color(0xFF55C6A9),
+      ),
+    );
+  }
+
   Widget buildGameModeLabel(String? mode, {double iconSize = 17}) {
     final isBlitz = mode == 'blitz';
     return Row(
       mainAxisSize: MainAxisSize.min,
       children: [
-        Icon(
-          gameModeIcon(mode),
-          size: iconSize,
-          color: const Color(0xFF55C6A9),
-        ),
+        buildGameModeIcon(mode, iconSize: iconSize),
         const SizedBox(width: 5),
         Text(isBlitz ? 'Блиц' : 'Заочные'),
       ],
@@ -3442,11 +3468,11 @@ void showInvitationDialog() {
           segments: [
             ButtonSegment(
               value: 'blitz',
-              label: buildGameModeLabel('blitz'),
+              label: buildGameModeIcon('blitz', iconSize: 20),
             ),
             ButtonSegment(
               value: 'correspondence',
-              label: buildGameModeLabel('correspondence'),
+              label: buildGameModeIcon('correspondence', iconSize: 20),
             ),
           ],
           selected: {leaderboardMode},
@@ -5066,9 +5092,11 @@ void showInvitationDialog() {
                   maxLines: 1,
                   overflow: TextOverflow.ellipsis,
                 )),
-                DataCell(buildGameModeLabel(
-                  game['mode']?.toString(),
-                  iconSize: 16,
+                DataCell(Center(
+                  child: buildGameModeIcon(
+                    game['mode']?.toString(),
+                    iconSize: 18,
+                  ),
                 )),
                 DataCell(Text(result)),
                 DataCell(Text(winnerName)),
