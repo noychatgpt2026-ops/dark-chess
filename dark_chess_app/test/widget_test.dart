@@ -872,6 +872,23 @@ void main() {
     );
     expect(boardRect.left, greaterThanOrEqualTo(0));
     expect(boardRect.right, lessThanOrEqualTo(320));
+    expect(tester.getCenter(find.byKey(const ValueKey('board-square-0-4'))).dy,
+        greaterThan(tester.getCenter(find.byKey(const ValueKey('board-square-7-4'))).dy));
+    expect(tester.takeException(), isNull);
+
+    await tester.pumpWidget(
+      const DarkChessApp(
+        enableServerConnection: false,
+        initiallyAuthenticated: true,
+        showTestGameBoard: true,
+        testPlayerColor: 'white',
+        testInteractiveBoard: true,
+      ),
+    );
+    await tester.pump();
+
+    expect(tester.getCenter(find.byKey(const ValueKey('board-square-7-4'))).dy,
+        greaterThan(tester.getCenter(find.byKey(const ValueKey('board-square-0-4'))).dy));
     expect(tester.takeException(), isNull);
 
     await tester.pumpWidget(const SizedBox.shrink());
