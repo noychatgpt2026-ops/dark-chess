@@ -211,6 +211,7 @@ class _ChessHomePageState extends State<ChessHomePage>
   Timer? clockRefreshTimer;
   Duration? clockRefreshInterval;
   Timer? countdownUiTimer;
+  final ValueNotifier<int> requestUiTick = ValueNotifier<int>(0);
   final ValueNotifier<int> clockUiTick = ValueNotifier<int>(0);
   int lastHistoryRequestLength = -1;
   String? lastHistoryGameId;
@@ -406,15 +407,6 @@ class _ChessHomePageState extends State<ChessHomePage>
       duration: const Duration(milliseconds: 850),
     )..repeat(reverse: true);
 
-    // Частота обновления часов выбирается динамически:
-    // обычно раз в секунду, а последние 6 секунд блица — с частотой кадров.
-    // Таймер запускается только после получения работающих часов.
-    countdownUiTimer = Timer.periodic(const Duration(seconds: 1), (_) {
-      if (mounted && (publicRequests.isNotEmpty || myPublicRequests.isNotEmpty)) {
-        setState(() {});
-      }
-    });
-
     if (widget.enableServerConnection) {
       connectToServer();
     }
@@ -492,6 +484,24 @@ class _ChessHomePageState extends State<ChessHomePage>
     if (expiresAt == null) return 0;
     final remaining = expiresAt.toLocal().difference(currentTime).inMilliseconds;
     return remaining > 0 ? remaining : 0;
+  }
+
+  // Обновляем только кнопки открытых заявок, не перестраивая всю страницу.
+  void syncRequestCountdownTimer() {
+    if (!mounted || publicRequests.isEmpty) {
+      countdownUiTimer?.cancel();
+      countdownUiTimer = null;
+      return;
+    }
+    if (countdownUiTimer != null) return;
+    countdownUiTimer = Timer.periodic(const Duration(seconds: 1), (_) {
+      if (mounted && publicRequests.isNotEmpty) {
+        requestUiTick.value++;
+      } else {
+        countdownUiTimer?.cancel();
+        countdownUiTimer = null;
+      }
+    });
   }
 
   void pauseClockDisplay() {
@@ -1853,6 +1863,7 @@ class _ChessHomePageState extends State<ChessHomePage>
                     .map((item) => Map<String, dynamic>.from(item))
                     .toList()
                 : [];
+            syncRequestCountdownTimer();
             myPublicRequests = receivedMyRequests is List
                 ? receivedMyRequests
                     .whereType<Map>()
@@ -3035,10 +3046,16 @@ if (publicProfileUserId != currentUserId)
                     style: const TextStyle(fontWeight: FontWeight.bold),
                   ),
                   subtitle: Text(describeRequest(request)),
-                  trailing: ElevatedButton(
-                    onPressed: requestRemainingMs(request) > 0
-                        ? () => joinOpenRequest(request)
-                        : null,
+                  trailing: ValueListenableBuilder<int>(
+                    valueListenable: requestUiTick,
+                    builder: (context, _, child) {
+                      return ElevatedButton(
+                        onPressed: requestRemainingMs(request) > 0
+                            ? () => joinOpenRequest(request)
+                            : null,
+                        child: child,
+                      );
+                    },
                     child: const Text('Играть'),
                   ),
                 ),
@@ -5655,6 +5672,7 @@ void showInvitationDialog() {
     clockRefreshTimer?.cancel();
     countdownUiTimer?.cancel();
     reconnectTimer?.cancel();
+    requestUiTick.dispose();
     clockUiTick.dispose();
     moveHintController.dispose();
     loginController.dispose();
