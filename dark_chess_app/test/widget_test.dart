@@ -863,7 +863,14 @@ void main() {
     expect(find.text('Сообщений пока нет.'), findsOneWidget);
     expect(tester.takeException(), isNull);
 
-    await tester.tap(find.text('Закрыть'));
+    final closeChatButton = find.byTooltip('Закрыть чат');
+    expect(closeChatButton, findsOneWidget);
+    expect(
+      (tester.widget<IconButton>(closeChatButton).icon as Icon).size,
+      64,
+    );
+
+    await tester.tap(closeChatButton);
     await tester.pump(const Duration(milliseconds: 300));
     expect(tester.takeException(), isNull);
 
