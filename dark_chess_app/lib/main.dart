@@ -5278,40 +5278,51 @@ void showInvitationDialog() {
           ],
         ),
         const SizedBox(height: 8),
-        SegmentedButton<String>(
-          segments: [
-            ButtonSegment(
-              value: 'my',
-              label: Row(
-                mainAxisSize: MainAxisSize.min,
-                children: const [
-                  Icon(Icons.person, size: 23),
-                  SizedBox(width: 8),
-                  Text('Мои'),
-                ],
+        Row(
+          children: [
+            Expanded(
+              child: SizedBox(
+                height: 64,
+                child: OutlinedButton.icon(
+                  onPressed: () => setState(() => gamesTableTab = 'my'),
+                  icon: const Icon(Icons.person, size: 23),
+                  label: const Text('Мои'),
+                  style: OutlinedButton.styleFrom(
+                    minimumSize: const Size.fromHeight(64),
+                    backgroundColor: gamesTableTab == 'my'
+                        ? const Color(0xFF285D52)
+                        : Colors.transparent,
+                    foregroundColor: Colors.white,
+                    side: const BorderSide(color: Color(0xFF55C6A9)),
+                    padding: const EdgeInsets.symmetric(vertical: 12),
+                  ),
+                ),
               ),
             ),
-            ButtonSegment(
-              value: 'all',
-              label: Row(
-                mainAxisSize: MainAxisSize.min,
-                children: const [
-                  Icon(Icons.groups, size: 23),
-                  SizedBox(width: 8),
-                  Text('Все'),
-                ],
+            const SizedBox(width: 8),
+            Expanded(
+              child: SizedBox(
+                height: 64,
+                child: OutlinedButton.icon(
+                  onPressed: () {
+                    setState(() => gamesTableTab = 'all');
+                    if (allGames.isEmpty) requestMyGames();
+                  },
+                  icon: const Icon(Icons.groups, size: 23),
+                  label: const Text('Все'),
+                  style: OutlinedButton.styleFrom(
+                    minimumSize: const Size.fromHeight(64),
+                    backgroundColor: gamesTableTab == 'all'
+                        ? const Color(0xFF285D52)
+                        : Colors.transparent,
+                    foregroundColor: Colors.white,
+                    side: const BorderSide(color: Color(0xFF55C6A9)),
+                    padding: const EdgeInsets.symmetric(vertical: 12),
+                  ),
+                ),
               ),
             ),
           ],
-          selected: {gamesTableTab},
-          showSelectedIcon: false,
-          style: const ButtonStyle(
-            minimumSize: WidgetStatePropertyAll<Size>(Size.fromHeight(64)),
-          ),
-          onSelectionChanged: (selection) {
-            setState(() => gamesTableTab = selection.first);
-            if (gamesTableTab == 'all' && allGames.isEmpty) requestMyGames();
-          },
         ),
         const SizedBox(height: 10),
         buildGamesTable(width),
