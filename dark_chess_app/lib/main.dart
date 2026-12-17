@@ -438,7 +438,13 @@ class _ChessHomePageState extends State<ChessHomePage>
   Future<void> initializeAdsSafely() async {
     try {
       await adService.initialize();
-      if (mounted) setState(() {});
+      if (mounted) {
+        WidgetsBinding.instance.addPostFrameCallback((_) {
+          if (!mounted) return;
+          unawaited(adService.markReady().catchError((_) {}));
+          setState(() {});
+        });
+      }
     } catch (_) {
       // Ошибка рекламы не должна мешать входу или игре.
     }
