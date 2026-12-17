@@ -322,6 +322,16 @@ async function run(): Promise<void> {
   );
 
   const restored = games[0];
+  const savedOriginal = persistedGames.find(
+    game => game.id === restored.id
+  );
+
+  assert(
+    savedOriginal !== undefined &&
+      JSON.stringify(restored.state.history) ===
+        JSON.stringify(savedOriginal.state.history),
+    "Все снимки доски, ходы и метаданные истории точно сохранены после перезапуска"
+  );
 
   assert(
     restored.whitePlayerId === TEST_WHITE &&
