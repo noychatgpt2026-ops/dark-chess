@@ -4537,45 +4537,45 @@ void showInvitationDialog() {
             child: Row(
               mainAxisAlignment: MainAxisAlignment.center,
               children: [
-              IconButton(
-                tooltip: 'В начало',
-                onPressed: canGoBack ? goToStart : null,
-                icon: const Icon(Icons.first_page),
-              ),
-              IconButton(
-                tooltip: 'Предыдущая позиция',
-                onPressed: canGoBack ? goPrevious : null,
-                icon: const Icon(Icons.chevron_left),
-              ),
-              Container(
-                constraints: const BoxConstraints(minWidth: 105),
-                padding: const EdgeInsets.symmetric(
-                  horizontal: 12,
-                  vertical: 8,
+                IconButton(
+                  tooltip: 'В начало',
+                  onPressed: canGoBack ? goToStart : null,
+                  icon: const Icon(Icons.first_page),
                 ),
-                decoration: BoxDecoration(
-                  color: const Color(0xFF101820),
-                  borderRadius: BorderRadius.circular(8),
+                IconButton(
+                  tooltip: 'Предыдущая позиция',
+                  onPressed: canGoBack ? goPrevious : null,
+                  icon: const Icon(Icons.chevron_left),
                 ),
-                child: Text(
-                  '${historyEntries.isEmpty ? 0 : selectedPly} / $maxPly',
-                  textAlign: TextAlign.center,
-                  style: const TextStyle(
-                    fontWeight: FontWeight.bold,
-                    fontSize: 15,
+                Container(
+                  constraints: const BoxConstraints(minWidth: 105),
+                  padding: const EdgeInsets.symmetric(
+                    horizontal: 12,
+                    vertical: 8,
+                  ),
+                  decoration: BoxDecoration(
+                    color: const Color(0xFF101820),
+                    borderRadius: BorderRadius.circular(8),
+                  ),
+                  child: Text(
+                    '${historyEntries.isEmpty ? 0 : selectedPly} / $maxPly',
+                    textAlign: TextAlign.center,
+                    style: const TextStyle(
+                      fontWeight: FontWeight.bold,
+                      fontSize: 15,
+                    ),
                   ),
                 ),
-              ),
-              IconButton(
-                tooltip: 'Следующая позиция',
-                onPressed: canGoForward ? goNext : null,
-                icon: const Icon(Icons.chevron_right),
-              ),
-              IconButton(
-                tooltip: 'В конец',
-                onPressed: canGoForward ? goToLive : null,
-                icon: const Icon(Icons.last_page),
-              ),
+                IconButton(
+                  tooltip: 'Следующая позиция',
+                  onPressed: canGoForward ? goNext : null,
+                  icon: const Icon(Icons.chevron_right),
+                ),
+                IconButton(
+                  tooltip: 'В конец',
+                  onPressed: canGoForward ? goToLive : null,
+                  icon: const Icon(Icons.last_page),
+                ),
               ],
             ),
           ),
@@ -5686,7 +5686,7 @@ void showInvitationDialog() {
               child: Center(
                 child: ConstrainedBox(
                   constraints: BoxConstraints(
-                     maxWidth: isCompactWidth ? 64 : 130,
+                    maxWidth: isCompactWidth ? 64 : 130,
                    ),
                   child: Text(
                     currentUserNickname!,
