@@ -1,7 +1,8 @@
 
 import { readFile, mkdir } from "node:fs/promises";
-import { join } from "node:path";
 import type { Account } from "../auth/accounts";
+import { dataDirectory, getDataFilePath } from "../storage/dataDirectory";
+
 import {
   withFileLock,
   writeJsonAtomically
@@ -21,8 +22,7 @@ export interface Profile {
   nicknameHistory: NicknameChange[];
 }
 
-const dataDirectory = join(process.cwd(), "data");
-const profilesFile = join(dataDirectory, "profiles.json");
+const profilesFile = getDataFilePath("profiles.json");
 
 let mutationQueue: Promise<void> = Promise.resolve();
 
