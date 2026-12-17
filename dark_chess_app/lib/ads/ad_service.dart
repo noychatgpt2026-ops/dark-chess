@@ -15,6 +15,8 @@ abstract interface class AdService {
 
   Future<void> initialize();
 
+  Future<void> markReady();
+
   /// Sticky-баннер управляется платформой и не является Flutter-виджетом.
   Widget buildBanner({required AdPlacement placement});
 
