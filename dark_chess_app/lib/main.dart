@@ -1783,7 +1783,7 @@ class _ChessHomePageState extends State<ChessHomePage>
 
             final samePosition =
                 previousGameId == incomingGameId &&
-                jsonEncode(previousBoard) == jsonEncode(nextBoard);
+                boardsEqual(previousBoard, nextBoard);
 
             if (!samePosition || hadOptimisticMove) {
               selectedRow = null;
@@ -2075,6 +2075,37 @@ class _ChessHomePageState extends State<ChessHomePage>
         return Map<String, dynamic>.from(piece as Map);
       }).toList();
     }).toList();
+  }
+
+  bool boardsEqual(List<List<dynamic>> first, List<List<dynamic>> second) {
+    if (identical(first, second)) return true;
+    if (first.length != second.length) return false;
+
+    for (var row = 0; row < first.length; row++) {
+      if (first[row].length != second[row].length) return false;
+
+      for (var col = 0; col < first[row].length; col++) {
+        final firstPiece = first[row][col];
+        final secondPiece = second[row][col];
+
+        if (identical(firstPiece, secondPiece)) continue;
+        if (firstPiece == null || secondPiece == null) return false;
+
+        if (firstPiece is Map && secondPiece is Map) {
+          if (firstPiece.length != secondPiece.length) return false;
+          for (final entry in firstPiece.entries) {
+            if (!secondPiece.containsKey(entry.key) ||
+                secondPiece[entry.key] != entry.value) {
+              return false;
+            }
+          }
+        } else if (firstPiece != secondPiece) {
+          return false;
+        }
+      }
+    }
+
+    return true;
   }
 
   List<List<dynamic>>? buildOptimisticMoveBoard(
