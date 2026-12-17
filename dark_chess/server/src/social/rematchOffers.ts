@@ -1,6 +1,7 @@
 import { readFile } from "node:fs/promises";
 import { randomUUID } from "node:crypto";
-import { join } from "node:path";
+
+import { getDataFilePath } from "../storage/dataDirectory";
 
 import {
   withFileLock,
@@ -20,8 +21,7 @@ export interface RematchOffer {
   createdAt: string;
 }
 
-const dataDirectory = join(process.cwd(), "data");
-const rematchOffersFile = join(dataDirectory, "rematch-offers.json");
+const rematchOffersFile = getDataFilePath("rematch-offers.json");
 
 async function loadOffers(): Promise<RematchOffer[]> {
   try {
