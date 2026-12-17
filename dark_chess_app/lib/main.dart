@@ -1717,13 +1717,16 @@ class _ChessHomePageState extends State<ChessHomePage>
             final updatedMoves = <String, Set<String>>{};
             for (final entry in rawMoves.entries) {
               final destinations = entry.value;
-              if (destinations is List) {
-                updatedMoves[entry.key.toString()] = destinations
-                    .whereType<Map>()
-                    .map((position) =>
-                        '${position['row']},${position['col']}')
-                    .toSet();
+              if (destinations is! List) continue;
+
+              final destinationSquares = <String>{};
+              for (final position in destinations) {
+                if (position is! Map) continue;
+                destinationSquares.add(
+                  '${position['row']},${position['col']}',
+                );
               }
+              updatedMoves[entry.key.toString()] = destinationSquares;
             }
 
             possibleMovesBySquare = updatedMoves;
@@ -4083,7 +4086,7 @@ void showInvitationDialog() {
   }
 
   Set<String> getServerPossibleMoves(int fromRow, int fromCol) {
-    return possibleMovesBySquare['$fromRow,$fromCol'] ?? <String>{};
+    return possibleMovesBySquare['$fromRow,$fromCol'] ?? const <String>{};
   }
 
   String getPlayerName(String? color) {
