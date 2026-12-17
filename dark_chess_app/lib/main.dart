@@ -4214,37 +4214,19 @@ void showInvitationDialog() {
                   ),
                 ),
               ),
-            AnimatedSwitcher(
-              duration: Duration.zero,
-              switchInCurve: Curves.linear,
-              switchOutCurve: Curves.easeInCubic,
-              transitionBuilder: (child, animation) {
-                return FadeTransition(
-                  opacity: animation,
-                  child: ScaleTransition(
-                    scale: Tween<double>(begin: 0.94, end: 1.0).animate(animation),
-                    child: child,
-                  ),
-                );
-              },
-              child: isVisible && piece != null && !isAnimatingDestination
-                  ? Center(
-                      key: ValueKey('${pieceColor}_$pieceType'),
-                      child: Padding(
-                        padding: const EdgeInsets.all(2),
-                        child: FittedBox(
-                          child: buildPieceImage(
-                            pieceColor,
-                            pieceType,
-                            size: 100,
-                          ),
-                        ),
-                      ),
-                    )
-                  : const SizedBox.shrink(
-                      key: ValueKey('empty-piece'),
+            if (isVisible && piece != null && !isAnimatingDestination)
+              Center(
+                child: Padding(
+                  padding: const EdgeInsets.all(2),
+                  child: FittedBox(
+                    child: buildPieceImage(
+                      pieceColor,
+                      pieceType,
+                      size: 100,
                     ),
-            ),
+                  ),
+                ),
+              ),
           ],
         ),
       ),
