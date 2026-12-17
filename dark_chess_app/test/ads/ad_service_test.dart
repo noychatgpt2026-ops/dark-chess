@@ -26,11 +26,14 @@ void main() {
       );
     });
 
-    test('наградное видео сообщает, что реклама недоступна', () async {
-      expect(
-        await service.showRewarded(),
-        RewardedAdResult.unavailable,
-      );
+    test('сигнал готовности безопасно пропускается', () async {
+      await expectLater(service.markReady(), completes);
+    });
+
+    test('управление видимостью и состоянием игры безопасно пропускается',
+        () async {
+      await expectLater(service.setBannerVisible(true), completes);
+      await expectLater(service.setGameplayActive(true), completes);
     });
 
     test('инициализация и освобождение ресурсов не требуют SDK', () async {
