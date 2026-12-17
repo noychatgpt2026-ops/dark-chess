@@ -700,6 +700,63 @@ async function run(): Promise<void> {
         ),
       "participant chat message broadcast"
     );
+    const blackUnreadPush = await black.waitFor(
+      message => message.type === "game_chat" &&
+        message.gameId === gameId &&
+        message.messages?.some((item: ServerMessage) =>
+          item.text === "Проверка чата участником"
+        ),
+      "opponent receives a live chat update"
+    );
+    assert(
+      blackUnreadPush.unreadCount === 1,
+      "У второго участника появляется одно непрочитанное сообщение"
+    );
+
+    black.send({ type: "get_game_tables" });
+    const tablesWithUnread = await black.waitFor(
+      message => message.type === "game_tables" &&
+        message.myGames?.some((game: ServerMessage) =>
+          game.gameId === gameId
+        ),
+      "game table with chat unread count"
+    );
+    const unreadGameRow = tablesWithUnread.myGames.find(
+      (game: ServerMessage) => game.gameId === gameId
+    );
+    assert(
+      unreadGameRow?.chatUnreadCount === 1,
+      "Счётчик непрочитанного сохраняется в списке партий после обновления"
+    );
+
+    black.send({ type: "get_game_chat", gameId });
+    const blackReadChat = await black.waitFor(
+      message => message.type === "game_chat" &&
+        message.gameId === gameId &&
+        message.unreadCount === 0,
+      "opponent marks game chat as read"
+    );
+    assert(
+      blackReadChat.unreadCount === 0,
+      "Открытие чата обнуляет непрочитанное только у прочитавшего игрока"
+    );
+
+    black.send({ type: "get_game_tables" });
+    const tablesAfterRead = await black.waitFor(
+      message => message.type === "game_tables" &&
+        message.myGames?.some((game: ServerMessage) =>
+          game.gameId === gameId
+        ),
+      "game table after reading chat"
+    );
+    const readGameRow = tablesAfterRead.myGames.find(
+      (game: ServerMessage) => game.gameId === gameId
+    );
+    assert(
+      readGameRow?.chatUnreadCount === 0,
+      "Список партий показывает нулевой счётчик после прочтения чата"
+    );
+
     assert(
       true,
       "Участник завершённой партии может читать и отправлять сообщения в чат"
