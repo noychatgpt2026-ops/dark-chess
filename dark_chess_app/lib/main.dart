@@ -2611,7 +2611,7 @@ class _ChessHomePageState extends State<ChessHomePage>
       return '—';
     }
 
-    Widget buildModeStats(String title, String mode) {
+    Widget buildModeStats(String _title, String mode) {
       final rawStats = statistics[mode];
       final stats = rawStats is Map
           ? Map<String, dynamic>.from(rawStats)
@@ -3661,10 +3661,16 @@ void showInvitationDialog() {
                                       player['login']?.toString() ??
                                       'Игрок',
                                 ),
-                                subtitle: Text(
-                                  'Блиц: ${player['blitzRating'] ?? 1200} · '
-                                  'Заочные: '
-                                  '${player['correspondenceRating'] ?? 1200}',
+                                subtitle: Row(
+                                  children: [
+                                    buildGameModeIcon('blitz', iconSize: 14),
+                                    const SizedBox(width: 4),
+                                    Text('${player['blitzRating'] ?? 1200}'),
+                                    const SizedBox(width: 12),
+                                    buildGameModeIcon('correspondence', iconSize: 14),
+                                    const SizedBox(width: 4),
+                                    Text('${player['correspondenceRating'] ?? 1200}'),
+                                  ],
                                 ),
                               );
                             },
