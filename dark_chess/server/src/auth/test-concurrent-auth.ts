@@ -203,11 +203,6 @@ async function runTest(): Promise<void> {
     const account = registration.account!;
     const token = await createSession(account.id);
 
-    if (originalDataDirectory === undefined) {
-      delete process.env.DARK_CHESS_DATA_DIR;
-    } else {
-      process.env.DARK_CHESS_DATA_DIR = originalDataDirectory;
-    }
 
     // Сервер запускается отдельным процессом с временной рабочей папкой.
     // Поэтому accounts/sessions/profiles и игровые JSON не затрагивают проектные данные.
@@ -283,6 +278,11 @@ async function runTest(): Promise<void> {
 
     console.log("\nВсе тесты одновременной авторизации пройдены.");
   } finally {
+    if (originalDataDirectory === undefined) {
+      delete process.env.DARK_CHESS_DATA_DIR;
+    } else {
+      process.env.DARK_CHESS_DATA_DIR = originalDataDirectory;
+    }
 
     for (const socket of [firstSocket, secondSocket]) {
       if (socket && socket.readyState === WebSocket.OPEN) {
