@@ -877,6 +877,7 @@ void main() {
 
     await tester.pumpWidget(
       const DarkChessApp(
+        key: ValueKey('black-board-test'),
         enableServerConnection: false,
         initiallyAuthenticated: true,
         showTestGameBoard: true,
@@ -900,6 +901,7 @@ void main() {
 
     await tester.pumpWidget(
       const DarkChessApp(
+        key: ValueKey('white-board-test'),
         enableServerConnection: false,
         initiallyAuthenticated: true,
         showTestGameBoard: true,
