@@ -111,7 +111,11 @@ class _ChessHomePageState extends State<ChessHomePage>
     'possible_moves',
     'my_games',
   };
-  static const String serverAddress = 'ws://localhost:3000';
+  // Override for production builds with --dart-define=SERVER_WS_URL=wss://... .
+  static const String serverAddress = String.fromEnvironment(
+    'SERVER_WS_URL',
+    defaultValue: 'ws://localhost:3000',
+  );
   static const FlutterSecureStorage secureStorage = FlutterSecureStorage();
   // Рекламный адаптер выбирается по платформе: Yandex Games для Web,
   // безопасная пустая реализация для остальных платформ.
@@ -723,6 +727,17 @@ class _ChessHomePageState extends State<ChessHomePage>
 
   void connectToServer() {
     if (!mounted || isDisposing) return;
+
+    // Never allow a release build to silently connect to localhost or use
+    // an unencrypted WebSocket endpoint.
+    if (const bool.fromEnvironment('dart.vm.product') &&
+        !serverAddress.startsWith('wss://')) {
+      setState(() {
+        connectionStatus = 'Не настроен защищённый адрес сервера (WSS).';
+        errorMessage = 'Укажите SERVER_WS_URL с адресом wss:// для релизной сборки.';
+      });
+      return;
+    }
 
     reconnectTimer?.cancel();
     reconnectTimer = null;
