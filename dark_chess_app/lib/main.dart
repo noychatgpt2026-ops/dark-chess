@@ -1886,7 +1886,28 @@ class _ChessHomePageState extends State<ChessHomePage>
             if (entries is List) {
               historyEntries = entries
                   .whereType<Map>()
-                  .map((entry) => Map<String, dynamic>.from(entry))
+                  .map((entry) {
+                    final preparedEntry = Map<String, dynamic>.from(entry);
+                    final rawBoard = preparedEntry['board'];
+                    final rawVisible = preparedEntry['visible'];
+
+                    // Подготавливаем матрицы один раз при получении истории,
+                    // чтобы не копировать их при каждом переходе между ходами.
+                    if (rawBoard is List) {
+                      preparedEntry['board'] = rawBoard
+                          .whereType<List>()
+                          .map((row) => List<dynamic>.from(row))
+                          .toList();
+                    }
+                    if (rawVisible is List) {
+                      preparedEntry['visible'] = rawVisible
+                          .whereType<List>()
+                          .map((row) => List<bool>.from(row))
+                          .toList();
+                    }
+
+                    return preparedEntry;
+                  })
                   .toList();
 
               if (historyEntries.isNotEmpty) {
@@ -2305,15 +2326,9 @@ class _ChessHomePageState extends State<ChessHomePage>
     final safePly = ply.clamp(0, historyEntries.length - 1);
     final entry = historyEntries[safePly];
 
-    board = List.generate(
-      8,
-      (row) => List<dynamic>.from(entry['board'][row]),
-    );
-
-    visible = List.generate(
-      8,
-      (row) => List<bool>.from(entry['visible'][row]),
-    );
+    // Матрицы уже подготовлены при получении истории и дальше не меняются.
+    board = entry['board'] as List<List<dynamic>>;
+    visible = entry['visible'] as List<List<bool>>;
 
     shownTurn = entry['currentTurn']?.toString() ?? 'white';
     shownWinner = entry['winner']?.toString();
