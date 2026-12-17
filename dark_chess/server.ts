@@ -1,6 +1,7 @@
 import { createServer } from "node:http";
 import { readFile as readFileAsync, writeFile, mkdir } from "node:fs/promises";
 import { join } from "node:path";
+import { dataDirectory } from "./server/src/storage/dataDirectory";
 import { WebSocket, WebSocketServer } from "ws";
 
 import { Color } from "./server/src/engine/board";
@@ -103,7 +104,7 @@ import {
 import { getGameChat, appendGameChatMessage, getGameChatForPlayer, deleteGameChat, getGlobalChat, appendGlobalChatMessage } from "./server/src/social/gameChat";
 import { isGameParticipant } from "./server/src/social/gameAccess";
 
-const avatarDirectory = join(process.cwd(), "data", "avatars");
+const avatarDirectory = join(dataDirectory, "avatars");
 
 const httpServer = createServer(async (request, response) => {
   const pathname = new URL(request.url ?? "/", "http://localhost").pathname;
