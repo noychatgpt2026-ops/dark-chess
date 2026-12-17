@@ -2611,7 +2611,7 @@ class _ChessHomePageState extends State<ChessHomePage>
       return '—';
     }
 
-    Widget buildModeStats(String _title, String mode) {
+    Widget buildModeStats(String title, String mode) {
       final rawStats = statistics[mode];
       final stats = rawStats is Map
           ? Map<String, dynamic>.from(rawStats)
@@ -2653,9 +2653,9 @@ class _ChessHomePageState extends State<ChessHomePage>
                 children: [
                   buildGameModeIcon(mode, iconSize: 20),
                   const SizedBox(width: 8),
-                  const Text(
-                    'Статистика',
-                    style: TextStyle(
+                  Text(
+                    title,
+                    style: const TextStyle(
                       fontSize: 16,
                       fontWeight: FontWeight.bold,
                     ),
@@ -3468,11 +3468,11 @@ void showInvitationDialog() {
           segments: [
             ButtonSegment(
               value: 'blitz',
-              label: buildGameModeIcon('blitz', iconSize: 20),
+              label: buildGameModeLabel('blitz', iconSize: 20),
             ),
             ButtonSegment(
               value: 'correspondence',
-              label: buildGameModeIcon('correspondence', iconSize: 20),
+              label: buildGameModeLabel('correspondence', iconSize: 20),
             ),
           ],
           selected: {leaderboardMode},
