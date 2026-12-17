@@ -1788,9 +1788,6 @@ class _ChessHomePageState extends State<ChessHomePage>
             winner = message['winner']?.toString();
             gameCompleted = message['completedAt'] != null;
             gameIsActive = message['isActive'] == true;
-            if (wasGameActive && gameCompleted) {
-              showAfterGameInterstitial(incomingGameId);
-            }
             currentGameReadOnly = message['readOnly'] == true;
             currentGameChatAllowed = message['chatAllowed'] == true;
             completionReason = message['completionReason']?.toString();
