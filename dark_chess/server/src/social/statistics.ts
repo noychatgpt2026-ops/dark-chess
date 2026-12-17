@@ -123,6 +123,14 @@ export async function recordGameResult(
   result: GameResult,
   ratingChange: number
 ): Promise<PlayerStatistics> {
+  if (mode !== "blitz" && mode !== "correspondence") {
+    throw new Error("Недопустимый режим партии.");
+  }
+
+  if (result !== "win" && result !== "loss" && result !== "draw") {
+    throw new Error("Недопустимый результат партии.");
+  }
+
   if (!Number.isInteger(ratingChange)) {
     throw new Error(
       "Изменение рейтинга должно быть целым числом."
@@ -140,6 +148,9 @@ export async function recordGameResult(
       stats = createEmptyStatistics(userId);
       all.push(stats);
     }
+
+    // Совместимость с записями статистики, созданными до появления истории рейтинга.
+    stats.ratingHistory ??= [];
 
     if (
       stats.ratingHistory.some(
@@ -198,6 +209,14 @@ export async function recordHeadToHeadResult(
 ): Promise<{ whiteChange: number; blackChange: number }> {
   if (whiteUserId === blackUserId) {
     throw new Error("Участники партии должны быть разными.");
+  }
+
+  if (mode !== "blitz" && mode !== "correspondence") {
+    throw new Error("Недопустимый режим партии.");
+  }
+
+  if (winner !== null && winner !== "white" && winner !== "black") {
+    throw new Error("Недопустимый победитель партии.");
   }
 
   return withFileLock(statisticsFile, async () => {
