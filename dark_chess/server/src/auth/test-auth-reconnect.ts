@@ -223,11 +223,6 @@ async function runTest(): Promise<void> {
     const account = registration.account!;
     const token = await createSession(account.id);
 
-    if (originalDataDirectory === undefined) {
-      delete process.env.DARK_CHESS_DATA_DIR;
-    } else {
-      process.env.DARK_CHESS_DATA_DIR = originalDataDirectory;
-    }
 
     child = spawn(
       process.execPath,
@@ -304,6 +299,11 @@ async function runTest(): Promise<void> {
 
     console.log("\nТест повторной авторизации после внезапного отключения пройден.");
   } finally {
+    if (originalDataDirectory === undefined) {
+      delete process.env.DARK_CHESS_DATA_DIR;
+    } else {
+      process.env.DARK_CHESS_DATA_DIR = originalDataDirectory;
+    }
 
     for (const socket of [firstSocket, secondSocket]) {
       if (
