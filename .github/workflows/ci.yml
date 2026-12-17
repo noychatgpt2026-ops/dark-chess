@@ -92,6 +92,8 @@ jobs:
         run: npx tsx server/src/social/test-move-replay-websocket.ts
       - name: Test persistent game storage
         run: npx tsx server/src/social/gameManager/test-gameStorage.ts
+      - name: Test completed game archive
+        run: npx tsx server/src/social/test-completedGames.ts
       - name: Test public request expiration
         run: npx tsx server/src/social/test-publicRequests.ts
       - name: Test leaderboard activity aggregation
