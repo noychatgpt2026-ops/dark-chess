@@ -1265,6 +1265,11 @@ class _ChessHomePageState extends State<ChessHomePage>
                       ),
                     ),
                     IconButton(
+                      constraints: const BoxConstraints.tightFor(
+                        width: 64,
+                        height: 64,
+                      ),
+                      padding: EdgeInsets.zero,
                       tooltip: 'Отправить',
                       onPressed: () {
                         final text = gameChatController.text.trim();
@@ -1277,7 +1282,11 @@ class _ChessHomePageState extends State<ChessHomePage>
                         gameChatController.clear();
                         updateDialog(() {});
                       },
-                      icon: const Icon(Icons.send, color: Color(0xFF55C6A9)),
+                      icon: const Icon(
+                        Icons.send,
+                        size: 64,
+                        color: Color(0xFF55C6A9),
+                      ),
                     ),
                   ],
                 ),
@@ -1433,6 +1442,11 @@ class _ChessHomePageState extends State<ChessHomePage>
                         ),
                       ),
                       IconButton(
+                        constraints: const BoxConstraints.tightFor(
+                          width: 64,
+                          height: 64,
+                        ),
+                        padding: EdgeInsets.zero,
                         tooltip: 'Отправить',
                         onPressed: () {
                           final text = globalChatController.text.trim();
@@ -1446,6 +1460,7 @@ class _ChessHomePageState extends State<ChessHomePage>
                         },
                         icon: const Icon(
                           Icons.send,
+                          size: 64,
                           color: Color(0xFF55C6A9),
                         ),
                       ),
