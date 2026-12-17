@@ -176,7 +176,7 @@ async function runTest(): Promise<void> {
     );
   }
 
-  const originalCwd = process.cwd();
+  const originalDataDirectory = process.env.DARK_CHESS_DATA_DIR;
   const testDirectory = await mkdtemp(join(tmpdir(), "dark-chess-auth-race-"));
   const dataDirectory = join(testDirectory, "data");
   const url = "ws://127.0.0.1:3000";
@@ -189,7 +189,7 @@ async function runTest(): Promise<void> {
 
   try {
     // Создаём отдельный тестовый аккаунт и сессию в изолированной папке.
-    process.chdir(testDirectory);
+    process.env.DARK_CHESS_DATA_DIR = dataDirectory;
 
     const { registerAccount } = await import("./accounts");
     const { createSession } = await import("./sessions");
@@ -203,7 +203,11 @@ async function runTest(): Promise<void> {
     const account = registration.account!;
     const token = await createSession(account.id);
 
-    process.chdir(originalCwd);
+    if (originalDataDirectory === undefined) {
+      delete process.env.DARK_CHESS_DATA_DIR;
+    } else {
+      process.env.DARK_CHESS_DATA_DIR = originalDataDirectory;
+    }
 
     // Сервер запускается отдельным процессом с временной рабочей папкой.
     // Поэтому accounts/sessions/profiles и игровые JSON не затрагивают проектные данные.
