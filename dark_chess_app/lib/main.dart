@@ -102,6 +102,15 @@ class ChessHomePage extends StatefulWidget {
 
 class _ChessHomePageState extends State<ChessHomePage>
     with SingleTickerProviderStateMixin {
+  static const Set<String> boardRefreshingMessageTypes = {
+    'game_state',
+    'game_discarded',
+    'premove_set',
+    'premove_cancelled',
+    'premove_executed',
+    'possible_moves',
+    'my_games',
+  };
   static const String serverAddress = 'ws://localhost:3000';
   static const FlutterSecureStorage secureStorage = FlutterSecureStorage();
   // Рекламный адаптер выбирается по платформе: Yandex Games для Web,
@@ -2035,16 +2044,9 @@ class _ChessHomePageState extends State<ChessHomePage>
         }
       }
 
-      final shouldRefreshBoard = {
-            'game_state',
-            'game_discarded',
-            'premove_set',
-            'premove_cancelled',
-            'premove_executed',
-            'possible_moves',
-            'my_games',
-          }.contains(message['type']) ||
-          (message['type'] == 'error' && message['action'] == 'move');
+      final shouldRefreshBoard =
+          boardRefreshingMessageTypes.contains(messageType) ||
+          (messageType == 'error' && message['action'] == 'move');
 
       if (isBackgroundLobbyUpdate) {
         processMessage();
