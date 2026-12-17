@@ -713,11 +713,13 @@ async function run(): Promise<void> {
       "У второго участника появляется одно непрочитанное сообщение"
     );
 
+    const beforeUnreadTables = black.messages.length;
     black.send({ type: "get_game_tables" });
     const tablesWithUnread = await black.waitFor(
-      message => message.type === "game_tables" &&
+      message => black!.messages.indexOf(message) >= beforeUnreadTables &&
+        message.type === "game_tables" &&
         message.myGames?.some((game: ServerMessage) =>
-          game.gameId === gameId
+          game.gameId === gameId && game.chatUnreadCount === 1
         ),
       "game table with chat unread count"
     );
@@ -741,11 +743,13 @@ async function run(): Promise<void> {
       "Открытие чата обнуляет непрочитанное только у прочитавшего игрока"
     );
 
+    const beforeReadTables = black.messages.length;
     black.send({ type: "get_game_tables" });
     const tablesAfterRead = await black.waitFor(
-      message => message.type === "game_tables" &&
+      message => black!.messages.indexOf(message) >= beforeReadTables &&
+        message.type === "game_tables" &&
         message.myGames?.some((game: ServerMessage) =>
-          game.gameId === gameId
+          game.gameId === gameId && game.chatUnreadCount === 0
         ),
       "game table after reading chat"
     );
