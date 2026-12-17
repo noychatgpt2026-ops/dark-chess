@@ -3427,6 +3427,8 @@ void showInvitationDialog() {
         backgroundColor: const Color(0xFF171F29),
         title: const Text(
           'ШАХМАТЫ ВТЕМНУЮ',
+          maxLines: 1,
+          overflow: TextOverflow.ellipsis,
           style: TextStyle(
             fontSize: 16,
             fontWeight: FontWeight.bold,
