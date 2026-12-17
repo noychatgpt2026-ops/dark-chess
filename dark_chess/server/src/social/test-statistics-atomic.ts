@@ -58,6 +58,18 @@ async function run(): Promise<void> {
     ) && whiteRepeated.blitz.played === 1 && blackRepeated.blitz.played === 1,
       "Пять одновременных повторных финализаций не начисляют рейтинг и статистику повторно");
 
+    const unevenDraw = await statistics.recordHeadToHeadResult(
+      "white-player", "black-player", "atomic-game-uneven-draw", "blitz", null
+    );
+    const [unevenWhite, unevenBlack] = await Promise.all([
+      statistics.getStatistics("white-player"),
+      statistics.getStatistics("black-player")
+    ]);
+    assert(unevenDraw.whiteChange === -1 && unevenDraw.blackChange === 1 &&
+      unevenWhite.blitz.draws === 1 && unevenBlack.blitz.draws === 1 &&
+      unevenWhite.blitz.rating === 1215 && unevenBlack.blitz.rating === 1185,
+      "Ничья при разных рейтингах корректно компенсирует разницу Эло");
+
     const draw = await statistics.recordHeadToHeadResult(
       "draw-white", "draw-black", "atomic-game-draw", "correspondence", null
     );
