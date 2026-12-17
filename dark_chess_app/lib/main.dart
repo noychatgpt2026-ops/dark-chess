@@ -3371,10 +3371,19 @@ class _ChessHomePageState extends State<ChessHomePage>
             }),
           ],
           const SizedBox(height: 8),
-          OutlinedButton.icon(
-            onPressed: showPublicRequestDialog,
-            icon: const Icon(Icons.add),
-            label: const Text('Создать открытую заявку'),
+          SizedBox(
+            height: 64,
+            width: double.infinity,
+            child: OutlinedButton.icon(
+              onPressed: showPublicRequestDialog,
+              icon: const Icon(Icons.add, size: 32),
+              label: const Text('Новая заявка'),
+              style: OutlinedButton.styleFrom(
+                minimumSize: const Size.fromHeight(64),
+                foregroundColor: Colors.white,
+                side: const BorderSide(color: Color(0xFF55C6A9)),
+              ),
+            ),
           ),
         ],
       ),
