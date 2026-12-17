@@ -2758,46 +2758,84 @@ class _ChessHomePageState extends State<ChessHomePage>
           length: 2,
           child: AlertDialog(
             backgroundColor: const Color(0xFF1B242E),
-            title: Row(
-              children: [
-                InkWell(
-                  onTap: publicProfileUserId == currentUserId
-                      ? showAvatarPicker
-                      : null,
-                  customBorder: const CircleBorder(),
-                  child: CircleAvatar(
-                    radius: 24,
-                    backgroundColor: const Color(0xFF285D52),
-                    backgroundImage: avatarImageProvider(
-                      profile['avatar']?.toString(),
-                    ),
-                    child: avatarImageProvider(profile['avatar']?.toString()) == null
-                        ? Icon(
-                            avatarPresetIcon(profile['avatar']?.toString()),
-                            color: Colors.white,
-                          )
-                        : null,
-                  ),
-                ),
-                const SizedBox(width: 12),
-                Expanded(
-  child: Text(
-    profile['nickname']?.toString() ?? 'Игрок',
-  ),
-),
-if (publicProfileUserId != currentUserId)
-  IconButton(
-    tooltip: 'Пригласить в партию',
-    icon: const Icon(
-      Icons.sports_esports,
-      color: Color(0xFF55C6A9),
-    ),
-    onPressed: () {
-      Navigator.pop(dialogContext);
-      showInvitationDialog();
-    },
-  ),
-              ],
+            title: Builder(
+              builder: (titleContext) {
+                final tabController =
+                    DefaultTabController.of(titleContext);
+                return AnimatedBuilder(
+                  animation: tabController,
+                  builder: (context, child) {
+                    return Row(
+                      children: [
+                        InkWell(
+                          onTap: publicProfileUserId == currentUserId
+                              ? showAvatarPicker
+                              : null,
+                          customBorder: const CircleBorder(),
+                          child: CircleAvatar(
+                            radius: 24,
+                            backgroundColor: const Color(0xFF285D52),
+                            backgroundImage: avatarImageProvider(
+                              profile['avatar']?.toString(),
+                            ),
+                            child: avatarImageProvider(
+                                      profile['avatar']?.toString(),
+                                    ) ==
+                                    null
+                                ? Icon(
+                                    avatarPresetIcon(
+                                      profile['avatar']?.toString(),
+                                    ),
+                                    color: Colors.white,
+                                  )
+                                : null,
+                          ),
+                        ),
+                        const SizedBox(width: 12),
+                        Expanded(
+                          child: Text(
+                            profile['nickname']?.toString() ?? 'Игрок',
+                            maxLines: 1,
+                            overflow: TextOverflow.ellipsis,
+                          ),
+                        ),
+                        IconButton(
+                          tooltip: 'Статистика',
+                          onPressed: () => tabController.animateTo(0),
+                          icon: Icon(
+                            Icons.bar_chart,
+                            color: tabController.index == 0
+                                ? const Color(0xFF55C6A9)
+                                : Colors.white70,
+                          ),
+                        ),
+                        IconButton(
+                          tooltip: 'Дополнительно',
+                          onPressed: () => tabController.animateTo(1),
+                          icon: Icon(
+                            Icons.settings,
+                            color: tabController.index == 1
+                                ? const Color(0xFF55C6A9)
+                                : Colors.white70,
+                          ),
+                        ),
+                        if (publicProfileUserId != currentUserId)
+                          IconButton(
+                            tooltip: 'Пригласить в партию',
+                            icon: const Icon(
+                              Icons.sports_esports,
+                              color: Color(0xFF55C6A9),
+                            ),
+                            onPressed: () {
+                              Navigator.pop(dialogContext);
+                              showInvitationDialog();
+                            },
+                          ),
+                      ],
+                    );
+                  },
+                );
+              },
             ),
             content: SizedBox(
               width: (MediaQuery.sizeOf(dialogContext).width - 64)
@@ -2808,13 +2846,6 @@ if (publicProfileUserId != currentUserId)
                   .toDouble(),
               child: Column(
                 children: [
-                  const TabBar(
-                    tabs: [
-                      Tab(text: 'Статистика'),
-                      Tab(text: 'Дополнительно'),
-                    ],
-                  ),
-                  const SizedBox(height: 12),
                   Expanded(
                     child: TabBarView(
                       children: [
