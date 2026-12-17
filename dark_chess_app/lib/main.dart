@@ -209,6 +209,7 @@ class _ChessHomePageState extends State<ChessHomePage>
   String clockTurn = 'white';
   DateTime? clockReceivedAt;
   Timer? clockRefreshTimer;
+  Duration? clockRefreshInterval;
   Timer? countdownUiTimer;
   final ValueNotifier<int> clockUiTick = ValueNotifier<int>(0);
   int lastHistoryRequestLength = -1;
@@ -405,18 +406,9 @@ class _ChessHomePageState extends State<ChessHomePage>
       duration: const Duration(milliseconds: 850),
     )..repeat(reverse: true);
 
-    // Часы обновляются с частотой кадров, чтобы последние 5 секунд
-    // блица отображались с миллисекундной точностью.
-    // ValueListenableBuilder перестраивает только виджеты часов.
-    clockRefreshTimer = Timer.periodic(
-      const Duration(milliseconds: 16),
-      (_) {
-        if (mounted && clockDataReceived && clockIsRunning) {
-          clockUiTick.value++;
-        }
-      },
-    );
-
+    // Частота обновления часов выбирается динамически:
+    // обычно раз в секунду, а последние 6 секунд блица — с частотой кадров.
+    // Таймер запускается только после получения работающих часов.
     countdownUiTimer = Timer.periodic(const Duration(seconds: 1), (_) {
       if (mounted && (publicRequests.isNotEmpty || myPublicRequests.isNotEmpty)) {
         setState(() {});
@@ -509,7 +501,63 @@ class _ChessHomePageState extends State<ChessHomePage>
     blackTimeRemainingMs = clockRemainingFor('black');
     clockIsRunning = false;
     clockReceivedAt = null;
+    clockRefreshTimer?.cancel();
+    clockRefreshTimer = null;
+    clockRefreshInterval = null;
     clockUiTick.value++;
+  }
+
+  bool get isCorrespondenceClock {
+    if (currentGameMode != null) {
+      return currentGameMode == 'correspondence';
+    }
+    for (final game in myGames) {
+      if (game['gameId']?.toString() == currentGameId) {
+        return game['mode']?.toString() == 'correspondence';
+      }
+    }
+    return false;
+  }
+
+  Duration? get desiredClockRefreshInterval {
+    if (!clockDataReceived || !clockIsRunning) return null;
+    final needsMillisecondDisplay =
+        !isCorrespondenceClock && clockRemainingFor(clockTurn) <= 6000;
+    return needsMillisecondDisplay
+        ? const Duration(milliseconds: 16)
+        : const Duration(seconds: 1);
+  }
+
+  void syncClockRefreshTimer() {
+    final desiredInterval = desiredClockRefreshInterval;
+    if (desiredInterval == clockRefreshInterval &&
+        (desiredInterval == null || clockRefreshTimer != null)) {
+      return;
+    }
+
+    clockRefreshTimer?.cancel();
+    clockRefreshTimer = null;
+    clockRefreshInterval = desiredInterval;
+
+    if (desiredInterval == null) return;
+
+    // Обновляем только часы через ValueNotifier, не перестраивая всю страницу.
+    clockRefreshTimer = Timer.periodic(desiredInterval, (_) {
+      if (!mounted || !clockDataReceived || !clockIsRunning) {
+        clockRefreshTimer?.cancel();
+        clockRefreshTimer = null;
+        clockRefreshInterval = null;
+        return;
+      }
+
+      clockUiTick.value++;
+
+      // Переключаемся на точное отображение заранее, чтобы не пропустить
+      // переход к последним пяти секундам между секундными обновлениями.
+      if (desiredClockRefreshInterval != clockRefreshInterval) {
+        syncClockRefreshTimer();
+      }
+    });
   }
 
   void applyClock(dynamic rawClock) {
@@ -526,6 +574,7 @@ class _ChessHomePageState extends State<ChessHomePage>
     clockReceivedAt = currentTime;
     clockDataReceived = true;
     clockUiTick.value++;
+    syncClockRefreshTimer();
   }
 
   int clockRemainingFor(String color) {
@@ -572,13 +621,7 @@ class _ChessHomePageState extends State<ChessHomePage>
     return ValueListenableBuilder<int>(
       valueListenable: clockUiTick,
       builder: (context, _, _) {
-        final selectedGame = myGames.where(
-          (game) => game['gameId']?.toString() == currentGameId,
-        ).toList();
-        final mode = currentGameMode ?? (selectedGame.isNotEmpty
-            ? selectedGame.first['mode']?.toString()
-            : null);
-        final isCorrespondence = mode == 'correspondence';
+        final isCorrespondence = isCorrespondenceClock;
         final remaining = clockRemainingFor(color);
         final isActive = clockIsRunning && clockTurn == color;
         final isCritical = !isCorrespondence && remaining <= 15000;
