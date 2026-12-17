@@ -2650,43 +2650,52 @@ class _ChessHomePageState extends State<ChessHomePage>
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
               Row(
+                crossAxisAlignment: CrossAxisAlignment.center,
                 children: [
-                  buildGameModeIcon(mode, iconSize: 20),
-                  const SizedBox(width: 8),
-                  Text(
-                    title,
-                    style: const TextStyle(
-                      fontSize: 16,
-                      fontWeight: FontWeight.bold,
-                    ),
+                  Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    mainAxisSize: MainAxisSize.min,
+                    children: [
+                      Row(
+                        mainAxisSize: MainAxisSize.min,
+                        children: [
+                          buildGameModeIcon(mode, iconSize: 20),
+                          const SizedBox(width: 8),
+                          Text(
+                            title,
+                            style: const TextStyle(
+                              fontSize: 16,
+                              fontWeight: FontWeight.bold,
+                            ),
+                          ),
+                        ],
+                      ),
+                      const SizedBox(height: 2),
+                      Text(
+                        '${stats['rating'] ?? 1200}',
+                        style: const TextStyle(
+                          fontSize: 30,
+                          fontWeight: FontWeight.bold,
+                          color: Color(0xFF55C6A9),
+                        ),
+                      ),
+                    ],
                   ),
-                  const Spacer(),
-                  Text(
-                    '${stats['rating'] ?? 1200}',
-                    style: const TextStyle(
-                      fontSize: 23,
-                      fontWeight: FontWeight.bold,
-                      color: Color(0xFF55C6A9),
+                  const SizedBox(width: 12),
+                  Expanded(
+                    child: Row(
+                      mainAxisAlignment: MainAxisAlignment.spaceAround,
+                      children: [
+                        statistic('Сыграно', stats['played']),
+                        statistic('Победы', stats['wins']),
+                        statistic('Поражения', stats['losses']),
+                        statistic('Ничьи', stats['draws']),
+                      ],
                     ),
                   ),
                 ],
               ),
               const SizedBox(height: 14),
-              Row(
-                mainAxisAlignment: MainAxisAlignment.spaceAround,
-                children: [
-                  statistic('Сыграно', stats['played']),
-                  statistic('Победы', stats['wins']),
-                  statistic('Поражения', stats['losses']),
-                  statistic('Ничьи', stats['draws']),
-                ],
-              ),
-              const SizedBox(height: 18),
-              const Text(
-                'История рейтинга',
-                style: TextStyle(fontWeight: FontWeight.bold),
-              ),
-              const SizedBox(height: 10),
               if (history.isEmpty)
                 const Text(
                   'Завершённых партий пока нет.',
