@@ -1,8 +1,9 @@
 
 import { readFile } from "node:fs/promises";
-import { join } from "node:path";
 import { randomUUID } from "node:crypto";
 import * as bcrypt from "bcryptjs";
+
+import { getDataFilePath } from "../storage/dataDirectory";
 
 import {
   withFileLock,
@@ -16,8 +17,7 @@ export interface Account {
   createdAt: string;
 }
 
-const dataDirectory = join(process.cwd(), "data");
-const accountsFile = join(dataDirectory, "accounts.json");
+const accountsFile = getDataFilePath("accounts.json");
 
 async function loadAccounts(): Promise<Account[]> {
   try {
