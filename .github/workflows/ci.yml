@@ -94,6 +94,13 @@ jobs:
         run: npx tsx server/src/social/gameManager/test-gameStorage.ts
       - name: Test completed game archive
         run: npx tsx server/src/social/test-completedGames.ts
+      - name: Test recovery after interrupted game finalization
+        shell: bash
+        run: |
+          test_dir="$(mktemp -d)"
+          trap 'rm -rf "$test_dir"' EXIT
+          npx tsx server/src/social/test-completedGameRecovery.ts write "$test_dir"
+          npx tsx server/src/social/test-completedGameRecovery.ts read "$test_dir"
       - name: Test public request expiration
         run: npx tsx server/src/social/test-publicRequests.ts
       - name: Test leaderboard activity aggregation
