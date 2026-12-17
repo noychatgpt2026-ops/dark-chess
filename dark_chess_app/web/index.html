@@ -83,10 +83,14 @@
           await loadSdk();
           if (!window.YaGames) throw new Error('YaGames is unavailable');
           ysdk = await window.YaGames.init();
-          ysdk.features && ysdk.features.LoadingAPI &&
-            ysdk.features.LoadingAPI.ready &&
-            ysdk.features.LoadingAPI.ready();
           return true;
+        },
+
+        markReady() {
+          if (ysdk && ysdk.features && ysdk.features.LoadingAPI &&
+              typeof ysdk.features.LoadingAPI.ready === 'function') {
+            ysdk.features.LoadingAPI.ready();
+          }
         },
 
         async showInterstitial() {
