@@ -60,6 +60,10 @@ async function runTests(): Promise<void> {
       "У ничьей нет победителя"
     );
     assert(
+      completedDraw?.state.history.at(-1)?.winner === null,
+      "Финальная запись истории отражает ничью без победителя"
+    );
+    assert(
       completedDraw?.completionReason === "draw_agreed",
       "Причина завершения ничьей сохраняется"
     );
@@ -133,6 +137,10 @@ async function runTests(): Promise<void> {
     assert(
       completedResign?.state.winner === "black",
       "При сдаче победителем становится соперник"
+    );
+    assert(
+      completedResign?.state.history.at(-1)?.winner === "black",
+      "Финальная запись истории обновляется при сдаче"
     );
     assert(
       completedResign?.completionReason === "resignation",
