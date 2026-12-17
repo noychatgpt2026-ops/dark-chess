@@ -128,20 +128,35 @@ async function run(): Promise<void> {
       "Ход за 1 мс до дедлайна принимается"
     );
 
+    // Имитируем задержку очереди сервера: ход получен за 1 мс до
+    // дедлайна, но обработан только через 5 секунд после него.
+    const processedAt = beforeDeadline + 5_000;
+
     await manager.advanceManagedGameClock(
       lastMillisecondGame.id,
       "white",
-      beforeDeadline
+      beforeDeadline,
+      processedAt
     );
 
     const lastMillisecondClock = manager.getManagedGameClock(
       lastMillisecondGame.id,
-      beforeDeadline
+      processedAt
     );
     assert(
       lastMillisecondClock?.whiteTimeRemainingMs === 1 &&
-      lastMillisecondClock.currentTurn === "black",
-      "После последнего допустимого миллисекундного хода остаётся 1 мс"
+      lastMillisecondClock.currentTurn === "black" &&
+      lastMillisecondClock.blackTimeRemainingMs === 300_000,
+      "Задержка очереди не списывает время белых сверх момента получения хода и не отнимает время у чёрных"
+    );
+
+    const clockAfterFiveSeconds = manager.getManagedGameClock(
+      lastMillisecondGame.id,
+      processedAt + 5_000
+    );
+    assert(
+      clockAfterFiveSeconds?.blackTimeRemainingMs === 295_000,
+      "Часы чёрных начинают идти только после фактической обработки хода"
     );
 
     // Ровно на дедлайне ход уже опоздал: флаг должен быть зафиксирован.
