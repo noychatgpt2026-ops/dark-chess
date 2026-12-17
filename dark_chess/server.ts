@@ -208,7 +208,10 @@ function send(socket: WebSocket, data: object): void {
 // Завершение партии: архив и рейтинг Эло (K = 32)
 // --------------------------------------------------
 
-async function finalizeCompletedGame(gameId: string): Promise<void> {
+async function finalizeCompletedGame(
+  gameId: string,
+  logResult = true
+): Promise<void> {
   const managedGame = getManagedGame(gameId);
 
   if (!managedGame || !managedGame.completedAt) return;
@@ -302,15 +305,17 @@ async function finalizeCompletedGame(gameId: string): Promise<void> {
     rematchOfferSentForGames.add(gameId);
   }
 
-  console.log(
-    `Результат партии ${gameId} записан: ` +
-    (winner === "white"
-      ? "победили белые"
-      : winner === "black"
-        ? "победили чёрные"
-        : "ничья") +
-    `, изменение рейтинга ${whiteChange}/${blackChange}.`
-  );
+  if (logResult) {
+    console.log(
+      `Результат партии ${gameId} записан: ` +
+      (winner === "white"
+        ? "победили белые"
+        : winner === "black"
+          ? "победили чёрные"
+          : "ничья") +
+      `, изменение рейтинга ${whiteChange}/${blackChange}.`
+    );
+  }
 }
 
 function isPosition(value: unknown): value is Position {
@@ -3076,7 +3081,8 @@ initializeGameManager()
       if (!game.completedAt) continue;
 
       try {
-        await finalizeCompletedGame(game.id);
+        // При запуске проверяем и восстанавливаем старые результаты без повторного лога.
+        await finalizeCompletedGame(game.id, false);
       } catch (error) {
         console.error(
           `Не удалось восстановить результат завершённой партии ${game.id}:`,
