@@ -2660,16 +2660,16 @@ class _ChessHomePageState extends State<ChessHomePage>
                       fontWeight: FontWeight.bold,
                     ),
                   ),
+                  const Spacer(),
+                  Text(
+                    '${stats['rating'] ?? 1200}',
+                    style: const TextStyle(
+                      fontSize: 23,
+                      fontWeight: FontWeight.bold,
+                      color: Color(0xFF55C6A9),
+                    ),
+                  ),
                 ],
-              ),
-              const SizedBox(height: 12),
-              Text(
-                'Рейтинг: ${stats['rating'] ?? 1200}',
-                style: const TextStyle(
-                  fontSize: 23,
-                  fontWeight: FontWeight.bold,
-                  color: Color(0xFF55C6A9),
-                ),
               ),
               const SizedBox(height: 14),
               Row(
