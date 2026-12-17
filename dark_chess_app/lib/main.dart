@@ -104,8 +104,8 @@ class _ChessHomePageState extends State<ChessHomePage>
     with SingleTickerProviderStateMixin {
   static const String serverAddress = 'ws://localhost:3000';
   static const FlutterSecureStorage secureStorage = FlutterSecureStorage();
-  // Единая точка подключения рекламы; пока провайдеры не подключены,
-  // NoAdsService не показывает рекламу и не занимает место в интерфейсе.
+  // Рекламный адаптер выбирается по платформе: Yandex Games для Web,
+  // безопасная пустая реализация для остальных платформ.
   final AdService adService = createAdService();
   final Set<String> interstitialShownGameIds = {};
   bool? lastLobbyBannerVisibility;
@@ -467,7 +467,7 @@ class _ChessHomePageState extends State<ChessHomePage>
       });
     }
 
-    if (lastGameplayVisibility != gameplayActive) {
+    if (adService.isEnabled && lastGameplayVisibility != gameplayActive) {
       lastGameplayVisibility = gameplayActive;
       WidgetsBinding.instance.addPostFrameCallback((_) {
         if (!mounted) return;
