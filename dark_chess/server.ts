@@ -349,14 +349,12 @@ async function sendOnlinePlayers(socket: WebSocket) {
   });
 }
 
-async function sendLeaderboard(socket: WebSocket) {
-  const [accounts, completedGames] = await Promise.all([
-    getAllAccounts(),
-    getAllCompletedGames()
-  ]);
-  const managedGames = getAllManagedGames();
-
-  const players = await Promise.all(accounts.map(async account => {
+async function buildLeaderboardPlayers(
+  accounts: Awaited<ReturnType<typeof getAllAccounts>>,
+  completedGames: Awaited<ReturnType<typeof getAllCompletedGames>>,
+  managedGames: ReturnType<typeof getAllManagedGames>
+) {
+  return Promise.all(accounts.map(async account => {
     const [profile, statistics] = await Promise.all([
       getProfile(account.id),
       getStatistics(account.id)
@@ -383,31 +381,84 @@ async function sendLeaderboard(socket: WebSocket) {
       }
     }
 
-    const online = onlineUsers.has(account.id);
     return {
       userId: account.id,
       nickname: profile?.nickname ?? account.login,
       avatar: profile?.avatar ?? null,
       blitzRating: statistics.blitz.rating,
       correspondenceRating: statistics.correspondence.rating,
-      isOnline: online,
+      isOnline: onlineUsers.has(account.id),
       lastMoveAt
     };
   }));
+}
+
+async function sendLeaderboard(socket: WebSocket) {
+  const [accounts, completedGames] = await Promise.all([
+    getAllAccounts(),
+    getAllCompletedGames()
+  ]);
+  const players = await buildLeaderboardPlayers(
+    accounts,
+    completedGames,
+    getAllManagedGames()
+  );
 
   send(socket, { type: "leaderboard", players });
 }
 
 async function broadcastOnlinePlayers() {
   const users = Array.from(onlineUsers.entries());
+  if (users.length === 0) return;
 
-  await Promise.all(
-    users.flatMap(([accountId, user]) => [
-      sendOnlinePlayers(user.socket),
-      sendLeaderboard(user.socket),
-      sendGameTables(user.socket, accountId)
+  // Один общий снимок на всю рассылку. Раньше каждый получатель отдельно
+  // перечитывал аккаунты, архив, профили и статистику для всей таблицы.
+  const [accounts, archivedGames] = await Promise.all([
+    getAllAccounts(),
+    getAllCompletedGames()
+  ]);
+  const managedGames = getAllManagedGames();
+  const leaderboardPlayers = await buildLeaderboardPlayers(
+    accounts,
+    archivedGames,
+    managedGames
+  );
+
+  const ratingsByUserId = new Map(
+    leaderboardPlayers.map(player => [
+      player.userId,
+      {
+        blitzRating: player.blitzRating,
+        correspondenceRating: player.correspondenceRating
+      }
     ])
   );
+
+  const onlinePlayers = users.map(([userId, user]) => {
+    const ratings = ratingsByUserId.get(userId);
+    return {
+      userId,
+      login: user.login,
+      nickname: user.nickname,
+      avatar: user.avatar,
+      blitzRating: ratings?.blitzRating ?? 1200,
+      correspondenceRating: ratings?.correspondenceRating ?? 1200
+    };
+  });
+
+  const gameTablesSnapshot = { managedGames, archivedGames };
+
+  await Promise.all(users.map(async ([accountId, user]) => {
+    send(user.socket, {
+      type: "online_players",
+      players: onlinePlayers
+    });
+    send(user.socket, {
+      type: "leaderboard",
+      players: leaderboardPlayers
+    });
+    await sendGameTables(user.socket, accountId, gameTablesSnapshot);
+  }));
 }
 
 async function sendPublicRequests(
@@ -515,9 +566,16 @@ function sendMyGames(socket: WebSocket, accountId: string) {
   });
 }
 
-async function sendGameTables(socket: WebSocket, accountId: string) {
-  const managedGames = getAllManagedGames();
-  const archivedGames = await getAllCompletedGames();
+async function sendGameTables(
+  socket: WebSocket,
+  accountId: string,
+  snapshot?: {
+    managedGames: ReturnType<typeof getAllManagedGames>;
+    archivedGames: Awaited<ReturnType<typeof getAllCompletedGames>>;
+  }
+) {
+  const managedGames = snapshot?.managedGames ?? getAllManagedGames();
+  const archivedGames = snapshot?.archivedGames ?? await getAllCompletedGames();
   const toRow = (game: any, archived: boolean, all: boolean) => {
     const isWhite = game.whitePlayerId === accountId;
     const isBlack = game.blackPlayerId === accountId;
