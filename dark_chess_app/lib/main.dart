@@ -5906,6 +5906,7 @@ void showInvitationDialog() {
                   style: ElevatedButton.styleFrom(
                     backgroundColor: const Color(0xFF285D52),
                     foregroundColor: Colors.white,
+                    minimumSize: const Size.fromHeight(96),
                     padding: const EdgeInsets.symmetric(vertical: 14),
                   ),
                 ),
@@ -5919,6 +5920,7 @@ void showInvitationDialog() {
                   style: OutlinedButton.styleFrom(
                     foregroundColor: Colors.white,
                     side: const BorderSide(color: Color(0xFF55C6A9)),
+                    minimumSize: const Size.fromHeight(96),
                     padding: const EdgeInsets.symmetric(vertical: 14),
                   ),
                 ),
