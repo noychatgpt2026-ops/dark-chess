@@ -1147,7 +1147,27 @@ class _ChessHomePageState extends State<ChessHomePage>
           gameChatDialogSetState = updateDialog;
           return AlertDialog(
           backgroundColor: const Color(0xFF171F29),
-          title: const Text('Чат партии'),
+          title: Row(
+            children: [
+              const Expanded(
+                child: Text('Чат партии'),
+              ),
+              IconButton(
+                constraints: const BoxConstraints.tightFor(
+                  width: 64,
+                  height: 64,
+                ),
+                padding: EdgeInsets.zero,
+                tooltip: 'Закрыть чат',
+                onPressed: () => Navigator.pop(dialogContext),
+                icon: const Icon(
+                  Icons.close,
+                  size: 32,
+                  color: Colors.white70,
+                ),
+              ),
+            ],
+          ),
           content: SizedBox(
             width: (MediaQuery.sizeOf(context).width - 64)
                 .clamp(0.0, 420.0)
@@ -1264,12 +1284,6 @@ class _ChessHomePageState extends State<ChessHomePage>
               ],
             ),
           ),
-          actions: [
-            TextButton(
-              onPressed: () => Navigator.pop(dialogContext),
-              child: const Text('Закрыть'),
-            ),
-          ],
         );
         },
       ),
@@ -1299,7 +1313,27 @@ class _ChessHomePageState extends State<ChessHomePage>
           globalChatDialogSetState = updateDialog;
           return AlertDialog(
             backgroundColor: const Color(0xFF171F29),
-            title: const Text('Общий чат'),
+            title: Row(
+              children: [
+                const Expanded(
+                  child: Text('Общий чат'),
+                ),
+                IconButton(
+                  constraints: const BoxConstraints.tightFor(
+                    width: 64,
+                    height: 64,
+                  ),
+                  padding: EdgeInsets.zero,
+                  tooltip: 'Закрыть чат',
+                  onPressed: () => Navigator.pop(dialogContext),
+                  icon: const Icon(
+                    Icons.close,
+                    size: 32,
+                    color: Colors.white70,
+                  ),
+                ),
+              ],
+            ),
             content: SizedBox(
               width: (MediaQuery.sizeOf(context).width - 64)
                   .clamp(0.0, 420.0)
@@ -1420,12 +1454,6 @@ class _ChessHomePageState extends State<ChessHomePage>
                 ],
               ),
             ),
-            actions: [
-              TextButton(
-                onPressed: () => Navigator.pop(dialogContext),
-                child: const Text('Закрыть'),
-              ),
-            ],
           );
         },
       ),
