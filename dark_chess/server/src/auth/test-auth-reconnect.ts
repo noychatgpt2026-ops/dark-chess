@@ -304,7 +304,6 @@ async function runTest(): Promise<void> {
 
     console.log("\nТест повторной авторизации после внезапного отключения пройден.");
   } finally {
-    process.chdir(originalCwd);
 
     for (const socket of [firstSocket, secondSocket]) {
       if (
