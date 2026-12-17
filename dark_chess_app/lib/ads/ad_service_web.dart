@@ -7,6 +7,9 @@ import 'ad_service.dart';
 @JS('window.darkChessYandexAds.initialize')
 external JSPromise<JSBoolean> _initializeYandexAds();
 
+@JS('window.darkChessYandexAds.markReady')
+external void _markYandexGameReady();
+
 @JS('window.darkChessYandexAds.showInterstitial')
 external JSPromise<JSBoolean> _showYandexInterstitial();
 
@@ -29,6 +32,11 @@ class YandexGamesAdService implements AdService {
     } catch (_) {
       _initialized = false;
     }
+  }
+
+  @override
+  Future<void> markReady() async {
+    if (_initialized) _markYandexGameReady();
   }
 
   @override
