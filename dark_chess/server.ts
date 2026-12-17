@@ -211,6 +211,10 @@ async function finalizeCompletedGame(gameId: string): Promise<void> {
 
   if (!managedGame || !managedGame.completedAt) return;
 
+  // Премув больше не может выполниться после завершения партии.
+  // Освобождаем временное состояние, не дожидаясь удаления партии из менеджера.
+  plannedMoves.delete(gameId);
+
   const game = managedGame.state;
   const winner = game.winner;
   const winnerId = winner === "white"
