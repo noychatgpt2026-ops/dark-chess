@@ -1,6 +1,8 @@
 import { randomUUID } from "node:crypto";
 import { readFile, mkdir } from "node:fs/promises";
 import { join } from "node:path";
+import { dataDirectory, getDataFilePath } from "../storage/dataDirectory";
+
 import {
   withFileLock,
   writeJsonAtomically
@@ -21,10 +23,7 @@ interface StoredGameChat {
   readAtByPlayer: Record<string, string | null>;
 }
 
-const dataDirectory = process.env.DARK_CHESS_DATA_DIR
-  ? join(process.env.DARK_CHESS_DATA_DIR)
-  : join(process.cwd(), "data");
-const chatsFile = join(dataDirectory, "game-chats.json");
+const chatsFile = getDataFilePath("game-chats.json");
 
 async function loadChats(): Promise<StoredGameChat[]> {
   try {
@@ -137,7 +136,7 @@ export interface GlobalChatMessage {
   createdAt: string;
 }
 
-const globalChatFile = join(dataDirectory, "global-chat.json");
+const globalChatFile = getDataFilePath("global-chat.json");
 
 async function loadGlobalChat(): Promise<GlobalChatMessage[]> {
   try {
