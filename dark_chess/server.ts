@@ -549,6 +549,32 @@ async function sendPublicProfile(
 // Список партий пользователя
 // --------------------------------------------------
 
+function getActiveGameCount(accountId: string): number {
+  return getPlayerManagedGames(accountId).filter(
+    game => game.completedAt === null
+  ).length;
+}
+
+const FREE_ACTIVE_GAME_LIMIT = 3;
+
+/**
+ * Проверка выполняется сервером непосредственно перед созданием заявки
+ * или партии. Клиент передаёт adRewarded только после reward callback SDK.
+ */
+function assertGameCreationAd(
+  accountId: string,
+  adRewarded: unknown
+): void {
+  if (
+    getActiveGameCount(accountId) >= FREE_ACTIVE_GAME_LIMIT &&
+    adRewarded !== true
+  ) {
+    throw new Error(
+      "У вас уже 3 активные партии. Чтобы добавить ещё одну, посмотрите рекламу."
+    );
+  }
+}
+
 function sendMyGames(socket: WebSocket, accountId: string) {
   // Передаём и завершённые партии: клиенту это нужно, чтобы не закрывать
   // выбранную финальную доску при обновлении списка или переподключении.
@@ -579,7 +605,8 @@ function sendMyGames(socket: WebSocket, accountId: string) {
 
   send(socket, {
     type: "my_games",
-    games: result
+    games: result,
+    activeGameCount: games.length
   });
 }
 
@@ -669,7 +696,10 @@ async function sendGameTables(
   send(socket, {
     type: "game_tables",
     myGames: myGamesWithUnread,
-    allGames: allGamesWithUnread
+    allGames: allGamesWithUnread,
+    activeGameCount: managedRows.filter(game =>
+      game.color === "white" || game.color === "black"
+    ).length
   });
 }
 
@@ -1370,6 +1400,7 @@ wss.on("connection", (socket) => {
       accept?: unknown;
 requestId?: unknown;
       offerId?: unknown;
+      adRewarded?: unknown;
       preset?: unknown;
       imageBase64?: unknown;
       mimeType?: unknown;
@@ -1733,6 +1764,7 @@ if (message.type === "create_invitation") {
   }
 
   try {
+    assertGameCreationAd(userId, message.adRewarded);
     const targetAccount = await getAccountById(message.userId);
 
     if (!targetAccount) {
@@ -1794,6 +1826,10 @@ if (message.type === "create_invitation") {
 
       let acceptedInvitationId: string | null = null;
       try {
+        if (message.accept) {
+          assertGameCreationAd(userId, message.adRewarded);
+        }
+
         const invitation = await respondToInvitation(
           message.invitationId,
           userId,
@@ -1969,6 +2005,7 @@ if (message.type === "create_public_request") {
   }
 
   try {
+    assertGameCreationAd(userId, message.adRewarded);
     const request = await createPublicRequest(
       userId,
       message.mode as "blitz" | "correspondence",
@@ -2004,6 +2041,7 @@ if (message.type === "join_public_request") {
 
   let claimedRequestId: string | null = null;
   try {
+    assertGameCreationAd(userId, message.adRewarded);
     const availableRequests = await getPublicRequests(userId);
     const targetRequest = availableRequests.find(
       request => request.id === message.requestId
