@@ -5890,7 +5890,7 @@ void showInvitationDialog() {
                 width: actionButtonWidth,
                 child: ElevatedButton.icon(
                   onPressed: openLeaderboard,
-                  icon: const Icon(Icons.emoji_events),
+                  icon: const Icon(Icons.emoji_events, size: 32),
                   label: const Text('Рейтинг'),
                   style: ElevatedButton.styleFrom(
                     backgroundColor: const Color(0xFF285D52),
@@ -5904,7 +5904,7 @@ void showInvitationDialog() {
                 width: actionButtonWidth,
                 child: OutlinedButton.icon(
                   onPressed: openGlobalChat,
-                  icon: const Icon(Icons.chat_bubble_outline),
+                  icon: const Icon(Icons.chat_bubble_outline, size: 32),
                   label: const Text('Общий чат'),
                   style: OutlinedButton.styleFrom(
                     foregroundColor: Colors.white,
@@ -5918,7 +5918,7 @@ void showInvitationDialog() {
                 width: actionButtonWidth,
                 child: ElevatedButton.icon(
                   onPressed: openHistory,
-                  icon: const Icon(Icons.history),
+                  icon: const Icon(Icons.history, size: 32),
                   label: const Text('История игр'),
                   style: ElevatedButton.styleFrom(
                     backgroundColor: const Color(0xFF285D52),
