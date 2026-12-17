@@ -104,6 +104,7 @@ import {
 
 import { getGameChat, appendGameChatMessage, getGameChatForPlayer, deleteGameChat, getGlobalChat, appendGlobalChatMessage } from "./server/src/social/gameChat";
 import { isGameParticipant } from "./server/src/social/gameAccess";
+import { buildLastMoveAtByUser } from "./server/src/social/leaderboardActivity";
 
 const avatarDirectory = join(dataDirectory, "avatars");
 
@@ -360,32 +361,18 @@ async function buildLeaderboardPlayers(
   completedGames: Awaited<ReturnType<typeof getAllCompletedGames>>,
   managedGames: ReturnType<typeof getAllManagedGames>
 ) {
+  // Собираем последнее время хода за один проход по партиям,
+  // а не сканируем весь архив отдельно для каждого аккаунта.
+  const lastMoveAtByUser = buildLastMoveAtByUser([
+    ...managedGames,
+    ...completedGames
+  ]);
+
   return Promise.all(accounts.map(async account => {
     const [profile, statistics] = await Promise.all([
       getProfile(account.id),
       getStatistics(account.id)
     ]);
-
-    let lastMoveAt: string | null = null;
-    const considerTimestamp = (value: string | null | undefined) => {
-      if (!value) return;
-      const parsed = Date.parse(value);
-      if (!Number.isFinite(parsed)) return;
-      if (lastMoveAt === null || parsed > Date.parse(lastMoveAt)) {
-        lastMoveAt = value;
-      }
-    };
-
-    for (const game of managedGames) {
-      if (game.whitePlayerId === account.id || game.blackPlayerId === account.id) {
-        considerTimestamp(game.lastMoveAtByPlayer?.[account.id]);
-      }
-    }
-    for (const game of completedGames) {
-      if (game.whitePlayerId === account.id || game.blackPlayerId === account.id) {
-        considerTimestamp(game.lastMoveAtByPlayer?.[account.id]);
-      }
-    }
 
     return {
       userId: account.id,
@@ -394,7 +381,7 @@ async function buildLeaderboardPlayers(
       blitzRating: statistics.blitz.rating,
       correspondenceRating: statistics.correspondence.rating,
       isOnline: onlineUsers.has(account.id),
-      lastMoveAt
+      lastMoveAt: lastMoveAtByUser.get(account.id) ?? null
     };
   }));
 }
