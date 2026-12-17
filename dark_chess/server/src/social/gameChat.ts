@@ -127,6 +127,33 @@ export async function getGameChatForPlayer(
 }
 
 
+export async function getGameChatUnreadCountsForPlayer(
+  gameIds: string[],
+  playerId: string
+): Promise<Map<string, number>> {
+  return withFileLock(chatsFile, async () => {
+    const requestedIds = new Set(gameIds);
+    const unreadByGame = new Map<string, number>(
+      gameIds.map(gameId => [gameId, 0])
+    );
+    if (requestedIds.size === 0) return unreadByGame;
+
+    const chats = await loadChats();
+    for (const chat of chats) {
+      if (!requestedIds.has(chat.gameId)) continue;
+      const readAt = chat.readAtByPlayer?.[playerId] ?? null;
+      const readTime = readAt ? Date.parse(readAt) : 0;
+      const unreadCount = chat.messages.filter(message =>
+        message.authorId !== playerId &&
+        Date.parse(message.createdAt) > readTime
+      ).length;
+      unreadByGame.set(chat.gameId, unreadCount);
+    }
+    return unreadByGame;
+  });
+}
+
+
 export interface GlobalChatMessage {
   id: string;
   authorId: string;
