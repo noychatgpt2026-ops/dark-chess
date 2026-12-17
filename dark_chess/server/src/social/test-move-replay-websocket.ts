@@ -247,12 +247,17 @@ async function run(): Promise<void> {
     white.send({ type: "get_game_tables" });
     const tables = await white.waitFor(
       m => m.type === "game_tables" && Array.isArray(m.myGames) &&
-        m.myGames.some((game: Message) => game.gameId === gameId),
-      "completed game in personal archive"
+        m.myGames.some((game: Message) =>
+          game.gameId === gameId &&
+          game.status === "Завершена" &&
+          game.result === "0–1" &&
+          game.isArchived === true
+        ),
+      "completed game with the final result in personal archive"
     );
     const archivedRow = tables.myGames.find((game: Message) => game.gameId === gameId);
     assert(archivedRow?.status === "Завершена" && archivedRow?.result === "0–1" &&
-      archivedRow?.isArchived === false,
+      archivedRow?.isArchived === true,
       "Завершённая партия присутствует в личной истории с правильным результатом. " +
       `Получена запись: ${JSON.stringify(archivedRow ?? null)}`);
 
