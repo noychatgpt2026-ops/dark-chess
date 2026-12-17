@@ -3392,6 +3392,26 @@ void showInvitationDialog() {
     return '${date.day.toString().padLeft(2, '0')}.${date.month.toString().padLeft(2, '0')}.${date.year}';
   }
 
+  IconData gameModeIcon(String? mode) => mode == 'blitz'
+      ? Icons.timer_outlined
+      : Icons.wb_sunny_outlined;
+
+  Widget buildGameModeLabel(String? mode, {double iconSize = 17}) {
+    final isBlitz = mode == 'blitz';
+    return Row(
+      mainAxisSize: MainAxisSize.min,
+      children: [
+        Icon(
+          gameModeIcon(mode),
+          size: iconSize,
+          color: const Color(0xFF55C6A9),
+        ),
+        const SizedBox(width: 5),
+        Text(isBlitz ? 'Блиц' : 'Заочные'),
+      ],
+    );
+  }
+
   Widget buildLeaderboard(double width) {
     final ratingKey = leaderboardMode == 'blitz'
         ? 'blitzRating'
@@ -3419,9 +3439,15 @@ void showInvitationDialog() {
         ]),
         const SizedBox(height: 8),
         SegmentedButton<String>(
-          segments: const [
-            ButtonSegment(value: 'blitz', label: Text('Блиц')),
-            ButtonSegment(value: 'correspondence', label: Text('Заочные')),
+          segments: [
+            ButtonSegment(
+              value: 'blitz',
+              label: buildGameModeLabel('blitz'),
+            ),
+            ButtonSegment(
+              value: 'correspondence',
+              label: buildGameModeLabel('correspondence'),
+            ),
           ],
           selected: {leaderboardMode},
           onSelectionChanged: (value) => setState(() => leaderboardMode = value.first),
@@ -3493,8 +3519,22 @@ void showInvitationDialog() {
                   Text('Последний ход: ${describeLastMove(player['lastMoveAt'])}',
                     style: const TextStyle(fontSize: 11, color: Colors.white54)),
                 ]),
-                trailing: Text('$rating', style: const TextStyle(
-                  color: Color(0xFF55C6A9), fontSize: 17, fontWeight: FontWeight.bold)),
+                trailing: Row(
+                  mainAxisSize: MainAxisSize.min,
+                  children: [
+                    Icon(
+                      gameModeIcon(leaderboardMode),
+                      color: const Color(0xFF55C6A9),
+                      size: 18,
+                    ),
+                    const SizedBox(width: 7),
+                    Text('$rating', style: const TextStyle(
+                      color: Color(0xFF55C6A9),
+                      fontSize: 17,
+                      fontWeight: FontWeight.bold,
+                    )),
+                  ],
+                ),
               ),
             );
           }),
@@ -4872,15 +4912,22 @@ void showInvitationDialog() {
           opponent,
           style: const TextStyle(fontWeight: FontWeight.bold),
         ),
-        subtitle: Text(
-          '$status · ${game['mode'] == 'blitz' ? 'Блиц' : 'Заочная'}',
-          style: TextStyle(
-            color: isFinished
-                ? Colors.white54
-                : yourTurn
-                    ? const Color(0xFF55C6A9)
-                    : Colors.white70,
-          ),
+        subtitle: Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            Text(
+              status,
+              style: TextStyle(
+                color: isFinished
+                    ? Colors.white54
+                    : yourTurn
+                        ? const Color(0xFF55C6A9)
+                        : Colors.white70,
+              ),
+            ),
+            const SizedBox(height: 3),
+            buildGameModeLabel(game['mode']?.toString(), iconSize: 14),
+          ],
         ),
         trailing: Row(
           mainAxisSize: MainAxisSize.min,
@@ -5020,7 +5067,10 @@ void showInvitationDialog() {
                   maxLines: 1,
                   overflow: TextOverflow.ellipsis,
                 )),
-                DataCell(Text(mode)),
+                DataCell(buildGameModeLabel(
+                  game['mode']?.toString(),
+                  iconSize: 16,
+                )),
                 DataCell(Text(result)),
                 DataCell(Text(winnerName)),
                 DataCell(Text(duration)),
@@ -5050,14 +5100,28 @@ void showInvitationDialog() {
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
-          Text(
-            title,
-            style: const TextStyle(
-              fontSize: 12,
-              letterSpacing: 1.3,
-              color: Colors.white54,
-              fontWeight: FontWeight.bold,
-            ),
+          Row(
+            children: [
+              Icon(
+                title == 'ВАШ ХОД' || title == 'ВАШ ХОД В ДРУГИХ ПАРТИЯХ'
+                    ? Icons.play_circle_outline
+                    : Icons.hourglass_empty,
+                size: 16,
+                color: title == 'ВАШ ХОД' || title == 'ВАШ ХОД В ДРУГИХ ПАРТИЯХ'
+                    ? const Color(0xFF55C6A9)
+                    : Colors.white54,
+              ),
+              const SizedBox(width: 7),
+              Text(
+                title,
+                style: const TextStyle(
+                  fontSize: 12,
+                  letterSpacing: 1.3,
+                  color: Colors.white54,
+                  fontWeight: FontWeight.bold,
+                ),
+              ),
+            ],
           ),
           const SizedBox(height: 8),
           ...games.map((game) => buildGameCard(game, compact: true)),
