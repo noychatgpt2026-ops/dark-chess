@@ -3823,17 +3823,6 @@ void showInvitationDialog() {
                       textAlign: TextAlign.center,
                       style: const TextStyle(color: Colors.white70),
                     ),
-                    const SizedBox(height: 8),
-                    Text(
-                      sessionStatus,
-                      textAlign: TextAlign.center,
-                      style: TextStyle(
-                        color: sessionStatus.startsWith('ОШИБКА')
-                            ? Colors.orangeAccent
-                            : Colors.white54,
-                        fontSize: 11,
-                      ),
-                    ),
                     const SizedBox(height: 22),
                     TextField(
                       controller: loginController,
