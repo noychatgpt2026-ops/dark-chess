@@ -58,6 +58,7 @@ import {
   createPublicRequest,
   getPublicRequests,
   getMyPublicRequests,
+  getPublicRequestLists,
   joinPublicRequest,
   rollbackJoinedPublicRequest,
   cancelPublicRequest
@@ -482,12 +483,43 @@ async function sendPublicRequests(
 }
 
 async function broadcastPublicRequests() {
-  await Promise.all(
-    Array.from(onlineUsers.entries()).map(
-      ([targetUserId, user]) =>
-        sendPublicRequests(user.socket, targetUserId)
+  const users = Array.from(onlineUsers.entries());
+  if (users.length === 0) return;
+
+  // Один снимок открытых заявок вместо двух чтений файла на каждого игрока.
+  const listsByUser = await getPublicRequestLists(
+    users.map(([userId]) => userId)
+  );
+
+  // Профиль каждого автора загружается не более одного раза за рассылку.
+  const senderIds = new Set<string>();
+  for (const lists of listsByUser.values()) {
+    for (const request of lists.requests) {
+      senderIds.add(request.fromUserId);
+    }
+  }
+
+  const profiles = await Promise.all(
+    Array.from(senderIds, async userId =>
+      [userId, await getProfile(userId)] as const
     )
   );
+  const profilesByUserId = new Map(profiles);
+
+  for (const [targetUserId, user] of users) {
+    const lists = listsByUser.get(targetUserId);
+    if (!lists) continue;
+
+    send(user.socket, {
+      type: "public_requests",
+      requests: lists.requests.map(request => ({
+        ...request,
+        fromNickname:
+          profilesByUserId.get(request.fromUserId)?.nickname ?? "Игрок"
+      })),
+      myRequests: lists.myRequests
+    });
+  }
 }
 
 // --------------------------------------------------
