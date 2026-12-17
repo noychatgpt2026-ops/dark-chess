@@ -5803,6 +5803,9 @@ void showInvitationDialog() {
                   child: IconButton(
                     tooltip: 'Назад к списку партий',
                     onPressed: () {
+                      final leavingGameId = currentGameId;
+                      final shouldShowInterstitial = gameCompleted;
+
                       setState(() {
                         currentGameId = null;
                         isReviewing = false;
@@ -5813,6 +5816,12 @@ void showInvitationDialog() {
                         errorMessage = '';
                       });
                       requestMyGames();
+
+                      // Show only after the player leaves a completed game,
+                      // so the ad never covers the final board/result.
+                      if (shouldShowInterstitial && leavingGameId != null) {
+                        showAfterGameInterstitial(leavingGameId);
+                      }
                     },
                     icon: const Icon(Icons.arrow_back, size: 28),
                     style: IconButton.styleFrom(
