@@ -606,7 +606,7 @@ function sendMyGames(socket: WebSocket, accountId: string) {
   send(socket, {
     type: "my_games",
     games: result,
-    activeGameCount: games.length
+    activeGameCount: getActiveGameCount(accountId)
   });
 }
 
@@ -697,9 +697,7 @@ async function sendGameTables(
     type: "game_tables",
     myGames: myGamesWithUnread,
     allGames: allGamesWithUnread,
-    activeGameCount: managedRows.filter(game =>
-      game.color === "white" || game.color === "black"
-    ).length
+    activeGameCount: getActiveGameCount(accountId)
   });
 }
 
