@@ -1472,7 +1472,19 @@ class _ChessHomePageState extends State<ChessHomePage>
 
       bool shouldRequestHistory = false;
 
-      setState(() {
+      // Эти данные используются только в лобби и на странице рейтинга.
+      // Пока открыта игровая доска, их получение не должно запускать
+      // повторное построение всего игрового экрана и 64 клеток доски.
+      final messageType = message['type']?.toString();
+      final isGameplayScreenVisible = currentGameId != null &&
+          !showLeaderboardPage &&
+          !showHistoryPage;
+      final isBackgroundLobbyUpdate = isGameplayScreenVisible &&
+          (messageType == 'leaderboard' ||
+              messageType == 'invitations' ||
+              messageType == 'public_requests');
+
+      void processMessage() {
         switch (message['type']) {
           case 'auth_required':
             break;
@@ -1975,7 +1987,13 @@ class _ChessHomePageState extends State<ChessHomePage>
             if (!isAuthenticated) authReady = true;
             break;
         }
-      });
+      }
+
+      if (isBackgroundLobbyUpdate) {
+        processMessage();
+      } else {
+        setState(processMessage);
+      }
 
       if (message['type'] == 'my_games' && currentGameId != null) {
         final selectedStillExists = myGames.any(
