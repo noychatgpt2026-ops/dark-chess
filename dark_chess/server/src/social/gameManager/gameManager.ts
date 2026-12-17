@@ -511,6 +511,15 @@ export async function finishManagedGame(
     }
 
     game.state.winner = winner;
+
+    // Сдача и согласованная ничья завершают партию вне обычного хода.
+    // Обновляем итог последней позиции истории, чтобы повтор партии
+    // показывал фактический результат, а не winner из предыдущего хода.
+    const finalHistoryEntry = game.state.history.at(-1);
+    if (finalHistoryEntry) {
+      finalHistoryEntry.winner = winner;
+    }
+
     game.completedAt = new Date().toISOString();
     game.turnStartedAt = null;
     game.completionReason = reason;
