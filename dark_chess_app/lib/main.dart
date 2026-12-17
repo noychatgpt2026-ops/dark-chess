@@ -1048,10 +1048,12 @@ class _ChessHomePageState extends State<ChessHomePage>
           backgroundColor: const Color(0xFF171F29),
           title: const Text('Чат партии'),
           content: SizedBox(
-            width: (MediaQuery.of(context).size.width - 64)
-                .clamp(240.0, 420.0)
+            width: (MediaQuery.sizeOf(context).width - 64)
+                .clamp(0.0, 420.0)
                 .toDouble(),
-            height: 360,
+            height: (MediaQuery.sizeOf(context).height * 0.55)
+                .clamp(180.0, 360.0)
+                .toDouble(),
             child: Column(
               children: [
                 Expanded(
@@ -1198,10 +1200,12 @@ class _ChessHomePageState extends State<ChessHomePage>
             backgroundColor: const Color(0xFF171F29),
             title: const Text('Общий чат'),
             content: SizedBox(
-              width: (MediaQuery.of(context).size.width - 64)
-                  .clamp(240.0, 420.0)
+              width: (MediaQuery.sizeOf(context).width - 64)
+                  .clamp(0.0, 420.0)
                   .toDouble(),
-              height: 360,
+              height: (MediaQuery.sizeOf(context).height * 0.55)
+                  .clamp(180.0, 360.0)
+                  .toDouble(),
               child: Column(
                 children: [
                   Expanded(
@@ -2587,8 +2591,12 @@ if (publicProfileUserId != currentUserId)
               ],
             ),
             content: SizedBox(
-              width: 460,
-              height: 480,
+              width: (MediaQuery.sizeOf(dialogContext).width - 64)
+                  .clamp(0.0, 460.0)
+                  .toDouble(),
+              height: (MediaQuery.sizeOf(dialogContext).height * 0.55)
+                  .clamp(120.0, 480.0)
+                  .toDouble(),
               child: Column(
                 children: [
                   const TabBar(
@@ -3331,7 +3339,12 @@ void showInvitationDialog() {
                 ],
               ),
               content: SizedBox(
-                width: 420,
+                width: (MediaQuery.sizeOf(context).width - 64)
+                    .clamp(0.0, 420.0)
+                    .toDouble(),
+                height: (MediaQuery.sizeOf(context).height * 0.55)
+                    .clamp(180.0, 420.0)
+                    .toDouble(),
                 child: isLoadingOnlinePlayers && onlinePlayers.isEmpty
                     ? const Center(
                         child: CircularProgressIndicator(),
@@ -4519,9 +4532,11 @@ void showInvitationDialog() {
             ),
           ),
           const SizedBox(height: 12),
-          Row(
-            mainAxisAlignment: MainAxisAlignment.center,
-            children: [
+          SingleChildScrollView(
+            scrollDirection: Axis.horizontal,
+            child: Row(
+              mainAxisAlignment: MainAxisAlignment.center,
+              children: [
               IconButton(
                 tooltip: 'В начало',
                 onPressed: canGoBack ? goToStart : null,
@@ -4561,7 +4576,8 @@ void showInvitationDialog() {
                 onPressed: canGoForward ? goToLive : null,
                 icon: const Icon(Icons.last_page),
               ),
-            ],
+              ],
+            ),
           ),
           const SizedBox(height: 6),
           Text(
@@ -5611,6 +5627,7 @@ void showInvitationDialog() {
 
   @override
   Widget build(BuildContext context) {
+    final isCompactWidth = MediaQuery.sizeOf(context).width < 380;
     final isLobbyVisible = isAuthenticated &&
         !showLeaderboardPage &&
         !showHistoryPage &&
@@ -5640,12 +5657,16 @@ void showInvitationDialog() {
               color: Color(0xFF55C6A9),
             ),
             SizedBox(width: 10),
-            Text(
-              'ШАХМАТЫ ВТЕМНУЮ',
-              style: TextStyle(
-                fontSize: 16,
-                fontWeight: FontWeight.bold,
-                letterSpacing: 1.2,
+            Flexible(
+              child: Text(
+                'ШАХМАТЫ ВТЕМНУЮ',
+                maxLines: 1,
+                overflow: TextOverflow.ellipsis,
+                style: TextStyle(
+                  fontSize: 16,
+                  fontWeight: FontWeight.bold,
+                  letterSpacing: 1.2,
+                ),
               ),
             ),
           ],
@@ -5664,7 +5685,9 @@ void showInvitationDialog() {
               padding: const EdgeInsets.only(right: 2),
               child: Center(
                 child: ConstrainedBox(
-                  constraints: const BoxConstraints(maxWidth: 130),
+                  constraints: BoxConstraints(
+                     maxWidth: isCompactWidth ? 64 : 130,
+                   ),
                   child: Text(
                     currentUserNickname!,
                     maxLines: 1,
@@ -5692,8 +5715,11 @@ void showInvitationDialog() {
       body: SafeArea(
         child: LayoutBuilder(
           builder: (context, constraints) {
-            final availableWidth = constraints.maxWidth - 24;
-            final boardSize = availableWidth.clamp(250.0, 620.0);
+            final availableWidth =
+                (constraints.maxWidth - 24).clamp(0.0, 620.0).toDouble();
+            // Не задаём минимальные 250 px: на узких экранах это
+            // расширяло содержимое за пределы доступной ширины.
+            final boardSize = availableWidth;
 
             return SingleChildScrollView(
               padding: const EdgeInsets.all(12),
