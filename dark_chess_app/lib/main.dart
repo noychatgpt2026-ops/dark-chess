@@ -263,6 +263,13 @@ class _ChessHomePageState extends State<ChessHomePage>
     itemBuilder: (context, index) => boardCellWidgets[index],
   );
 
+  int? boardPremoveFromRow;
+  int? boardPremoveFromCol;
+  int? boardPremoveToRow;
+  int? boardPremoveToCol;
+  int? boardAnimationToRow;
+  int? boardAnimationToCol;
+
   String shownTurn = 'white';
   String? shownWinner;
 
@@ -428,6 +435,8 @@ class _ChessHomePageState extends State<ChessHomePage>
       isReviewing = !widget.testInteractiveBoard;
       historyLength = historyEntries.length;
     }
+
+    refreshBoardCells();
 
     moveHintController = AnimationController(
       vsync: this,
@@ -4162,24 +4171,33 @@ void showInvitationDialog() {
   }
 
   void refreshBoardCells() {
+    final planned = plannedPremove;
+    final rawFrom = planned?['from'];
+    final rawTo = planned?['to'];
+    final from = rawFrom is Map ? rawFrom : null;
+    final to = rawTo is Map ? rawTo : null;
+
+    boardPremoveFromRow = (from?['row'] as num?)?.toInt();
+    boardPremoveFromCol = (from?['col'] as num?)?.toInt();
+    boardPremoveToRow = (to?['row'] as num?)?.toInt();
+    boardPremoveToCol = (to?['col'] as num?)?.toInt();
+
+    final animation = moveAnimation;
+    boardAnimationToRow = (animation?['toRow'] as num?)?.toInt();
+    boardAnimationToCol = (animation?['toCol'] as num?)?.toInt();
+
     for (final revision in boardCellRevisions) {
       revision.value++;
     }
   }
 
   Widget buildSquare(int row, int col) {
-    final planned = plannedPremove;
-    final rawPremoveFrom = planned?['from'];
-    final rawPremoveTo = planned?['to'];
-    final premoveFrom = rawPremoveFrom is Map ? rawPremoveFrom : null;
-    final premoveTo = rawPremoveTo is Map ? rawPremoveTo : null;
-    final premoveFromRow = (premoveFrom?['row'] as num?)?.toInt();
-    final premoveFromCol = (premoveFrom?['col'] as num?)?.toInt();
-    final premoveToRow = (premoveTo?['row'] as num?)?.toInt();
-    final premoveToCol = (premoveTo?['col'] as num?)?.toInt();
-    final animation = moveAnimation;
-    final animationToRow = (animation?['toRow'] as num?)?.toInt();
-    final animationToCol = (animation?['toCol'] as num?)?.toInt();
+    final premoveFromRow = boardPremoveFromRow;
+    final premoveFromCol = boardPremoveFromCol;
+    final premoveToRow = boardPremoveToRow;
+    final premoveToCol = boardPremoveToCol;
+    final animationToRow = boardAnimationToRow;
+    final animationToCol = boardAnimationToCol;
 
     final isLight = (row + col) % 2 == 0;
     final isVisible = visible[row][col];
