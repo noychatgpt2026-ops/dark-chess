@@ -13,6 +13,9 @@ external void _markYandexGameReady();
 @JS('window.darkChessYandexAds.showInterstitial')
 external JSPromise<JSBoolean> _showYandexInterstitial();
 
+@JS('window.darkChessYandexAds.showRewardedAd')
+external JSPromise<JSBoolean> _showYandexRewardedAd();
+
 @JS('window.darkChessYandexAds.setBannerVisible')
 external JSPromise<JSBoolean> _setYandexBannerVisible(JSBoolean visible);
 
@@ -61,6 +64,16 @@ class YandexGamesAdService implements AdService {
   Future<void> showInterstitial({required AdPlacement placement}) async {
     if (!_initialized || placement != AdPlacement.afterGameInterstitial) return;
     await _showYandexInterstitial().toDart;
+  }
+
+  @override
+  Future<bool> showRewardedAd() async {
+    if (!_initialized) return false;
+    try {
+      return (await _showYandexRewardedAd().toDart).toDart;
+    } catch (_) {
+      return false;
+    }
   }
 
   @override
