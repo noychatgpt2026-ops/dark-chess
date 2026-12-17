@@ -4791,14 +4791,19 @@ void showInvitationDialog() {
       );
     }
 
-    return Column(
-      crossAxisAlignment: CrossAxisAlignment.stretch,
-      children: [
-        buildActiveGamesSection('ВАШ ХОД', myTurnGames),
-        if (myTurnGames.isNotEmpty && opponentTurnGames.isNotEmpty)
-          const SizedBox(height: 10),
-        buildActiveGamesSection('ХОД ПРОТИВНИКА', opponentTurnGames),
-      ],
+    // Фиксируем ту же ширину, что у остальных блоков лобби.
+    // Без SizedBox Column растягивался до ширины внешнего ConstrainedBox.
+    return SizedBox(
+      width: width,
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          buildActiveGamesSection('ВАШ ХОД', myTurnGames),
+          if (myTurnGames.isNotEmpty && opponentTurnGames.isNotEmpty)
+            const SizedBox(height: 10),
+          buildActiveGamesSection('ХОД ПРОТИВНИКА', opponentTurnGames),
+        ],
+      ),
     );
   }
 
