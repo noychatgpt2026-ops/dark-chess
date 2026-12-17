@@ -333,7 +333,8 @@ export function getManagedGameClock(
 export async function advanceManagedGameClock(
   gameId: string,
   moverColor: Color,
-  now = Date.now()
+  moveReceivedAt = Date.now(),
+  nextTurnStartedAt = moveReceivedAt
 ): Promise<ManagedGame | null> {
   return withMutationLock(async () => {
     const game = games.get(gameId);
@@ -343,9 +344,9 @@ export async function advanceManagedGameClock(
 
     const started = game.turnStartedAt
       ? Date.parse(game.turnStartedAt)
-      : now;
+      : moveReceivedAt;
     const elapsed = Number.isFinite(started)
-      ? Math.max(0, now - started)
+      ? Math.max(0, moveReceivedAt - started)
       : 0;
 
     if (game.mode === "correspondence") {
@@ -375,7 +376,7 @@ export async function advanceManagedGameClock(
     // Время последнего хода всё равно должно быть списано.
     game.turnStartedAt = game.state.winner
       ? null
-      : new Date(now).toISOString();
+      : new Date(nextTurnStartedAt).toISOString();
     await persistGames();
     return game;
   });
