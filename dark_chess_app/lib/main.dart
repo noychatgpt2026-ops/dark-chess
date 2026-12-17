@@ -1819,10 +1819,15 @@ class _ChessHomePageState extends State<ChessHomePage>
               (row) => List<dynamic>.from(rawBoard[row] as List),
             );
 
-            liveVisible = List.generate(
-              8,
-              (row) => List<bool>.from(rawVisible[row] as List),
-            );
+            // После завершения партии туман снимается для обоих игроков.
+            // Серверная/историческая матрица видимости может содержать
+            // старые скрытые клетки, поэтому здесь раскрываем всю доску.
+            liveVisible = gameCompleted
+                ? List.generate(8, (_) => List<bool>.filled(8, true))
+                : List.generate(
+                    8,
+                    (row) => List<bool>.from(rawVisible[row] as List),
+                  );
             castlingMoves = rawCastlingMoves is List
                 ? rawCastlingMoves.map((move) => move.toString()).toSet()
                 : <String>{};
@@ -2339,7 +2344,11 @@ class _ChessHomePageState extends State<ChessHomePage>
 
     // Матрицы уже подготовлены при получении истории и дальше не меняются.
     board = entry['board'] as List<List<dynamic>>;
-    visible = entry['visible'] as List<List<bool>>;
+    // Финальная позиция завершённой партии всегда показывается без тумана.
+    // При просмотре предыдущих ходов сохраняем историческую видимость.
+    visible = gameCompleted && safePly == historyEntries.length - 1
+        ? List.generate(8, (_) => List<bool>.filled(8, true))
+        : entry['visible'] as List<List<bool>>;
 
     shownTurn = entry['currentTurn']?.toString() ?? 'white';
     shownWinner = entry['winner']?.toString();
