@@ -440,6 +440,12 @@ export async function expireManagedGameIfNeeded(
       game.state.winner = "white";
     }
 
+    // Флаг по времени тоже завершает партию вне обычного хода.
+    const finalHistoryEntry = game.state.history.at(-1);
+    if (finalHistoryEntry) {
+      finalHistoryEntry.winner = game.state.winner;
+    }
+
     game.turnStartedAt = null;
     game.completedAt = new Date(now).toISOString();
     game.completionReason = "timeout";
