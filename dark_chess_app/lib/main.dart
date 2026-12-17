@@ -164,6 +164,7 @@ class _ChessHomePageState extends State<ChessHomePage>
   // Список партий пользователя, полученный от сервера.
   List<Map<String, dynamic>> myGames = [];
   List<Map<String, dynamic>> allGames = [];
+  int activeGameCount = 0;
   String gamesTableTab = 'my';
 
   // ID партии, которую пользователь сейчас просматривает.
@@ -1607,6 +1608,8 @@ class _ChessHomePageState extends State<ChessHomePage>
                 ? receivedAll.whereType<Map>()
                     .map((item) => Map<String, dynamic>.from(item)).toList()
                 : [];
+            activeGameCount =
+                (message['activeGameCount'] as num?)?.toInt() ?? 0;
             gameChatUnreadByGame
               ..clear()
               ..addEntries(myGames.map((game) {
@@ -1627,6 +1630,8 @@ class _ChessHomePageState extends State<ChessHomePage>
           .map((item) => Map<String, dynamic>.from(item))
           .toList()
       : [];
+  activeGameCount =
+      (message['activeGameCount'] as num?)?.toInt() ?? activeGameCount;
 
   // Обновляем обе таблицы после серверных изменений партий.
   sendMessage({'type': 'get_game_tables'});
@@ -3059,26 +3064,96 @@ class _ChessHomePageState extends State<ChessHomePage>
     );
   }
 
-  void respondToIncomingInvitation(
+  Future<bool> ensureGameCreationAllowed() async {
+    if (activeGameCount < 3) return true;
+    if (!mounted) return false;
+
+    final shouldWatchAd = await showDialog<bool>(
+      context: context,
+      builder: (dialogContext) => AlertDialog(
+        backgroundColor: const Color(0xFF1B242E),
+        title: const Text('Ещё одна партия'),
+        content: const Text(
+          'У вас уже 3 активные партии. Чтобы добавить следующую, '
+          'посмотрите короткую рекламу.',
+        ),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.pop(dialogContext, false),
+            child: const Text('Не сейчас'),
+          ),
+          ElevatedButton(
+            onPressed: () => Navigator.pop(dialogContext, true),
+            style: ElevatedButton.styleFrom(
+              backgroundColor: const Color(0xFF285D52),
+              foregroundColor: Colors.white,
+            ),
+            child: const Text('Посмотреть'),
+          ),
+        ],
+      ),
+    );
+
+    if (!mounted || shouldWatchAd != true) return false;
+
+    if (!adService.isEnabled) {
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(
+          content: Text('Реклама сейчас недоступна. Попробуйте позже.'),
+        ),
+      );
+      return false;
+    }
+
+    bool rewarded = false;
+    try {
+      rewarded = await adService.showRewardedAd();
+    } catch (_) {
+      rewarded = false;
+    }
+
+    if (!mounted) return false;
+
+    if (!rewarded) {
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(
+          content: Text(
+            'Реклама не была просмотрена до конца. Новая игра не создана.',
+          ),
+        ),
+      );
+      return false;
+    }
+
+    return true;
+  }
+
+  Future<void> respondToIncomingInvitation(
     Map<String, dynamic> invitation,
     bool accept,
-  ) {
+  ) async {
     final invitationId = invitation['id']?.toString();
     if (invitationId == null || invitationId.isEmpty) return;
+
+    if (accept && !await ensureGameCreationAllowed()) return;
 
     sendMessage({
       'type': 'respond_invitation',
       'invitationId': invitationId,
       'accept': accept,
+      'adRewarded': accept && activeGameCount >= 3,
     });
   }
 
-  void joinOpenRequest(Map<String, dynamic> request) {
+  Future<void> joinOpenRequest(Map<String, dynamic> request) async {
     final requestId = request['id']?.toString();
     if (requestId == null || requestId.isEmpty) return;
+    if (!await ensureGameCreationAllowed()) return;
+
     sendMessage({
       'type': 'join_public_request',
       'requestId': requestId,
+      'adRewarded': activeGameCount >= 3,
     });
   }
 
@@ -3222,13 +3297,17 @@ class _ChessHomePageState extends State<ChessHomePage>
                   ),
                 ),
                 ElevatedButton.icon(
-                  onPressed: () {
+                  onPressed: () async {
+                    if (!await ensureGameCreationAllowed()) return;
                     sendMessage({
                       'type': 'create_public_request',
                       'mode': selectedMode,
                       'duration': selectedDuration,
+                      'adRewarded': activeGameCount >= 3,
                     });
-                    Navigator.pop(dialogContext);
+                    if (dialogContext.mounted) {
+                      Navigator.pop(dialogContext);
+                    }
                   },
                   icon: const Icon(Icons.add, size: 32),
                   label: const Text('Создать'),
@@ -3527,14 +3606,18 @@ void showInvitationDialog() {
                 child: const Text('Отмена'),
               ),
               ElevatedButton(
-                onPressed: () {
+                onPressed: () async {
+                  if (!await ensureGameCreationAllowed()) return;
                   sendMessage({
                     'type': 'create_invitation',
                     'userId': publicProfileUserId,
                     'mode': selectedMode,
                     'duration': selectedDuration,
+                    'adRewarded': activeGameCount >= 3,
                   });
-                  Navigator.pop(dialogContext);
+                  if (dialogContext.mounted) {
+                    Navigator.pop(dialogContext);
+                  }
                 },
                 child: const Text('Отправить'),
               ),
@@ -5520,12 +5603,14 @@ void showInvitationDialog() {
       );
 
       if (!mounted || accepted != true) return;
+      if (!await ensureGameCreationAllowed()) return;
 
       sendMessage({
         'type': 'create_invitation',
         'userId': opponentUserId,
         'mode': mode,
         'duration': duration,
+        'adRewarded': activeGameCount >= 3,
       });
     } finally {
       if (offerId != null && offerId.isNotEmpty) {
