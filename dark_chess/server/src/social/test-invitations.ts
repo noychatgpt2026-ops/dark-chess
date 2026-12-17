@@ -21,7 +21,7 @@ async function run(): Promise<void> {
   const directory = await mkdtemp(join(tmpdir(), "dark-chess-invitations-"));
 
   try {
-    process.env.DARK_CHESS_DATA_DIR = directory;
+    process.env.DARK_CHESS_DATA_DIR = join(directory, "data");
     const invitations = await import("./invitations");
 
     const invitation = await invitations.createInvitation(
