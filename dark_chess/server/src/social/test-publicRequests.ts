@@ -57,6 +57,21 @@ async function run(): Promise<void> {
       "Автор видит собственную действующую заявку"
     );
 
+    const requestSnapshot = await requests.getPublicRequestLists([
+      "request-owner",
+      "request-visitor"
+    ]);
+    assert(
+      requestSnapshot.get("request-owner")?.requests.length === 1 &&
+        requestSnapshot.get("request-owner")?.myRequests.length === 1,
+      "Общий снимок разделяет чужие и собственные заявки автора"
+    );
+    assert(
+      requestSnapshot.get("request-visitor")?.requests.length === 2 &&
+        requestSnapshot.get("request-visitor")?.myRequests.length === 0,
+      "Общий снимок показывает посетителю все чужие заявки"
+    );
+
     const file = join(directory, "data", "publicRequests.json");
     const saved = JSON.parse(await readFile(file, "utf8")) as any[];
     saved[0].expiresAt = new Date(Date.now() - 1).toISOString();
