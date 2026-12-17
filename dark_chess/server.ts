@@ -559,9 +559,15 @@ async function sendGameTables(socket: WebSocket, accountId: string) {
     };
   };
 
-  const managedRows = managedGames.map(game => toRow(game, false, false));
+  // Архивная запись является источником истины для завершённой партии.
+  // Если тот же gameId ещё присутствует в менеджере активных партий
+  // (например, из-за устаревшего снимка состояния), не показываем её
+  // повторно как незавершённую.
+  const archivedIds = new Set(archivedGames.map(game => game.id));
+  const managedRows = managedGames
+    .filter(game => !archivedIds.has(game.id))
+    .map(game => toRow(game, false, false));
   const archivedRows = archivedGames
-    .filter(game => !managedGames.some(active => active.id === game.id))
     .map(game => toRow(game, true, true));
   const allGames = [...managedRows, ...archivedRows]
     .sort((a, b) => Date.parse(b.createdAt ?? "") - Date.parse(a.createdAt ?? ""));
