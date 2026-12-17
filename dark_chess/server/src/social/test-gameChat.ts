@@ -8,11 +8,11 @@ function assert(condition: boolean, message: string): void {
 }
 
 async function run(): Promise<void> {
-  const originalDirectory = process.cwd();
+  const originalDataDirectory = process.env.DARK_CHESS_DATA_DIR;
   const directory = await mkdtemp(join(tmpdir(), "dark-chess-chat-"));
 
   try {
-    process.chdir(directory);
+    process.env.DARK_CHESS_DATA_DIR = directory;
     const chat = await import("./gameChat");
 
     const first = await chat.appendGameChatMessage(
@@ -156,7 +156,11 @@ async function run(): Promise<void> {
 
     console.log("\\nВсе тесты хранения, счётчика и удаления чата пройдены.");
   } finally {
-    process.chdir(originalDirectory);
+    if (originalDataDirectory === undefined) {
+      delete process.env.DARK_CHESS_DATA_DIR;
+    } else {
+      process.env.DARK_CHESS_DATA_DIR = originalDataDirectory;
+    }
     await rm(directory, { recursive: true, force: true });
   }
 }
