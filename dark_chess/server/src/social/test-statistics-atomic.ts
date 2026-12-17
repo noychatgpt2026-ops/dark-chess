@@ -75,7 +75,7 @@ async function run(): Promise<void> {
     assert(blackWin.whiteChange === -16 && blackWin.blackChange === 16 &&
       blackWinnerStats.correspondence.wins === 1 &&
       whiteLoserStats.correspondence.losses === 1,
-      "Победа чёрных корректно меняет рейтинг и статистику обоих игроков");
+      `Победа чёрных корректно меняет рейтинг и статистику обоих игроков: ${JSON.stringify({ blackWin, blackWinnerStats, whiteLoserStats })}`);
     assert(blackWinnerStats.blitz.rating === 1200 &&
       blackWinnerStats.blitz.played === 0,
       "Результат заочной партии не затрагивает рейтинг блица");
