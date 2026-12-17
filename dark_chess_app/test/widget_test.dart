@@ -853,6 +853,17 @@ void main() {
 
     expect(tester.takeException(), isNull);
 
+    await tester.tap(find.text('Общий чат'));
+    await tester.pump();
+    await tester.pump(const Duration(milliseconds: 300));
+
+    expect(find.text('Сообщений пока нет.'), findsOneWidget);
+    expect(tester.takeException(), isNull);
+
+    await tester.tap(find.text('Закрыть'));
+    await tester.pump(const Duration(milliseconds: 300));
+    expect(tester.takeException(), isNull);
+
     await tester.pumpWidget(
       const DarkChessApp(
         enableServerConnection: false,
