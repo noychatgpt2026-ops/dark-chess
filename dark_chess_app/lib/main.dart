@@ -1692,7 +1692,6 @@ class _ChessHomePageState extends State<ChessHomePage>
             final previousHistoryLength = historyLength;
             final previousDrawOfferBy = drawOfferBy;
             final wasGameActive = gameIsActive;
-            final previousBoard = copyBoard(liveBoard);
             final hadOptimisticMove = movePending;
             final incomingGameId = message['gameId']?.toString();
 
@@ -1710,6 +1709,11 @@ class _ChessHomePageState extends State<ChessHomePage>
             }
 
             if (incomingGameId != currentGameId) break;
+
+            // liveBoard не изменяется до присваивания nextBoard ниже.
+            // Поэтому для сравнения и анимации достаточно ссылки на текущую
+            // доску — копировать все 64 клетки при каждом сообщении не нужно.
+            final previousBoard = liveBoard;
 
             if (previousGameId != incomingGameId) {
               plannedPremove = null;
