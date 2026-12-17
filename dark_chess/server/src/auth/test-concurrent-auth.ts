@@ -283,7 +283,6 @@ async function runTest(): Promise<void> {
 
     console.log("\nВсе тесты одновременной авторизации пройдены.");
   } finally {
-    process.chdir(originalCwd);
 
     for (const socket of [firstSocket, secondSocket]) {
       if (socket && socket.readyState === WebSocket.OPEN) {
