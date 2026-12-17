@@ -836,7 +836,7 @@ void main() {
   });
 
 
-  testWidgets('keeps lobby and game board within a narrow mobile viewport',
+  testWidgets('keeps lobby and chat dialog within a narrow mobile viewport',
       (WidgetTester tester) async {
     tester.view.physicalSize = const Size(320, 640);
     tester.view.devicePixelRatio = 1;
@@ -864,6 +864,17 @@ void main() {
     await tester.pump(const Duration(milliseconds: 300));
     expect(tester.takeException(), isNull);
 
+    await tester.pumpWidget(const SizedBox.shrink());
+    await tester.pump();
+  });
+
+  testWidgets('keeps the chessboard within a narrow mobile viewport for both colors',
+      (WidgetTester tester) async {
+    tester.view.physicalSize = const Size(320, 640);
+    tester.view.devicePixelRatio = 1;
+    addTearDown(tester.view.resetPhysicalSize);
+    addTearDown(tester.view.resetDevicePixelRatio);
+
     await tester.pumpWidget(
       const DarkChessApp(
         enableServerConnection: false,
@@ -875,16 +886,16 @@ void main() {
     );
     await tester.pump();
 
-    expect(find.byKey(const ValueKey('board-square-0-4')), findsOneWidget);
-    expect(find.byKey(const ValueKey('board-square-7-4')), findsOneWidget);
+    final blackKing = find.byKey(const ValueKey('board-square-0-4'));
+    final whiteKing = find.byKey(const ValueKey('board-square-7-4'));
+    expect(blackKing, findsOneWidget);
+    expect(whiteKing, findsOneWidget);
 
-    final boardRect = tester.getRect(
-      find.byKey(const ValueKey('board-square-0-4')),
-    );
+    final boardRect = tester.getRect(blackKing);
     expect(boardRect.left, greaterThanOrEqualTo(0));
     expect(boardRect.right, lessThanOrEqualTo(320));
-    expect(tester.getCenter(find.byKey(const ValueKey('board-square-0-4'))).dy,
-        greaterThan(tester.getCenter(find.byKey(const ValueKey('board-square-7-4'))).dy));
+    expect(tester.getCenter(blackKing).dy,
+        greaterThan(tester.getCenter(whiteKing).dy));
     expect(tester.takeException(), isNull);
 
     await tester.pumpWidget(
@@ -898,8 +909,12 @@ void main() {
     );
     await tester.pump();
 
-    expect(tester.getCenter(find.byKey(const ValueKey('board-square-7-4'))).dy,
-        greaterThan(tester.getCenter(find.byKey(const ValueKey('board-square-0-4'))).dy));
+    expect(
+      tester.getCenter(find.byKey(const ValueKey('board-square-7-4'))).dy,
+      greaterThan(
+        tester.getCenter(find.byKey(const ValueKey('board-square-0-4'))).dy,
+      ),
+    );
     expect(tester.takeException(), isNull);
 
     await tester.pumpWidget(const SizedBox.shrink());
