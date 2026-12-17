@@ -5279,11 +5279,35 @@ void showInvitationDialog() {
         ),
         const SizedBox(height: 8),
         SegmentedButton<String>(
-          segments: const [
-            ButtonSegment(value: 'my', label: Text('Мои')),
-            ButtonSegment(value: 'all', label: Text('Все')),
+          segments: [
+            ButtonSegment(
+              value: 'my',
+              label: Row(
+                mainAxisSize: MainAxisSize.min,
+                children: const [
+                  Icon(Icons.person, size: 23),
+                  SizedBox(width: 8),
+                  Text('Мои'),
+                ],
+              ),
+            ),
+            ButtonSegment(
+              value: 'all',
+              label: Row(
+                mainAxisSize: MainAxisSize.min,
+                children: const [
+                  Icon(Icons.groups, size: 23),
+                  SizedBox(width: 8),
+                  Text('Все'),
+                ],
+              ),
+            ),
           ],
           selected: {gamesTableTab},
+          showSelectedIcon: false,
+          style: const ButtonStyle(
+            minimumSize: WidgetStatePropertyAll<Size>(Size.fromHeight(64)),
+          ),
           onSelectionChanged: (selection) {
             setState(() => gamesTableTab = selection.first);
             if (gamesTableTab == 'all' && allGames.isEmpty) requestMyGames();
