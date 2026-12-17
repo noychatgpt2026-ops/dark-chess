@@ -5688,7 +5688,7 @@ void showInvitationDialog() {
               child: Center(
                 child: ConstrainedBox(
                   constraints: BoxConstraints(
-                    maxWidth: isCompactWidth ? 64 : 130,
+                    maxWidth: isCompactWidth ? 52 : 130,
                    ),
                   child: Text(
                     currentUserNickname!,
