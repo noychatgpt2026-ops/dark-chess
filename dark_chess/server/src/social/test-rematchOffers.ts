@@ -14,7 +14,7 @@ async function runTests(): Promise<void> {
   const testDirectory = await mkdtemp(join(tmpdir(), "dark-chess-rematch-"));
 
   try {
-    process.env.DARK_CHESS_DATA_DIR = testDirectory;
+    process.env.DARK_CHESS_DATA_DIR = join(testDirectory, "data");
     const {
       ensureRematchOffer,
       getPendingRematchOffers,
