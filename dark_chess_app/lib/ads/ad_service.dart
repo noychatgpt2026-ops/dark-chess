@@ -43,6 +43,9 @@ class NoAdsService implements AdService {
   Future<void> initialize() async {}
 
   @override
+  Future<void> markReady() async {}
+
+  @override
   Widget buildBanner({required AdPlacement placement}) {
     return const SizedBox.shrink();
   }
