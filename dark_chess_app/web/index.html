@@ -61,6 +61,7 @@
       const isYandexHost = host.includes('yandex.');
       let ysdk = null;
       let sdkLoading = null;
+      let gameplayActive = false;
 
       function loadSdk() {
         if (window.YaGames) return Promise.resolve();
@@ -119,6 +120,46 @@
           });
         },
 
+        async showRewardedAd() {
+          if (!ysdk || !ysdk.adv) return false;
+
+          const shouldResumeGameplay = gameplayActive;
+          gameplayActive = false;
+          if (ysdk.features && ysdk.features.GameplayAPI &&
+              ysdk.features.GameplayAPI.stop) {
+            ysdk.features.GameplayAPI.stop();
+          }
+
+          return new Promise((resolve) => {
+            let rewarded = false;
+            let finished = false;
+            const finish = () => {
+              if (finished) return;
+              finished = true;
+
+              if (shouldResumeGameplay && ysdk.features &&
+                  ysdk.features.GameplayAPI &&
+                  typeof ysdk.features.GameplayAPI.start === 'function') {
+                ysdk.features.GameplayAPI.start();
+                gameplayActive = true;
+              }
+              resolve(rewarded);
+            };
+
+            try {
+              ysdk.adv.showRewardedVideo({
+                callbacks: {
+                  onRewarded: () => { rewarded = true; },
+                  onClose: finish,
+                  onError: finish
+                }
+              });
+            } catch (_) {
+              finish();
+            }
+          });
+        },
+
         async setBannerVisible(visible) {
           if (!ysdk || !ysdk.adv) return false;
           const method = visible ? ysdk.adv.showBannerAdv : ysdk.adv.hideBannerAdv;
@@ -128,6 +169,7 @@
         },
 
         setGameplayActive(active) {
+          gameplayActive = !!active;
           if (!ysdk || !ysdk.features || !ysdk.features.GameplayAPI) return;
           const api = ysdk.features.GameplayAPI;
           if (active && typeof api.start === 'function') api.start();
