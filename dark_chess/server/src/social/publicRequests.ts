@@ -143,6 +143,41 @@ export async function getMyPublicRequests(
     );
 }
 
+/**
+ * Builds all online users' public-request lists from one disk snapshot.
+ * This avoids loading the same JSON file twice for every connected user.
+ */
+export async function getPublicRequestLists(
+  userIds: string[]
+): Promise<Map<string, { requests: PublicRequest[]; myRequests: PublicRequest[] }>> {
+  const requests = await loadRequests();
+  const now = Date.now();
+  const activeRequests = requests
+    .filter(request =>
+      request.status === "open" &&
+      requestExpiresAt(request) > now
+    )
+    .map(request => ({
+      ...request,
+      expiresAt: new Date(requestExpiresAt(request)).toISOString()
+    }))
+    .sort((a, b) => b.createdAt.localeCompare(a.createdAt));
+
+  const result = new Map<
+    string,
+    { requests: PublicRequest[]; myRequests: PublicRequest[] }
+  >();
+
+  for (const userId of userIds) {
+    result.set(userId, {
+      requests: activeRequests.filter(request => request.fromUserId !== userId),
+      myRequests: activeRequests.filter(request => request.fromUserId === userId)
+    });
+  }
+
+  return result;
+}
+
 export async function joinPublicRequest(
   requestId: string,
   userId: string
