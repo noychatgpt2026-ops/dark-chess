@@ -253,7 +253,8 @@ async function run(): Promise<void> {
     const archivedRow = tables.myGames.find((game: Message) => game.gameId === gameId);
     assert(archivedRow?.status === "Завершена" && archivedRow?.result === "0–1" &&
       archivedRow?.isArchived === false,
-      "Завершённая партия присутствует в личной истории с правильным результатом");
+      "Завершённая партия присутствует в личной истории с правильным результатом. " +
+      `Получена запись: ${JSON.stringify(archivedRow ?? null)}`);
 
     white.send({ type: "select_game", gameId });
     const replayState = await white.waitFor(
