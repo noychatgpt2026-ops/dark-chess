@@ -41,17 +41,22 @@ async function run(): Promise<void> {
     assert(whiteAfter.blitz.played === 1 && blackAfter.blitz.played === 1,
       "Статистика обеих сторон обновляется вместе");
 
-    const repeated = await statistics.recordHeadToHeadResult(
-      "white-player", "black-player", "atomic-game-1", "blitz", "white"
+    const repeatedResults = await Promise.all(
+      Array.from({ length: 5 }, () =>
+        statistics.recordHeadToHeadResult(
+          "white-player", "black-player", "atomic-game-1", "blitz", "white"
+        )
+      )
     );
     const [whiteRepeated, blackRepeated] = await Promise.all([
       statistics.getStatistics("white-player"),
       statistics.getStatistics("black-player")
     ]);
 
-    assert(repeated.whiteChange === 16 && repeated.blackChange === -16 &&
-      whiteRepeated.blitz.played === 1 && blackRepeated.blitz.played === 1,
-      "Повторная финализация не начисляет рейтинг и статистику повторно");
+    assert(repeatedResults.every(result =>
+      result.whiteChange === 16 && result.blackChange === -16
+    ) && whiteRepeated.blitz.played === 1 && blackRepeated.blitz.played === 1,
+      "Пять одновременных повторных финализаций не начисляют рейтинг и статистику повторно");
 
     const draw = await statistics.recordHeadToHeadResult(
       "draw-white", "draw-black", "atomic-game-draw", "correspondence", null
