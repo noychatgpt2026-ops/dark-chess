@@ -3972,6 +3972,7 @@ void showInvitationDialog() {
         selectedCol = col;
         highlightedSquares = getServerPossibleMoves(row, col);
         errorMessage = '';
+        refreshBoardCells();
       });
       return;
     }
