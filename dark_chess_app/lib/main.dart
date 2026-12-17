@@ -5629,7 +5629,7 @@ void showInvitationDialog() {
 
   @override
   Widget build(BuildContext context) {
-    final isCompactWidth = MediaQuery.sizeOf(context).width < 380;
+    final isCompactWidth = MediaQuery.sizeOf(context).width < 420;
     final isLobbyVisible = isAuthenticated &&
         !showLeaderboardPage &&
         !showHistoryPage &&
