@@ -1790,8 +1790,11 @@ class _ChessHomePageState extends State<ChessHomePage>
             liveBoard = nextBoard;
 
             if (!isReviewing) {
-              board = copyBoard(liveBoard);
-              visible = copyVisibility(liveVisible);
+              // liveBoard/liveVisible далее заменяются целиком, а не
+              // изменяются через board/visible. Можно безопасно использовать
+              // те же матрицы и не копировать 64 клетки при каждом обновлении.
+              board = liveBoard;
+              visible = liveVisible;
               shownTurn = currentTurn;
               shownWinner = winner;
               selectedPly = historyLength > 0 ? historyLength - 1 : 0;
@@ -2289,8 +2292,9 @@ class _ChessHomePageState extends State<ChessHomePage>
     setState(() {
       isReviewing = false;
       selectedPly = latestPly;
-      board = copyBoard(liveBoard);
-      visible = copyVisibility(liveVisible);
+      // Возвращаемся к подтверждённым матрицам без лишнего копирования.
+      board = liveBoard;
+      visible = liveVisible;
       shownTurn = currentTurn;
       shownWinner = winner;
       selectedRow = null;
