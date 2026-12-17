@@ -107,6 +107,7 @@ class _ChessHomePageState extends State<ChessHomePage>
   // Единая точка подключения рекламы; пока провайдеры не подключены,
   // NoAdsService не показывает рекламу и не занимает место в интерфейсе.
   final AdService adService = const NoAdsService();
+  final Set<String> interstitialShownGameIds = {};
 
   DateTime get currentTime => widget.testNow?.call() ?? DateTime.now();
 
@@ -328,6 +329,7 @@ class _ChessHomePageState extends State<ChessHomePage>
   @override
   void initState() {
     super.initState();
+    unawaited(initializeAdsSafely());
     isAuthenticated = widget.initiallyAuthenticated;
     authReady = widget.initiallyAuthenticated;
 
@@ -429,6 +431,29 @@ class _ChessHomePageState extends State<ChessHomePage>
         if (mounted) handleMessage(jsonEncode(initialMessage));
       });
     }
+  }
+
+  Future<void> initializeAdsSafely() async {
+    try {
+      await adService.initialize();
+    } catch (_) {
+      // Ошибка рекламы не должна мешать входу или игре.
+    }
+  }
+
+  void showAfterGameInterstitial(String gameId) {
+    if (!adService.isEnabled || !interstitialShownGameIds.add(gameId)) {
+      return;
+    }
+
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (!mounted) return;
+      adService
+          .showInterstitial(placement: AdPlacement.afterGameInterstitial)
+          .catchError((_) {
+            // Ошибка рекламы не должна влиять на завершённую партию.
+          });
+    });
   }
 
   int requestRemainingMs(Map<String, dynamic> request) {
@@ -1491,6 +1516,7 @@ class _ChessHomePageState extends State<ChessHomePage>
             final previousGameId = currentGameId;
             final previousHistoryLength = historyLength;
             final previousDrawOfferBy = drawOfferBy;
+            final wasGameActive = gameIsActive;
             final previousBoard = copyBoard(liveBoard);
             final hadOptimisticMove = movePending;
             final incomingGameId = message['gameId']?.toString();
@@ -1524,6 +1550,9 @@ class _ChessHomePageState extends State<ChessHomePage>
             winner = message['winner']?.toString();
             gameCompleted = message['completedAt'] != null;
             gameIsActive = message['isActive'] == true;
+            if (wasGameActive && gameCompleted) {
+              showAfterGameInterstitial(incomingGameId);
+            }
             currentGameReadOnly = message['readOnly'] == true;
             currentGameChatAllowed = message['chatAllowed'] == true;
             completionReason = message['completionReason']?.toString();
@@ -5511,6 +5540,14 @@ void showInvitationDialog() {
     );
   }
 
+  Future<void> disposeAdsSafely() async {
+    try {
+      await adService.dispose();
+    } catch (_) {
+      // Освобождение рекламного SDK не должно ломать закрытие экрана.
+    }
+  }
+
   @override
   void dispose() {
     isDisposing = true;
@@ -5527,6 +5564,7 @@ void showInvitationDialog() {
     gameChatScrollController.dispose();
     globalChatController.dispose();
     globalChatScrollController.dispose();
+    unawaited(disposeAdsSafely());
     subscription?.cancel();
     channel?.sink.close();
     super.dispose();
