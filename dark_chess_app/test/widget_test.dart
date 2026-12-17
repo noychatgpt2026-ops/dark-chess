@@ -865,10 +865,12 @@ void main() {
 
     final closeChatButton = find.byTooltip('Закрыть чат');
     expect(closeChatButton, findsOneWidget);
-    expect(
-      (tester.widget<IconButton>(closeChatButton).icon as Icon).size,
-      64,
+    final closeIcon = find.descendant(
+      of: closeChatButton,
+      matching: find.byIcon(Icons.close),
     );
+    expect(closeIcon, findsOneWidget);
+    expect(tester.widget<Icon>(closeIcon).size, 64);
 
     await tester.tap(closeChatButton);
     await tester.pump(const Duration(milliseconds: 300));
