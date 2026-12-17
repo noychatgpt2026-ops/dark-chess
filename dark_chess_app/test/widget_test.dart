@@ -835,4 +835,47 @@ void main() {
     await tester.pump();
   });
 
+
+  testWidgets('keeps lobby and game board within a narrow mobile viewport',
+      (WidgetTester tester) async {
+    tester.view.physicalSize = const Size(320, 640);
+    tester.view.devicePixelRatio = 1;
+    addTearDown(tester.view.resetPhysicalSize);
+    addTearDown(tester.view.resetDevicePixelRatio);
+
+    await tester.pumpWidget(
+      const DarkChessApp(
+        enableServerConnection: false,
+        initiallyAuthenticated: true,
+      ),
+    );
+    await tester.pump();
+
+    expect(tester.takeException(), isNull);
+
+    await tester.pumpWidget(
+      const DarkChessApp(
+        enableServerConnection: false,
+        initiallyAuthenticated: true,
+        showTestGameBoard: true,
+        testPlayerColor: 'black',
+        testInteractiveBoard: true,
+      ),
+    );
+    await tester.pump();
+
+    expect(find.byKey(const ValueKey('board-square-0-4')), findsOneWidget);
+    expect(find.byKey(const ValueKey('board-square-7-4')), findsOneWidget);
+
+    final boardRect = tester.getRect(
+      find.byKey(const ValueKey('board-square-0-4')),
+    );
+    expect(boardRect.left, greaterThanOrEqualTo(0));
+    expect(boardRect.right, lessThanOrEqualTo(320));
+    expect(tester.takeException(), isNull);
+
+    await tester.pumpWidget(const SizedBox.shrink());
+    await tester.pump();
+  });
+
 }
