@@ -5042,7 +5042,6 @@ void showInvitationDialog() {
                         : '—')
                 : '${game['whiteNickname'] ?? 'Игрок'} — '
                     '${game['blackNickname'] ?? 'Игрок'}';
-            final mode = game['mode'] == 'blitz' ? 'Блиц' : 'Заочная';
             final duration = gameDurationLabel(game['elapsedMs']);
             final result = game['result']?.toString() ?? '—';
             final winnerName = game['winnerNickname']?.toString() ?? '—';
