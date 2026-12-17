@@ -20,10 +20,7 @@ class YandexMobileAdsService implements AdService {
   static const bool _ageRestricted =
       bool.fromEnvironment('YANDEX_ADS_AGE_RESTRICTED');
 
-  // Personal-data targeting stays disabled unless the app later adds an
-  // explicit, region-aware consent flow.
-  static const bool _userConsent =
-      bool.fromEnvironment('YANDEX_ADS_USER_CONSENT', defaultValue: false);
+  // Personal-data targeting stays disabled until an explicit consent flow exists.
 
   bool _initialized = false;
   bool _fullscreenAdShowing = false;
@@ -63,9 +60,11 @@ class YandexMobileAdsService implements AdService {
     if (!_hasAnyAdUnit) return;
 
     try {
-      await YandexAds.setUserConsent(_userConsent);
+      await YandexAds.setUserConsent(false);
       await YandexAds.setLocationTracking(false);
-      await YandexAds.setAgeRestricted(_ageRestricted);
+      if (Platform.isAndroid) {
+        await YandexAds.setAgeRestricted(_ageRestricted);
+      }
       await YandexAds.initialize();
       _initialized = true;
     } catch (_) {
