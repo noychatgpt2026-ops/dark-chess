@@ -53,6 +53,85 @@
     For more details:
     * https://docs.flutter.dev/platform-integration/web/initialization
   -->
+  <script>
+    // The Yandex Games SDK is loaded only inside the Yandex Games platform.
+    // Local Flutter web runs therefore remain independent from the SDK.
+    (function () {
+      const host = window.location.hostname.toLowerCase();
+      const isYandexHost = /(^|\\.)yandex\\.(ru|com|net|kz|by|uz)$/.test(host);
+      let ysdk = null;
+      let sdkLoading = null;
+
+      function loadSdk() {
+        if (window.YaGames) return Promise.resolve();
+        if (!isYandexHost) return Promise.reject(new Error('Not running on Yandex Games'));
+        if (sdkLoading) return sdkLoading;
+
+        sdkLoading = new Promise((resolve, reject) => {
+          const script = document.createElement('script');
+          script.src = '/sdk.js';
+          script.async = true;
+          script.onload = resolve;
+          script.onerror = () => reject(new Error('Yandex Games SDK failed to load'));
+          document.head.appendChild(script);
+        });
+        return sdkLoading;
+      }
+
+      window.darkChessYandexAds = {
+        async initialize() {
+          await loadSdk();
+          if (!window.YaGames) throw new Error('YaGames is unavailable');
+          ysdk = await window.YaGames.init();
+          ysdk.features && ysdk.features.LoadingAPI &&
+            ysdk.features.LoadingAPI.ready &&
+            ysdk.features.LoadingAPI.ready();
+          return true;
+        },
+
+        async showInterstitial() {
+          if (!ysdk || !ysdk.adv) return false;
+          if (ysdk.features && ysdk.features.GameplayAPI &&
+              ysdk.features.GameplayAPI.stop) {
+            ysdk.features.GameplayAPI.stop();
+          }
+          return new Promise((resolve) => {
+            let finished = false;
+            const finish = (shown) => {
+              if (finished) return;
+              finished = true;
+              resolve(!!shown);
+            };
+            try {
+              ysdk.adv.showFullscreenAdv({
+                callbacks: {
+                  onClose: (wasShown) => finish(wasShown),
+                  onError: () => finish(false)
+                }
+              });
+            } catch (_) {
+              finish(false);
+            }
+          });
+        },
+
+        async setBannerVisible(visible) {
+          if (!ysdk || !ysdk.adv) return false;
+          const method = visible ? ysdk.adv.showBannerAdv : ysdk.adv.hideBannerAdv;
+          if (typeof method !== 'function') return false;
+          const result = await method.call(ysdk.adv);
+          return !!result.stickyAdvIsShowing;
+        },
+
+        setGameplayActive(active) {
+          if (!ysdk || !ysdk.features || !ysdk.features.GameplayAPI) return;
+          const api = ysdk.features.GameplayAPI;
+          if (active && typeof api.start === 'function') api.start();
+          if (!active && typeof api.stop === 'function') api.stop();
+        }
+      };
+    })();
+  </script>
   <script src="flutter_bootstrap.js" async></script>
 </body>
 </html>
