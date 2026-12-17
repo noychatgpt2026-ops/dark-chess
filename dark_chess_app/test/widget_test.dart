@@ -870,7 +870,7 @@ void main() {
       matching: find.byIcon(Icons.close),
     );
     expect(closeIcon, findsOneWidget);
-    expect(tester.widget<Icon>(closeIcon).size, 64);
+    expect(tester.widget<Icon>(closeIcon).size, 32);
 
     await tester.tap(closeChatButton);
     await tester.pump(const Duration(milliseconds: 300));
