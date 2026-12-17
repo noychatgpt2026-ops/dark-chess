@@ -100,6 +100,13 @@ jobs:
         run: npx tsx server/src/social/test-leaderboardActivity.ts
       - name: Test atomic player rating updates
         run: npx tsx server/src/social/test-statistics-atomic.ts
+      - name: Test player statistics restoration after restart
+        shell: bash
+        run: |
+          test_dir="$(mktemp -d)"
+          trap 'rm -rf "$test_dir"' EXIT
+          npx tsx server/src/social/test-statistics-restart.ts write "$test_dir"
+          npx tsx server/src/social/test-statistics-restart.ts read "$test_dir"
       - name: Test invitation acceptance rollback
         run: npx tsx server/src/social/test-invitations.ts
       - name: Test restoration after server restart
