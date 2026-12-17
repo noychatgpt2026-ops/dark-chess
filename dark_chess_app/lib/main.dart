@@ -733,6 +733,7 @@ class _ChessHomePageState extends State<ChessHomePage>
               shownTurn = currentTurn;
               shownWinner = winner;
               moveAnimation = null;
+              refreshBoardCells();
             }
             connectionStatus = 'Ошибка соединения. Переподключаемся...';
             errorMessage = error.toString();
@@ -756,6 +757,7 @@ class _ChessHomePageState extends State<ChessHomePage>
               shownTurn = currentTurn;
               shownWinner = winner;
               moveAnimation = null;
+              refreshBoardCells();
             }
             connectionStatus = 'Соединение закрыто. Переподключаемся...';
           });
@@ -2345,6 +2347,7 @@ class _ChessHomePageState extends State<ChessHomePage>
       selectedCol = null;
       highlightedSquares.clear();
       errorMessage = '';
+      refreshBoardCells();
     });
   }
 
@@ -4175,6 +4178,7 @@ void showInvitationDialog() {
     final premoveToCol = (premoveTo?['col'] as num?)?.toInt();
     final animation = moveAnimation;
     final animationToRow = (animation?['toRow'] as num?)?.toInt();
+    final animationToCol = (animation?['toCol'] as num?)?.toInt();
 
     final isLight = (row + col) % 2 == 0;
     final isVisible = visible[row][col];
@@ -4451,7 +4455,6 @@ void showInvitationDialog() {
           final cellWidth = constraints.maxWidth / 8;
           final cellHeight = constraints.maxHeight / 8;
           final animation = moveAnimation;
-          final planned = plannedPremove;
           // Клетки читают актуальное состояние из State при уведомлении.
 
           final fromRow = animation == null
