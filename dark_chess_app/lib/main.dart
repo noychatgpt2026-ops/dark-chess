@@ -236,6 +236,33 @@ class _ChessHomePageState extends State<ChessHomePage>
     (_) => List<bool>.filled(8, false),
   );
 
+  // Стабильные виджеты клеток не пересоздаются при обычном setState страницы.
+  final List<ValueNotifier<int>> boardCellRevisions =
+      List.generate(64, (_) => ValueNotifier<int>(0));
+
+  late final List<Widget> boardCellWidgets = List.generate(64, (index) {
+    return ValueListenableBuilder<int>(
+      valueListenable: boardCellRevisions[index],
+      builder: (context, revision, child) {
+        final displayRow = index ~/ 8;
+        final displayCol = index % 8;
+        final row = playerColor == 'black' ? 7 - displayRow : displayRow;
+        final col = playerColor == 'black' ? 7 - displayCol : displayCol;
+        return buildSquare(row, col);
+      },
+    );
+  });
+
+  late final Widget boardGrid = GridView.builder(
+    physics: const NeverScrollableScrollPhysics(),
+    padding: EdgeInsets.zero,
+    itemCount: 64,
+    gridDelegate: const SliverGridDelegateWithFixedCrossAxisCount(
+      crossAxisCount: 8,
+    ),
+    itemBuilder: (context, index) => boardCellWidgets[index],
+  );
+
   String shownTurn = 'white';
   String? shownWinner;
 
@@ -1068,6 +1095,7 @@ class _ChessHomePageState extends State<ChessHomePage>
 
       connectionStatus = 'Переключение партии...';
       errorMessage = '';
+      refreshBoardCells();
     });
 
     sendMessage({
@@ -1996,10 +2024,24 @@ class _ChessHomePageState extends State<ChessHomePage>
         }
       }
 
+      final shouldRefreshBoard = {
+            'game_state',
+            'game_discarded',
+            'premove_set',
+            'premove_cancelled',
+            'premove_executed',
+            'possible_moves',
+            'my_games',
+          }.contains(message['type']) ||
+          (message['type'] == 'error' && message['action'] == 'move');
+
       if (isBackgroundLobbyUpdate) {
         processMessage();
       } else {
-        setState(processMessage);
+        setState(() {
+          processMessage();
+          if (shouldRefreshBoard) refreshBoardCells();
+        });
       }
 
       if (message['type'] == 'my_games' && currentGameId != null) {
@@ -2035,6 +2077,7 @@ class _ChessHomePageState extends State<ChessHomePage>
             selectedRow = null;
             selectedCol = null;
             highlightedSquares.clear();
+            refreshBoardCells();
           });
         }
       }
@@ -2268,6 +2311,7 @@ class _ChessHomePageState extends State<ChessHomePage>
     selectedRow = null;
     selectedCol = null;
     highlightedSquares.clear();
+    refreshBoardCells();
   }
 
   void goToStart() {
@@ -3727,6 +3771,7 @@ void showInvitationDialog() {
             ? Set<String>.from(savedMoves)
             : getServerPossibleMoves(fromRow, fromCol);
       }
+      refreshBoardCells();
     });
   }
 
@@ -3795,6 +3840,7 @@ void showInvitationDialog() {
       // liveBoard остаётся последней подтверждённой сервером позицией.
       board = optimisticBoard;
       moveAnimation = null;
+      refreshBoardCells();
     });
 
     try {
@@ -3833,6 +3879,7 @@ void showInvitationDialog() {
         shownWinner = winner;
         moveAnimation = null;
         errorMessage = 'Не удалось отправить ход: $error';
+        refreshBoardCells();
       });
     }
   }
@@ -3911,6 +3958,7 @@ void showInvitationDialog() {
         selectedCol = col;
         highlightedSquares = getServerPossibleMoves(row, col);
         errorMessage = '';
+        refreshBoardCells();
       });
       return;
     }
@@ -3956,6 +4004,7 @@ void showInvitationDialog() {
         selectedRow = null;
         selectedCol = null;
         highlightedSquares.clear();
+        refreshBoardCells();
       });
       sendMessage({
         'type': 'set_premove',
@@ -3987,6 +4036,7 @@ void showInvitationDialog() {
             selectedRow = null;
             selectedCol = null;
             highlightedSquares.clear();
+            refreshBoardCells();
           }
         });
         if (promotion == null) return;
@@ -4107,16 +4157,25 @@ void showInvitationDialog() {
     );
   }
 
-  Widget buildSquare(
-    int row,
-    int col, {
-    int? premoveFromRow,
-    int? premoveFromCol,
-    int? premoveToRow,
-    int? premoveToCol,
-    int? animationToRow,
-    int? animationToCol,
-  }) {
+  void refreshBoardCells() {
+    for (final revision in boardCellRevisions) {
+      revision.value++;
+    }
+  }
+
+  Widget buildSquare(int row, int col) {
+    final planned = plannedPremove;
+    final rawPremoveFrom = planned?['from'];
+    final rawPremoveTo = planned?['to'];
+    final premoveFrom = rawPremoveFrom is Map ? rawPremoveFrom : null;
+    final premoveTo = rawPremoveTo is Map ? rawPremoveTo : null;
+    final premoveFromRow = (premoveFrom?['row'] as num?)?.toInt();
+    final premoveFromCol = (premoveFrom?['col'] as num?)?.toInt();
+    final premoveToRow = (premoveTo?['row'] as num?)?.toInt();
+    final premoveToCol = (premoveTo?['col'] as num?)?.toInt();
+    final animation = moveAnimation;
+    final animationToRow = (animation?['toRow'] as num?)?.toInt();
+
     final isLight = (row + col) % 2 == 0;
     final isVisible = visible[row][col];
     final piece = board[row][col];
@@ -4346,6 +4405,7 @@ void showInvitationDialog() {
               highlightedSquares =
                   getServerPossibleMoves(row, col);
               errorMessage = '';
+              refreshBoardCells();
             });
           },
           onDraggableCanceled: (velocity, offset) {
@@ -4355,6 +4415,7 @@ void showInvitationDialog() {
               selectedRow = null;
               selectedCol = null;
               highlightedSquares.clear();
+              refreshBoardCells();
             });
           },
           onDragEnd: (details) {
@@ -4364,6 +4425,7 @@ void showInvitationDialog() {
               selectedRow = null;
               selectedCol = null;
               highlightedSquares.clear();
+              refreshBoardCells();
             });
           },
           child: square,
@@ -4390,19 +4452,7 @@ void showInvitationDialog() {
           final cellHeight = constraints.maxHeight / 8;
           final animation = moveAnimation;
           final planned = plannedPremove;
-          final rawPremoveFrom = planned?['from'];
-          final rawPremoveTo = planned?['to'];
-          final premoveFrom = rawPremoveFrom is Map ? rawPremoveFrom : null;
-          final premoveTo = rawPremoveTo is Map ? rawPremoveTo : null;
-
-          // Координаты общих для доски состояний читаем один раз,
-          // а не повторяем извлечение из Map для каждой из 64 клеток.
-          final premoveFromRow = (premoveFrom?['row'] as num?)?.toInt();
-          final premoveFromCol = (premoveFrom?['col'] as num?)?.toInt();
-          final premoveToRow = (premoveTo?['row'] as num?)?.toInt();
-          final premoveToCol = (premoveTo?['col'] as num?)?.toInt();
-          final animationToRow = (animation?['toRow'] as num?)?.toInt();
-          final animationToCol = (animation?['toCol'] as num?)?.toInt();
+          // Клетки читают актуальное состояние из State при уведомлении.
 
           final fromRow = animation == null
               ? 0
@@ -4434,38 +4484,7 @@ void showInvitationDialog() {
             clipBehavior: Clip.hardEdge,
             children: [
               Positioned.fill(
-                child: GridView.builder(
-                  physics: const NeverScrollableScrollPhysics(),
-                  padding: EdgeInsets.zero,
-                  itemCount: 64,
-                  gridDelegate:
-                      const SliverGridDelegateWithFixedCrossAxisCount(
-                    crossAxisCount: 8,
-                  ),
-                  itemBuilder: (context, index) {
-                    final displayRow = index ~/ 8;
-                    final displayCol = index % 8;
-
-                    final row = playerColor == 'black'
-                        ? 7 - displayRow
-                        : displayRow;
-
-                    final col = playerColor == 'black'
-                        ? 7 - displayCol
-                        : displayCol;
-
-                    return buildSquare(
-                      row,
-                      col,
-                      premoveFromRow: premoveFromRow,
-                      premoveFromCol: premoveFromCol,
-                      premoveToRow: premoveToRow,
-                      premoveToCol: premoveToCol,
-                      animationToRow: animationToRow,
-                      animationToCol: animationToCol,
-                    );
-                  },
-                ),
+                child: boardGrid,
               ),
               if (animation != null && animatedType.isNotEmpty)
                 TweenAnimationBuilder<Offset>(
@@ -4487,7 +4506,10 @@ void showInvitationDialog() {
                         moveAnimation?['id'] != animation['id']) {
                       return;
                     }
-                    setState(() => moveAnimation = null);
+                    setState(() {
+                      moveAnimation = null;
+                      refreshBoardCells();
+                    });
                   },
                   builder: (context, offset, child) {
                     return Transform.translate(
@@ -5741,6 +5763,9 @@ void showInvitationDialog() {
     reconnectTimer?.cancel();
     requestUiTick.dispose();
     clockUiTick.dispose();
+    for (final revision in boardCellRevisions) {
+      revision.dispose();
+    }
     moveHintController.dispose();
     loginController.dispose();
     passwordController.dispose();
