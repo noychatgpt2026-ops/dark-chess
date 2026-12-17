@@ -1,8 +1,9 @@
 
 import { readFile } from "node:fs/promises";
 import { randomUUID } from "node:crypto";
-import { join } from "node:path";
 import type { GameMode } from "./statistics";
+
+import { getDataFilePath } from "../storage/dataDirectory";
 
 import {
   withFileLock,
@@ -26,8 +27,7 @@ export interface PublicRequest {
   joinedAt: string | null;
 }
 
-const dataDirectory = join(process.cwd(), "data");
-const requestsFile = join(dataDirectory, "publicRequests.json");
+const requestsFile = getDataFilePath("publicRequests.json");
 
 function validateDuration(mode: GameMode, duration: number): void {
   const allowed = mode === "blitz"
