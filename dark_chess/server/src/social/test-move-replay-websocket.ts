@@ -221,7 +221,59 @@ async function run(): Promise<void> {
       "После отклонения дубликатов соперник может нормально сделать следующий ход"
     );
 
-    console.log("\\nВсе тесты повторной отправки ходов пройдены.");
+    // Делаем ещё по одному ходу, чтобы сдача должна была попасть в архив.
+    white.send({ type: "move", from: { row: 7, col: 6 }, to: { row: 5, col: 5 } });
+    const whiteSecondMove = await white.waitFor(
+      m => m.type === "game_state" && m.gameId === gameId && m.historyLength === 4,
+      "white second move"
+    );
+    assert(whiteSecondMove.historyLength === 4, "Второй ход белых записан в историю");
+
+    black.send({ type: "move", from: { row: 0, col: 1 }, to: { row: 2, col: 2 } });
+    const blackSecondMove = await black.waitFor(
+      m => m.type === "game_state" && m.gameId === gameId && m.historyLength === 5,
+      "black second move"
+    );
+    assert(blackSecondMove.historyLength === 5, "Второй ход чёрных записан в историю");
+
+    white.send({ type: "resign" });
+    const completed = await white.waitFor(
+      m => m.type === "game_state" && m.gameId === gameId && m.completedAt != null,
+      "completed game after resignation"
+    );
+    assert(completed.winner === "black" && completed.completionReason === "resignation",
+      "Сдача завершает партию в пользу соперника с правильной причиной");
+
+    white.send({ type: "get_game_tables" });
+    const tables = await white.waitFor(
+      m => m.type === "game_tables" && Array.isArray(m.myGames) &&
+        m.myGames.some((game: Message) => game.gameId === gameId),
+      "completed game in personal archive"
+    );
+    const archivedRow = tables.myGames.find((game: Message) => game.gameId === gameId);
+    assert(archivedRow?.status === "Завершена" && archivedRow?.result === "0–1" &&
+      archivedRow?.isArchived === false,
+      "Завершённая партия присутствует в личной истории с правильным результатом");
+
+    white.send({ type: "select_game", gameId });
+    const replayState = await white.waitFor(
+      m => m.type === "game_state" && m.gameId === gameId && m.completedAt != null,
+      "completed game reopened from history"
+    );
+    assert(replayState.winner === "black" && replayState.visible?.every(
+      (row: boolean[]) => row.every(Boolean)),
+      "При повторном открытии завершённой партии видна финальная позиция целиком");
+
+    white.send({ type: "get_history" });
+    const replayHistory = await white.waitFor(
+      m => m.type === "game_history" && m.gameId === gameId,
+      "full completed game history"
+    );
+    assert(Array.isArray(replayHistory.entries) && replayHistory.entries.length === 5 &&
+      replayHistory.entries.at(-1)?.winner === "black",
+      "Повтор партии содержит все ходы и правильную финальную позицию");
+
+    console.log("\\nВсе тесты повторной отправки, архива и повтора партии пройдены.");
   } finally {
     await close(black);
     await close(white);
