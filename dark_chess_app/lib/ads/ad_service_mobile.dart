@@ -3,7 +3,7 @@ import 'dart:io';
 
 import 'package:flutter/foundation.dart';
 import 'package:flutter/widgets.dart';
-import 'package:yandex_mobileads/yandex_mobileads.dart';
+import 'package:yandex_mobileads/mobile_ads.dart';
 
 import 'ad_service.dart';
 
