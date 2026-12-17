@@ -21,7 +21,7 @@ async function run(): Promise<void> {
     );
   }
 
-  process.chdir(TEST_DIRECTORY);
+  process.env.DARK_CHESS_DATA_DIR = join(TEST_DIRECTORY, "data");
 
   const manager = await import("./gameManager");
   const engine = await import("../../engine/game");
