@@ -106,8 +106,10 @@ class _ChessHomePageState extends State<ChessHomePage>
   static const FlutterSecureStorage secureStorage = FlutterSecureStorage();
   // Единая точка подключения рекламы; пока провайдеры не подключены,
   // NoAdsService не показывает рекламу и не занимает место в интерфейсе.
-  final AdService adService = const NoAdsService();
+  final AdService adService = createAdService();
   final Set<String> interstitialShownGameIds = {};
+  bool? lastLobbyBannerVisibility;
+  bool? lastGameplayVisibility;
 
   DateTime get currentTime => widget.testNow?.call() ?? DateTime.now();
 
@@ -436,8 +438,39 @@ class _ChessHomePageState extends State<ChessHomePage>
   Future<void> initializeAdsSafely() async {
     try {
       await adService.initialize();
+      if (mounted) setState(() {});
     } catch (_) {
       // Ошибка рекламы не должна мешать входу или игре.
+    }
+  }
+
+  void syncPlatformVisibility({
+    required bool showLobbyBanner,
+    required bool gameplayActive,
+  }) {
+    if (adService.isEnabled &&
+        lastLobbyBannerVisibility != showLobbyBanner) {
+      lastLobbyBannerVisibility = showLobbyBanner;
+      WidgetsBinding.instance.addPostFrameCallback((_) {
+        if (!mounted) return;
+        unawaited(adService.setBannerVisible(showLobbyBanner).catchError((_) {
+          if (lastLobbyBannerVisibility == showLobbyBanner) {
+            lastLobbyBannerVisibility = null;
+          }
+        }));
+      });
+    }
+
+    if (lastGameplayVisibility != gameplayActive) {
+      lastGameplayVisibility = gameplayActive;
+      WidgetsBinding.instance.addPostFrameCallback((_) {
+        if (!mounted) return;
+        unawaited(adService.setGameplayActive(gameplayActive).catchError((_) {
+          if (lastGameplayVisibility == gameplayActive) {
+            lastGameplayVisibility = null;
+          }
+        }));
+      });
     }
   }
 
@@ -5572,6 +5605,21 @@ void showInvitationDialog() {
 
   @override
   Widget build(BuildContext context) {
+    final isLobbyVisible = isAuthenticated &&
+        !showLeaderboardPage &&
+        !showHistoryPage &&
+        currentGameId == null;
+    final isGameplayVisible = isAuthenticated &&
+        currentGameId != null &&
+        gameIsActive &&
+        !gameCompleted &&
+        !showLeaderboardPage &&
+        !showHistoryPage;
+    syncPlatformVisibility(
+      showLobbyBanner: isLobbyVisible,
+      gameplayActive: isGameplayVisible,
+    );
+
     if (!isAuthenticated) {
       return buildAuthScreen();
     }
