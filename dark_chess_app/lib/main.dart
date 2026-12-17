@@ -3121,23 +3121,52 @@ class _ChessHomePageState extends State<ChessHomePage>
                     spacing: 8,
                     runSpacing: 8,
                     children: [
-                      ChoiceChip(
-                        label: buildGameModeLabel('blitz', iconSize: 18),
-                        selected: selectedMode == 'blitz',
-                        selectedColor: const Color(0xFF285D52),
-                        onSelected: (_) => updateDialog(() {
-                          selectedMode = 'blitz';
-                          selectedDuration = 5;
-                        }),
+                      SizedBox(
+                        height: 64,
+                        child: OutlinedButton.icon(
+                          onPressed: () => updateDialog(() {
+                            selectedMode = 'blitz';
+                            selectedDuration = 5;
+                          }),
+                          icon: buildGameModeIcon('blitz', iconSize: 32),
+                          label: const Text('Блиц'),
+                          style: OutlinedButton.styleFrom(
+                            minimumSize: const Size.fromHeight(64),
+                            backgroundColor: selectedMode == 'blitz'
+                                ? const Color(0xFF285D52)
+                                : Colors.transparent,
+                            foregroundColor: Colors.white,
+                            side: const BorderSide(
+                              color: Color(0xFF55C6A9),
+                            ),
+                            padding: const EdgeInsets.symmetric(horizontal: 12),
+                          ),
+                        ),
                       ),
-                      ChoiceChip(
-                        label: buildGameModeLabel('correspondence', iconSize: 18),
-                        selected: selectedMode == 'correspondence',
-                        selectedColor: const Color(0xFF285D52),
-                        onSelected: (_) => updateDialog(() {
-                          selectedMode = 'correspondence';
-                          selectedDuration = 1;
-                        }),
+                      SizedBox(
+                        height: 64,
+                        child: OutlinedButton.icon(
+                          onPressed: () => updateDialog(() {
+                            selectedMode = 'correspondence';
+                            selectedDuration = 1;
+                          }),
+                          icon: buildGameModeIcon(
+                            'correspondence',
+                            iconSize: 32,
+                          ),
+                          label: const Text('Заочные'),
+                          style: OutlinedButton.styleFrom(
+                            minimumSize: const Size.fromHeight(64),
+                            backgroundColor: selectedMode == 'correspondence'
+                                ? const Color(0xFF285D52)
+                                : Colors.transparent,
+                            foregroundColor: Colors.white,
+                            side: const BorderSide(
+                              color: Color(0xFF55C6A9),
+                            ),
+                            padding: const EdgeInsets.symmetric(horizontal: 12),
+                          ),
+                        ),
                       ),
                     ],
                   ),
@@ -3155,12 +3184,26 @@ class _ChessHomePageState extends State<ChessHomePage>
                     spacing: 8,
                     runSpacing: 8,
                     children: durations.map((duration) {
-                      return ChoiceChip(
-                        label: Text('$duration'),
-                        selected: selectedDuration == duration,
-                        selectedColor: const Color(0xFF285D52),
-                        onSelected: (_) => updateDialog(
-                          () => selectedDuration = duration,
+                      final isSelected = selectedDuration == duration;
+                      return SizedBox(
+                        width: 64,
+                        height: 64,
+                        child: OutlinedButton(
+                          onPressed: () => updateDialog(
+                            () => selectedDuration = duration,
+                          ),
+                          style: OutlinedButton.styleFrom(
+                            minimumSize: const Size(64, 64),
+                            backgroundColor: isSelected
+                                ? const Color(0xFF285D52)
+                                : Colors.transparent,
+                            foregroundColor: Colors.white,
+                            side: const BorderSide(
+                              color: Color(0xFF55C6A9),
+                            ),
+                            padding: EdgeInsets.zero,
+                          ),
+                          child: Text('$duration'),
                         ),
                       );
                     }).toList(),
@@ -3168,11 +3211,17 @@ class _ChessHomePageState extends State<ChessHomePage>
                 ],
               ),
               actions: [
-                TextButton(
+                OutlinedButton.icon(
                   onPressed: () => Navigator.pop(dialogContext),
-                  child: const Text('Отмена'),
+                  icon: const Icon(Icons.close, size: 32),
+                  label: const Text('Отмена'),
+                  style: OutlinedButton.styleFrom(
+                    minimumSize: const Size.fromHeight(64),
+                    foregroundColor: Colors.white,
+                    side: const BorderSide(color: Color(0xFF55C6A9)),
+                  ),
                 ),
-                ElevatedButton(
+                ElevatedButton.icon(
                   onPressed: () {
                     sendMessage({
                       'type': 'create_public_request',
@@ -3181,7 +3230,13 @@ class _ChessHomePageState extends State<ChessHomePage>
                     });
                     Navigator.pop(dialogContext);
                   },
-                  child: const Text('Создать'),
+                  icon: const Icon(Icons.add, size: 32),
+                  label: const Text('Создать'),
+                  style: ElevatedButton.styleFrom(
+                    minimumSize: const Size.fromHeight(64),
+                    backgroundColor: const Color(0xFF285D52),
+                    foregroundColor: Colors.white,
+                  ),
                 ),
               ],
             );
