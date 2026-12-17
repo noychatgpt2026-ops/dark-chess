@@ -1,6 +1,7 @@
 
 import { readFile, mkdir } from "node:fs/promises";
-import { join } from "node:path";
+
+import { dataDirectory, getDataFilePath } from "../storage/dataDirectory";
 
 import {
   withFileLock,
@@ -34,8 +35,7 @@ export interface PlayerStatistics {
   ratingHistory: RatingChange[];
 }
 
-const dataDirectory = join(process.cwd(), "data");
-const statisticsFile = join(dataDirectory, "statistics.json");
+const statisticsFile = getDataFilePath("statistics.json");
 
 const INITIAL_RATING = 1200;
 
