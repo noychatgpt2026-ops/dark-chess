@@ -4086,7 +4086,7 @@ void showInvitationDialog() {
   }
 
   Set<String> getServerPossibleMoves(int fromRow, int fromCol) {
-    return possibleMovesBySquare['$fromRow,$fromCol'] ?? const <String>{};
+    return possibleMovesBySquare['$fromRow,$fromCol'] ?? <String>{};
   }
 
   String getPlayerName(String? color) {
