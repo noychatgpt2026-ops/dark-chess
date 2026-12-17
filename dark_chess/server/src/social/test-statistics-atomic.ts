@@ -17,11 +17,11 @@ async function rejects(operation: () => Promise<unknown>): Promise<boolean> {
 }
 
 async function run(): Promise<void> {
-  const originalDirectory = process.cwd();
+  const originalDataDirectory = process.env.DARK_CHESS_DATA_DIR;
   const directory = await mkdtemp(join(tmpdir(), "dark-chess-statistics-"));
 
   try {
-    process.chdir(directory);
+    process.env.DARK_CHESS_DATA_DIR = directory;
     const statistics = await import("./statistics");
 
     const first = await statistics.recordHeadToHeadResult(
@@ -119,7 +119,11 @@ async function run(): Promise<void> {
 
     console.log("\\nВсе тесты атомарной записи рейтинга пройдены.");
   } finally {
-    process.chdir(originalDirectory);
+    if (originalDataDirectory === undefined) {
+      delete process.env.DARK_CHESS_DATA_DIR;
+    } else {
+      process.env.DARK_CHESS_DATA_DIR = originalDataDirectory;
+    }
     await rm(directory, { recursive: true, force: true });
   }
 }
