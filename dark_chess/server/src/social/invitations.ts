@@ -1,8 +1,9 @@
 
 import { readFile } from "node:fs/promises";
 import { randomUUID } from "node:crypto";
-import { join } from "node:path";
 import type { GameMode } from "./statistics";
+
+import { getDataFilePath } from "../storage/dataDirectory";
 
 import {
   withFileLock,
@@ -28,8 +29,7 @@ export interface Invitation {
   answeredAt: string | null;
 }
 
-const dataDirectory = join(process.cwd(), "data");
-const invitationsFile = join(dataDirectory, "invitations.json");
+const invitationsFile = getDataFilePath("invitations.json");
 
 function getDurationMs(mode: GameMode, duration: number): number {
   const allowed = mode === "blitz"
