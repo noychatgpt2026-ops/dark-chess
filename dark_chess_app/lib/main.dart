@@ -3529,19 +3529,49 @@ void showInvitationDialog() {
             icon: const Icon(Icons.refresh)),
         ]),
         const SizedBox(height: 8),
-        SegmentedButton<String>(
-          segments: [
-            ButtonSegment(
-              value: 'blitz',
-              label: buildGameModeLabel('blitz', iconSize: 20),
+        Row(
+          children: [
+            Expanded(
+              child: SizedBox(
+                height: 64,
+                child: OutlinedButton.icon(
+                  onPressed: () => setState(() => leaderboardMode = 'blitz'),
+                  icon: buildGameModeIcon('blitz', iconSize: 32),
+                  label: const Text('Блиц'),
+                  style: OutlinedButton.styleFrom(
+                    minimumSize: const Size.fromHeight(64),
+                    backgroundColor: leaderboardMode == 'blitz'
+                        ? const Color(0xFF285D52)
+                        : Colors.transparent,
+                    foregroundColor: Colors.white,
+                    side: const BorderSide(color: Color(0xFF55C6A9)),
+                    padding: const EdgeInsets.symmetric(vertical: 12),
+                  ),
+                ),
+              ),
             ),
-            ButtonSegment(
-              value: 'correspondence',
-              label: buildGameModeLabel('correspondence', iconSize: 20),
+            const SizedBox(width: 8),
+            Expanded(
+              child: SizedBox(
+                height: 64,
+                child: OutlinedButton.icon(
+                  onPressed: () =>
+                      setState(() => leaderboardMode = 'correspondence'),
+                  icon: buildGameModeIcon('correspondence', iconSize: 32),
+                  label: const Text('Заочные'),
+                  style: OutlinedButton.styleFrom(
+                    minimumSize: const Size.fromHeight(64),
+                    backgroundColor: leaderboardMode == 'correspondence'
+                        ? const Color(0xFF285D52)
+                        : Colors.transparent,
+                    foregroundColor: Colors.white,
+                    side: const BorderSide(color: Color(0xFF55C6A9)),
+                    padding: const EdgeInsets.symmetric(vertical: 12),
+                  ),
+                ),
+              ),
             ),
           ],
-          selected: {leaderboardMode},
-          onSelectionChanged: (value) => setState(() => leaderboardMode = value.first),
         ),
         const SizedBox(height: 8),
         SwitchListTile(
