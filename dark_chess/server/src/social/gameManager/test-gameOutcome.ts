@@ -22,6 +22,7 @@ async function runTests(): Promise<void> {
       getManagedGame,
       finishManagedGame,
       completeManagedGame,
+      expireManagedGameIfNeeded,
       setManagedGameDrawOffer,
       getManagedGameClock,
       hasEachPlayerMadeAtLeastMoves,
@@ -216,11 +217,36 @@ async function runTests(): Promise<void> {
       "blitz",
       5
     );
-    await setManagedGameDrawOffer(timeoutGame.id, "white");
-    await finishManagedGame(timeoutGame.id, "black", "timeout");
     assert(
-      getManagedGame(timeoutGame.id)?.drawOfferBy === null,
-      "Предложение ничьей очищается при окончании времени"
+      makeMove(timeoutGame.state, { row: 6, col: 4 }, { row: 4, col: 4 }) &&
+      makeMove(timeoutGame.state, { row: 1, col: 4 }, { row: 3, col: 4 }),
+      "Оба игрока сделали первый ход перед проверкой флага"
+    );
+    await activateManagedGame(timeoutGame.id);
+    await setManagedGameDrawOffer(timeoutGame.id, "white");
+    timeoutGame.whiteTimeRemainingMs = 1_000;
+    timeoutGame.turnStartedAt = new Date(Date.now() - 1_001).toISOString();
+    const timeoutDetected = await expireManagedGameIfNeeded(
+      timeoutGame.id,
+      Date.now()
+    );
+    const completedTimeout = getManagedGame(timeoutGame.id);
+    assert(
+      timeoutDetected &&
+      completedTimeout?.state.winner === "black" &&
+      completedTimeout.completionReason === "timeout" &&
+      completedTimeout.completedAt !== null,
+      "Истечение времени завершает партию в пользу соперника"
+    );
+    assert(
+      completedTimeout?.state.history.at(-1)?.winner === "black",
+      "Финальная запись истории отражает победу по времени"
+    );
+    assert(
+      completedTimeout?.drawOfferBy === null &&
+      completedTimeout.turnStartedAt === null &&
+      getManagedGameClock(timeoutGame.id)?.isRunning === false,
+      "При окончании времени предложение ничьей очищается, часы останавливаются"
     );
 
     console.log("\\nВсе тесты исходов партии завершены.");
