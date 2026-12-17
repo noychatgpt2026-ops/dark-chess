@@ -1403,6 +1403,73 @@ class _ChessHomePageState extends State<ChessHomePage>
         return;
       }
 
+
+      // Чаты и список онлайн-игроков обновляют собственные диалоги.
+      // Не перестраиваем из-за этих сообщений всю страницу с шахматной доской.
+      if (message['type'] == 'global_chat') {
+        final rawGlobalMessages = message['messages'];
+        globalChatMessages = rawGlobalMessages is List
+            ? rawGlobalMessages
+                .whereType<Map>()
+                .map((item) => Map<String, dynamic>.from(item))
+                .toList()
+            : [];
+        WidgetsBinding.instance.addPostFrameCallback((_) {
+          if (mounted && globalChatDialogOpen) {
+            globalChatDialogSetState?.call(() {});
+            scrollGlobalChatToBottom();
+          }
+        });
+        return;
+      }
+
+      if (message['type'] == 'game_chat') {
+        final chatGameId = message['gameId']?.toString();
+        if (chatGameId == null) return;
+        final unread = (message['unreadCount'] as num?)?.toInt() ?? 0;
+        gameChatUnreadByGame[chatGameId] = unread;
+        if (chatGameId == currentGameId) {
+          gameChatUnreadCount = unread;
+          final rawMessages = message['messages'];
+          gameChatMessages = rawMessages is List
+              ? rawMessages
+                  .whereType<Map>()
+                  .map((item) => Map<String, dynamic>.from(item))
+                  .toList()
+              : [];
+          if (gameChatDialogOpen && unread > 0) {
+            WidgetsBinding.instance.addPostFrameCallback((_) {
+              if (mounted && gameChatDialogOpen && currentGameId == chatGameId) {
+                sendMessage({
+                  'type': 'get_game_chat',
+                  'gameId': chatGameId,
+                });
+              }
+            });
+          }
+          WidgetsBinding.instance.addPostFrameCallback((_) {
+            if (mounted && gameChatDialogOpen) {
+              gameChatDialogSetState?.call(() {});
+              scrollGameChatToBottom();
+            }
+          });
+        }
+        return;
+      }
+
+      if (message['type'] == 'online_players') {
+        final players = message['players'];
+        onlinePlayers = players is List
+            ? players
+                .whereType<Map>()
+                .map((player) => Map<String, dynamic>.from(player))
+                .toList()
+            : [];
+        isLoadingOnlinePlayers = false;
+        onlinePlayersDialogSetState?.call(() {});
+        return;
+      }
+
       bool shouldRequestHistory = false;
 
       setState(() {
@@ -1739,56 +1806,6 @@ class _ChessHomePageState extends State<ChessHomePage>
             }
             break;
 
-          case 'global_chat':
-            final rawGlobalMessages = message['messages'];
-            globalChatMessages = rawGlobalMessages is List
-                ? rawGlobalMessages
-                    .whereType<Map>()
-                    .map((item) => Map<String, dynamic>.from(item))
-                    .toList()
-                : [];
-            WidgetsBinding.instance.addPostFrameCallback((_) {
-              if (mounted && globalChatDialogOpen) {
-                globalChatDialogSetState?.call(() {});
-                scrollGlobalChatToBottom();
-              }
-            });
-            break;
-
-          case 'game_chat':
-            final chatGameId = message['gameId']?.toString();
-            if (chatGameId == null) break;
-            final unread = (message['unreadCount'] as num?)?.toInt() ?? 0;
-            gameChatUnreadByGame[chatGameId] = unread;
-            if (chatGameId == currentGameId) {
-              gameChatUnreadCount = unread;
-              final rawMessages = message['messages'];
-              gameChatMessages = rawMessages is List
-                  ? rawMessages
-                      .whereType<Map>()
-                      .map((item) => Map<String, dynamic>.from(item))
-                      .toList()
-                  : [];
-              if (gameChatDialogOpen && unread > 0) {
-                // Отмечаем входящее сообщение прочитанным один раз.
-                WidgetsBinding.instance.addPostFrameCallback((_) {
-                  if (mounted && gameChatDialogOpen && currentGameId == chatGameId) {
-                    sendMessage({
-                      'type': 'get_game_chat',
-                      'gameId': chatGameId,
-                    });
-                  }
-                });
-              }
-              WidgetsBinding.instance.addPostFrameCallback((_) {
-                if (mounted && gameChatDialogOpen) {
-                  gameChatDialogSetState?.call(() {});
-                  scrollGameChatToBottom();
-                }
-              });
-            }
-            break;
-
           case 'game_history':
             final historyGameId = message['gameId']?.toString();
 
@@ -1828,20 +1845,6 @@ class _ChessHomePageState extends State<ChessHomePage>
                     .toList()
                 : [];
             isLoadingLeaderboard = false;
-            break;
-
-          case 'online_players':
-            final players = message['players'];
-
-            onlinePlayers = players is List
-                ? players
-                    .whereType<Map>()
-                    .map((player) => Map<String, dynamic>.from(player))
-                    .toList()
-                : [];
-
-            isLoadingOnlinePlayers = false;
-            onlinePlayersDialogSetState?.call(() {});
             break;
 
           case 'invitations':
