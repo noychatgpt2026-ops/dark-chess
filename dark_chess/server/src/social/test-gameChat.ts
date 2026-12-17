@@ -99,7 +99,7 @@ async function run(): Promise<void> {
 
     const unreadCounts = await chat.getGameChatUnreadCountsForPlayer(
       ["game-chat-test", "other-game", "missing-game"],
-      "black-player"
+      "white-player"
     );
     assert(
       unreadCounts.get("game-chat-test") === 0 &&
