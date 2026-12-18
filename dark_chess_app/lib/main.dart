@@ -111,18 +111,13 @@ class _ChessHomePageState extends State<ChessHomePage>
     'possible_moves',
     'my_games',
   };
-<<<<<<< HEAD
-  static const String serverAddress = String.fromEnvironment(
-  'SERVER_WS_URL',
-  defaultValue: 'ws://localhost:3000',
-);
-=======
+
   // Override for production builds with --dart-define=SERVER_WS_URL=wss://... .
   static const String serverAddress = String.fromEnvironment(
     'SERVER_WS_URL',
     defaultValue: 'ws://localhost:3000',
   );
->>>>>>> da088d3eff43ecb07d181e945cdcb789ccef9cf9
+
   static const FlutterSecureStorage secureStorage = FlutterSecureStorage();
   // Рекламный адаптер выбирается по платформе: Yandex Games для Web,
   // безопасная пустая реализация для остальных платформ.
@@ -137,7 +132,7 @@ class _ChessHomePageState extends State<ChessHomePage>
   StreamSubscription? subscription;
   Timer? reconnectTimer;
   int reconnectAttempts = 0;
-  bool isDisposing = false;
+  bool isDisposing = false;  
   bool movePending = false;
   String? pendingMoveGameId;
   bool promotionPending = false;
