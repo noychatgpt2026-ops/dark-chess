@@ -10,7 +10,7 @@
         android:name="com.google.android.gms.permission.AD_ID"
         tools:node="remove" />
     <application
-        android:label="dark_chess_app"
+        android:label="Шахматы втемную"
         android:name="${applicationName}"
         android:icon="@mipmap/ic_launcher">
         <activity
