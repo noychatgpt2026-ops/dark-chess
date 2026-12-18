@@ -111,7 +111,10 @@ class _ChessHomePageState extends State<ChessHomePage>
     'possible_moves',
     'my_games',
   };
-  static const String serverAddress = 'ws://localhost:3000';
+  static const String serverAddress = String.fromEnvironment(
+  'SERVER_WS_URL',
+  defaultValue: 'ws://localhost:3000',
+);
   static const FlutterSecureStorage secureStorage = FlutterSecureStorage();
   // Рекламный адаптер выбирается по платформе: Yandex Games для Web,
   // безопасная пустая реализация для остальных платформ.
