@@ -1661,6 +1661,13 @@ requestId?: unknown;
       if (onlineUser) onlineUser.avatar = result.profile.avatar;
 
       send(socket, { type: "avatar_updated", profile: result.profile });
+
+      // Обновляем аватары во всех открытых партиях этого игрока.
+      // Второй участник также получает новое игровое состояние.
+      for (const game of getPlayerManagedGames(userId)) {
+        sendGameState(game.id);
+      }
+
       await broadcastOnlinePlayers();
       return;
     }
