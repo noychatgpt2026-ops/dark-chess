@@ -5370,35 +5370,49 @@ void showInvitationDialog() {
             final winnerName = game['winnerNickname']?.toString() ?? '—';
             final status = game['status']?.toString() ?? '—';
 
+            final VoidCallback? rowTap =
+                canOpen && gameId.isNotEmpty && !isSelected
+                    ? () => selectGame(gameId)
+                    : null;
+
             return DataRow(
               selected: isSelected,
-              onSelectChanged: canOpen && gameId.isNotEmpty && !isSelected
-                  ? (_) => selectGame(gameId)
-                  : null,
               cells: [
-                DataCell(Text(
-                  color == 'white' ? '♙' : color == 'black' ? '♟' : '—',
-                  style: TextStyle(
-                    fontSize: 22,
-                    color: color == 'white' ? Colors.white : Colors.white70,
+                DataCell(
+                  Text(
+                    color == 'white' ? '♙' : color == 'black' ? '♟' : '—',
+                    style: TextStyle(
+                      fontSize: 22,
+                      color: color == 'white' ? Colors.white : Colors.white70,
+                    ),
                   ),
-                )),
-                DataCell(Text(gameDateLabel(game['createdAt']))),
-                DataCell(Text(
-                  players,
-                  maxLines: 1,
-                  overflow: TextOverflow.ellipsis,
-                )),
-                DataCell(Center(
-                  child: buildGameModeIcon(
-                    game['mode']?.toString(),
-                    iconSize: 18,
+                  onTap: rowTap,
+                ),
+                DataCell(
+                  Text(gameDateLabel(game['createdAt'])),
+                  onTap: rowTap,
+                ),
+                DataCell(
+                  Text(
+                    players,
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
                   ),
-                )),
-                DataCell(Text(result)),
-                DataCell(Text(winnerName)),
-                DataCell(Text(duration)),
-                DataCell(Text(status)),
+                  onTap: rowTap,
+                ),
+                DataCell(
+                  Center(
+                    child: buildGameModeIcon(
+                      game['mode']?.toString(),
+                      iconSize: 18,
+                    ),
+                  ),
+                  onTap: rowTap,
+                ),
+                DataCell(Text(result), onTap: rowTap),
+                DataCell(Text(winnerName), onTap: rowTap),
+                DataCell(Text(duration), onTap: rowTap),
+                DataCell(Text(status), onTap: rowTap),
               ],
             );
           }).toList(),
