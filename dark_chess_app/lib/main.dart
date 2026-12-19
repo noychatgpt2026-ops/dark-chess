@@ -314,7 +314,7 @@ class _ChessHomePageState extends State<ChessHomePage>
       'rook': '♜',
       'bishop': '♝',
       'knight': '♞',
-      'pawn': '♟',
+      'pawn': '\u265F\uFE0E',
     };
 
     final symbol = symbols[type] ?? '';
