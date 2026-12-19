@@ -1271,167 +1271,156 @@ class _ChessHomePageState extends State<ChessHomePage>
     gameChatDialogOpen = true;
     sendMessage({'type': 'get_game_chat', 'gameId': gameId});
 
-    await showDialog<void>(
-      context: context,
-      builder: (dialogContext) => StatefulBuilder(
-        builder: (context, updateDialog) {
-          gameChatDialogSetState = updateDialog;
-          return AlertDialog(
-          backgroundColor: const Color(0xFF171F29),
-          title: Row(
-            children: [
-              const Expanded(
-                child: Text('Чат партии'),
-              ),
-              IconButton(
-                constraints: const BoxConstraints.tightFor(
-                  width: 64,
-                  height: 64,
-                ),
-                padding: EdgeInsets.zero,
-                tooltip: 'Закрыть чат',
-                onPressed: () => Navigator.pop(dialogContext),
-                icon: const Icon(
-                  Icons.close,
-                  size: 32,
-                  color: Colors.white70,
+    await Navigator.of(context).push<void>(
+      MaterialPageRoute(
+        builder: (chatContext) => StatefulBuilder(
+          builder: (context, updateChat) {
+            gameChatDialogSetState = updateChat;
+            return Scaffold(
+              backgroundColor: const Color(0xFF10151D),
+              appBar: AppBar(
+                backgroundColor: const Color(0xFF171F29),
+                title: const Text('Чат партии'),
+                leading: IconButton(
+                  tooltip: 'Закрыть чат',
+                  onPressed: () => Navigator.pop(chatContext),
+                  icon: const Icon(Icons.arrow_back),
                 ),
               ),
-            ],
-          ),
-          content: SizedBox(
-            width: (MediaQuery.sizeOf(context).width - 64)
-                .clamp(0.0, 420.0)
-                .toDouble(),
-            height: (MediaQuery.sizeOf(context).height * 0.55)
-                .clamp(180.0, 360.0)
-                .toDouble(),
-            child: Column(
-              children: [
-                Expanded(
-                  child: gameChatMessages.isEmpty
-                      ? const Center(
-                          child: Text('Сообщений пока нет.',
-                              style: TextStyle(color: Colors.white60)),
-                        )
-                      : ListView.builder(
-                          controller: gameChatScrollController,
-                          reverse: false,
-                          itemCount: gameChatMessages.length,
-                          itemBuilder: (context, index) {
-                            final item = gameChatMessages[index];
-                            final mine = item['authorId'] == currentUserId;
-                            final time = DateTime.tryParse(
-                              item['createdAt']?.toString() ?? '',
-                            )?.toLocal();
-                            return Align(
-                              alignment: mine
-                                  ? Alignment.centerRight
-                                  : Alignment.centerLeft,
-                              child: Container(
-                                constraints: const BoxConstraints(maxWidth: 300),
-                                margin: const EdgeInsets.symmetric(vertical: 4),
-                                padding: const EdgeInsets.all(9),
-                                decoration: BoxDecoration(
-                                  color: mine
-                                      ? const Color(0xFF285D52)
-                                      : const Color(0xFF293541),
-                                  borderRadius: BorderRadius.circular(9),
-                                ),
-                                child: Column(
-                                  crossAxisAlignment: CrossAxisAlignment.start,
-                                  children: [
-                                    Text(
-                                      mine ? 'Вы' : (item['authorNickname']?.toString() ?? 'Игрок'),
-                                      style: const TextStyle(
-                                        fontSize: 11,
-                                        color: Color(0xFF55C6A9),
-                                        fontWeight: FontWeight.bold,
-                                      ),
-                                    ),
-                                    const SizedBox(height: 3),
-                                    Text(item['text']?.toString() ?? ''),
-                                    if (time != null)
-                                      Align(
-                                        alignment: Alignment.bottomRight,
-                                        child: Text(
-                                          '${time.hour.toString().padLeft(2, '0')}:${time.minute.toString().padLeft(2, '0')}',
-                                          style: const TextStyle(
-                                            fontSize: 10,
-                                            color: Colors.white54,
-                                          ),
-                                        ),
-                                      ),
-                                  ],
-                                ),
-                              ),
-                            );
-                          },
-                        ),
-                ),
-                const SizedBox(height: 10),
-                Row(
+              body: SafeArea(
+                child: Column(
                   children: [
                     Expanded(
-                      child: TextField(
-                        controller: gameChatController,
-                        maxLength: 1000,
-                        minLines: 1,
-                        maxLines: 3,
-                        decoration: const InputDecoration(
-                          hintText: 'Сообщение...',
-                          counterText: '',
-                          border: OutlineInputBorder(),
-                        ),
-                        onSubmitted: (_) {
-                          final text = gameChatController.text.trim();
-                          if (text.isEmpty || currentGameId != gameId) return;
-                          sendMessage({
-                            'type': 'send_game_chat',
-                            'gameId': gameId,
-                            'text': text,
-                          });
-                          gameChatController.clear();
-                        },
-                      ),
+                      child: gameChatMessages.isEmpty
+                          ? const Center(
+                              child: Text(
+                                'Сообщений пока нет.',
+                                style: TextStyle(color: Colors.white60),
+                              ),
+                            )
+                          : ListView.builder(
+                              controller: gameChatScrollController,
+                              padding: const EdgeInsets.all(12),
+                              itemCount: gameChatMessages.length,
+                              itemBuilder: (context, index) {
+                                final item = gameChatMessages[index];
+                                final mine = item['authorId'] == currentUserId;
+                                final time = DateTime.tryParse(
+                                  item['createdAt']?.toString() ?? '',
+                                )?.toLocal();
+                                return Align(
+                                  alignment: mine
+                                      ? Alignment.centerRight
+                                      : Alignment.centerLeft,
+                                  child: Container(
+                                    constraints: const BoxConstraints(maxWidth: 520),
+                                    margin: const EdgeInsets.symmetric(vertical: 4),
+                                    padding: const EdgeInsets.all(10),
+                                    decoration: BoxDecoration(
+                                      color: mine
+                                          ? const Color(0xFF285D52)
+                                          : const Color(0xFF293541),
+                                      borderRadius: BorderRadius.circular(9),
+                                    ),
+                                    child: Column(
+                                      crossAxisAlignment: CrossAxisAlignment.start,
+                                      children: [
+                                        Text(
+                                          mine ? 'Вы' : (item['authorNickname']?.toString() ?? 'Игрок'),
+                                          style: const TextStyle(
+                                            fontSize: 11,
+                                            color: Color(0xFF55C6A9),
+                                            fontWeight: FontWeight.bold,
+                                          ),
+                                        ),
+                                        const SizedBox(height: 3),
+                                        Text(item['text']?.toString() ?? ''),
+                                        if (time != null)
+                                          Align(
+                                            alignment: Alignment.bottomRight,
+                                            child: Text(
+                                              '${time.hour.toString().padLeft(2, '0')}:${time.minute.toString().padLeft(2, '0')}',
+                                              style: const TextStyle(
+                                                fontSize: 10,
+                                                color: Colors.white54,
+                                              ),
+                                            ),
+                                          ),
+                                      ],
+                                    ),
+                                  ),
+                                );
+                              },
+                            ),
                     ),
-                    IconButton(
-                      constraints: const BoxConstraints.tightFor(
-                        width: 64,
-                        height: 64,
+                    Container(
+                      padding: EdgeInsets.fromLTRB(
+                        12, 8, 12, 8 + MediaQuery.viewInsetsOf(context).bottom,
                       ),
-                      padding: EdgeInsets.zero,
-                      tooltip: 'Отправить',
-                      onPressed: () {
-                        final text = gameChatController.text.trim();
-                        if (text.isEmpty || currentGameId != gameId) return;
-                        sendMessage({
-                          'type': 'send_game_chat',
-                          'gameId': gameId,
-                          'text': text,
-                        });
-                        gameChatController.clear();
-                        updateDialog(() {});
-                      },
-                      icon: const Icon(
-                        Icons.send,
-                          size: 32,
-                        color: Color(0xFF55C6A9),
+                      color: const Color(0xFF171F29),
+                      child: Row(
+                        children: [
+                          Expanded(
+                            child: TextField(
+                              controller: gameChatController,
+                              maxLength: 1000,
+                              minLines: 1,
+                              maxLines: 4,
+                              decoration: const InputDecoration(
+                                hintText: 'Сообщение...',
+                                counterText: '',
+                                border: OutlineInputBorder(),
+                              ),
+                              onSubmitted: (_) {
+                                final text = gameChatController.text.trim();
+                                if (text.isEmpty || currentGameId != gameId) return;
+                                sendMessage({
+                                  'type': 'send_game_chat',
+                                  'gameId': gameId,
+                                  'text': text,
+                                });
+                                gameChatController.clear();
+                                updateChat(() {});
+                              },
+                            ),
+                          ),
+                          const SizedBox(width: 8),
+                          IconButton(
+                            constraints: const BoxConstraints.tightFor(
+                              width: 56, height: 56,
+                            ),
+                            tooltip: 'Отправить',
+                            onPressed: () {
+                              final text = gameChatController.text.trim();
+                              if (text.isEmpty || currentGameId != gameId) return;
+                              sendMessage({
+                                'type': 'send_game_chat',
+                                'gameId': gameId,
+                                'text': text,
+                              });
+                              gameChatController.clear();
+                              updateChat(() {});
+                            },
+                            icon: const Icon(
+                              Icons.send,
+                              size: 28,
+                              color: Color(0xFF55C6A9),
+                            ),
+                          ),
+                        ],
                       ),
                     ),
                   ],
                 ),
-              ],
-            ),
-          ),
-        );
-        },
+              ),
+            );
+          },
+        ),
       ),
     );
     gameChatDialogOpen = false;
     gameChatDialogSetState = null;
   }
-
 
   void scrollGlobalChatToBottom() {
     if (!globalChatScrollController.hasClients) return;
@@ -1446,162 +1435,151 @@ class _ChessHomePageState extends State<ChessHomePage>
     globalChatDialogOpen = true;
     sendMessage({'type': 'get_global_chat'});
 
-    await showDialog<void>(
-      context: context,
-      builder: (dialogContext) => StatefulBuilder(
-        builder: (context, updateDialog) {
-          globalChatDialogSetState = updateDialog;
-          return AlertDialog(
-            backgroundColor: const Color(0xFF171F29),
-            title: Row(
-              children: [
-                const Expanded(
-                  child: Text('Общий чат'),
-                ),
-                IconButton(
-                  constraints: const BoxConstraints.tightFor(
-                    width: 64,
-                    height: 64,
-                  ),
-                  padding: EdgeInsets.zero,
+    await Navigator.of(context).push<void>(
+      MaterialPageRoute(
+        builder: (chatContext) => StatefulBuilder(
+          builder: (context, updateChat) {
+            globalChatDialogSetState = updateChat;
+            return Scaffold(
+              backgroundColor: const Color(0xFF10151D),
+              appBar: AppBar(
+                backgroundColor: const Color(0xFF171F29),
+                title: const Text('Общий чат'),
+                leading: IconButton(
                   tooltip: 'Закрыть чат',
-                  onPressed: () => Navigator.pop(dialogContext),
-                  icon: const Icon(
-                    Icons.close,
-                  size: 32,
-                    color: Colors.white70,
-                  ),
+                  onPressed: () => Navigator.pop(chatContext),
+                  icon: const Icon(Icons.arrow_back),
                 ),
-              ],
-            ),
-            content: SizedBox(
-              width: (MediaQuery.sizeOf(context).width - 64)
-                  .clamp(0.0, 420.0)
-                  .toDouble(),
-              height: (MediaQuery.sizeOf(context).height * 0.55)
-                  .clamp(180.0, 360.0)
-                  .toDouble(),
-              child: Column(
-                children: [
-                  Expanded(
-                    child: globalChatMessages.isEmpty
-                        ? const Center(
-                            child: Text(
-                              'Сообщений пока нет.',
-                              style: TextStyle(color: Colors.white60),
-                            ),
-                          )
-                        : ListView.builder(
-                            controller: globalChatScrollController,
-                            itemCount: globalChatMessages.length,
-                            itemBuilder: (context, index) {
-                              final item = globalChatMessages[index];
-                              final mine = item['authorId'] == currentUserId;
-                              final time = DateTime.tryParse(
-                                item['createdAt']?.toString() ?? '',
-                              )?.toLocal();
-                              return Align(
-                                alignment: mine
-                                    ? Alignment.centerRight
-                                    : Alignment.centerLeft,
-                                child: Container(
-                                  constraints: const BoxConstraints(maxWidth: 300),
-                                  margin: const EdgeInsets.symmetric(vertical: 4),
-                                  padding: const EdgeInsets.all(9),
-                                  decoration: BoxDecoration(
-                                    color: mine
-                                        ? const Color(0xFF285D52)
-                                        : const Color(0xFF293541),
-                                    borderRadius: BorderRadius.circular(9),
-                                  ),
-                                  child: Column(
-                                    crossAxisAlignment: CrossAxisAlignment.start,
-                                    children: [
-                                      Text(
-                                        mine
-                                            ? 'Вы'
-                                            : (item['authorNickname']?.toString() ?? 'Игрок'),
-                                        style: const TextStyle(
-                                          fontSize: 11,
-                                          color: Color(0xFF55C6A9),
-                                          fontWeight: FontWeight.bold,
-                                        ),
-                                      ),
-                                      const SizedBox(height: 3),
-                                      Text(item['text']?.toString() ?? ''),
-                                      if (time != null)
-                                        Align(
-                                          alignment: Alignment.bottomRight,
-                                          child: Text(
-                                            '${time.hour.toString().padLeft(2, '0')}:${time.minute.toString().padLeft(2, '0')}',
-                                            style: const TextStyle(
-                                              fontSize: 10,
-                                              color: Colors.white54,
-                                            ),
+              ),
+              body: SafeArea(
+                child: Column(
+                  children: [
+                    Expanded(
+                      child: globalChatMessages.isEmpty
+                          ? const Center(
+                              child: Text(
+                                'Сообщений пока нет.',
+                                style: TextStyle(color: Colors.white60),
+                              ),
+                            )
+                          : ListView.builder(
+                              controller: globalChatScrollController,
+                              padding: const EdgeInsets.all(12),
+                              itemCount: globalChatMessages.length,
+                              itemBuilder: (context, index) {
+                                final item = globalChatMessages[index];
+                                final mine = item['authorId'] == currentUserId;
+                                final time = DateTime.tryParse(
+                                  item['createdAt']?.toString() ?? '',
+                                )?.toLocal();
+                                return Align(
+                                  alignment: mine
+                                      ? Alignment.centerRight
+                                      : Alignment.centerLeft,
+                                  child: Container(
+                                    constraints: const BoxConstraints(maxWidth: 520),
+                                    margin: const EdgeInsets.symmetric(vertical: 4),
+                                    padding: const EdgeInsets.all(10),
+                                    decoration: BoxDecoration(
+                                      color: mine
+                                          ? const Color(0xFF285D52)
+                                          : const Color(0xFF293541),
+                                      borderRadius: BorderRadius.circular(9),
+                                    ),
+                                    child: Column(
+                                      crossAxisAlignment: CrossAxisAlignment.start,
+                                      children: [
+                                        Text(
+                                          mine
+                                              ? 'Вы'
+                                              : (item['authorNickname']?.toString() ?? 'Игрок'),
+                                          style: const TextStyle(
+                                            fontSize: 11,
+                                            color: Color(0xFF55C6A9),
+                                            fontWeight: FontWeight.bold,
                                           ),
                                         ),
-                                    ],
+                                        const SizedBox(height: 3),
+                                        Text(item['text']?.toString() ?? ''),
+                                        if (time != null)
+                                          Align(
+                                            alignment: Alignment.bottomRight,
+                                            child: Text(
+                                              '${time.hour.toString().padLeft(2, '0')}:${time.minute.toString().padLeft(2, '0')}',
+                                              style: const TextStyle(
+                                                fontSize: 10,
+                                                color: Colors.white54,
+                                              ),
+                                            ),
+                                          ),
+                                      ],
+                                    ),
                                   ),
-                                ),
-                              );
+                                );
+                              },
+                            ),
+                    ),
+                    Container(
+                      padding: EdgeInsets.fromLTRB(
+                        12, 8, 12, 8 + MediaQuery.viewInsetsOf(context).bottom,
+                      ),
+                      color: const Color(0xFF171F29),
+                      child: Row(
+                        children: [
+                          Expanded(
+                            child: TextField(
+                              controller: globalChatController,
+                              maxLength: 1000,
+                              minLines: 1,
+                              maxLines: 4,
+                              decoration: const InputDecoration(
+                                hintText: 'Сообщение...',
+                                counterText: '',
+                                border: OutlineInputBorder(),
+                              ),
+                              onSubmitted: (_) {
+                                final text = globalChatController.text.trim();
+                                if (text.isEmpty) return;
+                                sendMessage({
+                                  'type': 'send_global_chat',
+                                  'text': text,
+                                });
+                                globalChatController.clear();
+                                updateChat(() {});
+                              },
+                            ),
+                          ),
+                          const SizedBox(width: 8),
+                          IconButton(
+                            constraints: const BoxConstraints.tightFor(
+                              width: 56, height: 56,
+                            ),
+                            tooltip: 'Отправить',
+                            onPressed: () {
+                              final text = globalChatController.text.trim();
+                              if (text.isEmpty) return;
+                              sendMessage({
+                                'type': 'send_global_chat',
+                                'text': text,
+                              });
+                              globalChatController.clear();
+                              updateChat(() {});
                             },
+                            icon: const Icon(
+                              Icons.send,
+                              size: 28,
+                              color: Color(0xFF55C6A9),
+                            ),
                           ),
-                  ),
-                  const SizedBox(height: 10),
-                  Row(
-                    children: [
-                      Expanded(
-                        child: TextField(
-                          controller: globalChatController,
-                          maxLength: 1000,
-                          minLines: 1,
-                          maxLines: 3,
-                          decoration: const InputDecoration(
-                            hintText: 'Сообщение...',
-                            counterText: '',
-                            border: OutlineInputBorder(),
-                          ),
-                          onSubmitted: (_) {
-                            final text = globalChatController.text.trim();
-                            if (text.isEmpty) return;
-                            sendMessage({
-                              'type': 'send_global_chat',
-                              'text': text,
-                            });
-                            globalChatController.clear();
-                          },
-                        ),
+                        ],
                       ),
-                      IconButton(
-                        constraints: const BoxConstraints.tightFor(
-                          width: 64,
-                          height: 64,
-                        ),
-                        padding: EdgeInsets.zero,
-                        tooltip: 'Отправить',
-                        onPressed: () {
-                          final text = globalChatController.text.trim();
-                          if (text.isEmpty) return;
-                          sendMessage({
-                            'type': 'send_global_chat',
-                            'text': text,
-                          });
-                          globalChatController.clear();
-                          updateDialog(() {});
-                        },
-                        icon: const Icon(
-                          Icons.send,
-                          size: 32,
-                          color: Color(0xFF55C6A9),
-                        ),
-                      ),
-                    ],
-                  ),
-                ],
+                    ),
+                  ],
+                ),
               ),
-            ),
-          );
-        },
+            );
+          },
+        ),
       ),
     );
     globalChatDialogOpen = false;
