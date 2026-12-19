@@ -587,12 +587,16 @@ function sendMyGames(socket: WebSocket, accountId: string) {
   const result = games.map(managedGame => {
     const color = getPlayerColor(managedGame, accountId);
 
+    const opponentId = color === "white"
+      ? managedGame.blackPlayerId
+      : managedGame.whitePlayerId;
     const opponentNickname = color === "white"
       ? managedGame.blackNickname
       : managedGame.whiteNickname;
 
     return {
       gameId: managedGame.id,
+      opponentAvatar: onlineUsers.get(opponentId)?.avatar ?? null,
       mode: managedGame.mode,
       duration: managedGame.duration,
       opponentNickname,
@@ -646,7 +650,12 @@ async function sendGameTables(
       completedAt,
       whiteNickname: game.whiteNickname,
       blackNickname: game.blackNickname,
+      whiteAvatar: onlineUsers.get(game.whitePlayerId)?.avatar ?? null,
+      blackAvatar: onlineUsers.get(game.blackPlayerId)?.avatar ?? null,
       opponentNickname: color === "white" ? game.blackNickname : game.whiteNickname,
+      opponentAvatar: color === "white"
+        ? onlineUsers.get(game.blackPlayerId)?.avatar ?? null
+        : onlineUsers.get(game.whitePlayerId)?.avatar ?? null,
       mode: game.mode,
       duration: game.duration,
       elapsedMs,
@@ -882,6 +891,8 @@ async function sendGameStateToSocket(
       mode: managedGame.mode,
       whiteNickname: managedGame.whiteNickname,
       blackNickname: managedGame.blackNickname,
+      whiteAvatar: onlineUsers.get(managedGame.whitePlayerId)?.avatar ?? null,
+      blackAvatar: onlineUsers.get(managedGame.blackPlayerId)?.avatar ?? null,
       chatAllowed: color !== null,
       board: view.board,
       visible: view.visible,
@@ -922,6 +933,8 @@ async function sendGameStateToSocket(
     mode: archivedGame.mode,
     whiteNickname: archivedGame.whiteNickname,
     blackNickname: archivedGame.blackNickname,
+    whiteAvatar: (await getProfile(archivedGame.whitePlayerId))?.avatar ?? null,
+    blackAvatar: (await getProfile(archivedGame.blackPlayerId))?.avatar ?? null,
     chatAllowed:
       archivedGame.whitePlayerId === accountId ||
       archivedGame.blackPlayerId === accountId,
