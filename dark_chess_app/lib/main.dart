@@ -209,6 +209,7 @@ class _ChessHomePageState extends State<ChessHomePage>
   List<Map<String, dynamic>> myPublicRequests = [];
   String? currentUserId;
   String? currentUserNickname;
+  String? currentUserAvatar;
   bool openProfileAfterResponse = false;
   Map<String, dynamic>? publicProfile;
   String? publicProfileUserId;
@@ -1626,6 +1627,11 @@ class _ChessHomePageState extends State<ChessHomePage>
             authSubmitting = false;
             reconnectAttempts = 0;
             currentUserId = message['userId']?.toString();
+            final authProfile = message['profile'];
+            if (authProfile is Map) {
+              currentUserNickname = authProfile['nickname']?.toString();
+              currentUserAvatar = authProfile['avatar']?.toString();
+            }
             connectionStatus = 'Аккаунт подтверждён';
             errorMessage = '';
             sendMessage({'type': 'get_game_tables'});
@@ -2073,6 +2079,8 @@ class _ChessHomePageState extends State<ChessHomePage>
             if (publicProfileUserId == currentUserId) {
               currentUserNickname =
                   receivedProfile['nickname']?.toString();
+              currentUserAvatar =
+                  receivedProfile['avatar']?.toString();
             }
             if (openProfileAfterResponse) {
               openProfileAfterResponse = false;
@@ -3525,9 +3533,11 @@ class _ChessHomePageState extends State<ChessHomePage>
                 color: const Color(0xFF202830),
                 child: ListTile(
                   contentPadding: const EdgeInsets.symmetric(horizontal: 10),
-                  leading: const CircleAvatar(
-                    backgroundColor: Color(0xFF303A43),
-                    child: Icon(Icons.person_outline, color: Colors.white38),
+                  leading: buildAvatar(
+                    currentUserAvatar,
+                    radius: 20,
+                    backgroundColor: const Color(0xFF303A43),
+                    iconColor: Colors.white38,
                   ),
                   title: const Text(
                     'Ваша заявка',
@@ -5240,17 +5250,24 @@ void showInvitationDialog() {
         onTap: gameId.isEmpty || isSelected
             ? null
             : () => selectGame(gameId),
-        leading: Icon(
-          isFinished
-              ? Icons.emoji_events_outlined
-              : yourTurn
-                  ? Icons.play_circle_outline
-                  : Icons.hourglass_empty,
-          color: isFinished
-              ? Colors.amber
-              : yourTurn
-                  ? const Color(0xFF55C6A9)
-                  : Colors.white54,
+        leading: Row(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            buildAvatar(game['opponentAvatar']?.toString(), radius: 18),
+            const SizedBox(width: 8),
+            Icon(
+              isFinished
+                  ? Icons.emoji_events_outlined
+                  : yourTurn
+                      ? Icons.play_circle_outline
+                      : Icons.hourglass_empty,
+              color: isFinished
+                  ? Colors.amber
+                  : yourTurn
+                      ? const Color(0xFF55C6A9)
+                      : Colors.white54,
+            ),
+          ],
         ),
         title: Text(
           opponent,
@@ -5414,10 +5431,25 @@ void showInvitationDialog() {
                   onTap: rowTap,
                 ),
                 DataCell(
-                  Text(
-                    players,
-                    maxLines: 1,
-                    overflow: TextOverflow.ellipsis,
+                  Row(
+                    mainAxisSize: MainAxisSize.min,
+                    children: [
+                      if (gamesTableTab == 'my')
+                        buildAvatar(game['opponentAvatar']?.toString(), radius: 13)
+                      else ...[
+                        buildAvatar(game['whiteAvatar']?.toString(), radius: 13),
+                        const SizedBox(width: 3),
+                        buildAvatar(game['blackAvatar']?.toString(), radius: 13),
+                      ],
+                      const SizedBox(width: 7),
+                      Flexible(
+                        child: Text(
+                          players,
+                          maxLines: 1,
+                          overflow: TextOverflow.ellipsis,
+                        ),
+                      ),
+                    ],
                   ),
                   onTap: rowTap,
                 ),
