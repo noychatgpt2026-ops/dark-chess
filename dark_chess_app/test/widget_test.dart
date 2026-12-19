@@ -694,8 +694,11 @@ void main() {
     var table = tester.widget<DataTable>(find.byType(DataTable));
     expect(table.columns.length, 8);
     expect(table.rows.length, 1);
-    expect(table.rows.single.cells[0].child, isA<Text>());
-    expect((table.rows.single.cells[0].child as Text).data, '♙');
+    final myColorCell = table.rows.single.cells[0].child as Center;
+    expect(myColorCell.child, isA<Container>());
+    final myColorMarker = myColorCell.child as Container;
+    final myColorDecoration = myColorMarker.decoration as BoxDecoration;
+    expect(myColorDecoration.color, const Color(0xFF4F754F));
     expect(find.text('Борис'), findsOneWidget);
     expect(find.text('Завершена'), findsOneWidget);
     expect(find.text('2 мин'), findsOneWidget);
@@ -705,7 +708,9 @@ void main() {
 
     table = tester.widget<DataTable>(find.byType(DataTable));
     expect(table.rows.length, 1);
-    expect((table.rows.single.cells[0].child as Text).data, '—');
+    final spectatorColorCell = table.rows.single.cells[0].child as Center;
+    expect(spectatorColorCell.child, isA<Text>());
+    expect((spectatorColorCell.child as Text).data, '—');
     // Выбор партии выполняется нажатием на ячейку, без встроенного
     // чекбокса DataRow.
     expect(table.rows.single.onSelectChanged, isNull);
