@@ -3327,6 +3327,8 @@ class _ChessHomePageState extends State<ChessHomePage>
 
     showDialog(
       context: context,
+      useSafeArea: false,
+      barrierDismissible: false,
       builder: (dialogContext) {
         return StatefulBuilder(
           builder: (context, updateDialog) {
@@ -3334,147 +3336,214 @@ class _ChessHomePageState extends State<ChessHomePage>
                 ? [5, 10, 15]
                 : [1, 3, 5, 10, 15, 30];
 
-            return AlertDialog(
-              backgroundColor: const Color(0xFF1B242E),
-              title: Row(
-                children: [
-                  const Expanded(child: Text('Новая заявка')),
-                  IconButton(
-                    tooltip: 'Отмена',
-                    constraints: const BoxConstraints.tightFor(
-                      width: 64,
-                      height: 64,
-                    ),
-                    padding: EdgeInsets.zero,
-                    onPressed: () => Navigator.pop(dialogContext),
-                    icon: const Icon(Icons.close, size: 32),
-                  ),
-                ],
-              ),
-              content: Column(
-                mainAxisSize: MainAxisSize.min,
-                children: [
-                  const Align(
-                    alignment: Alignment.centerLeft,
-                    child: Text('Режим партии'),
-                  ),
-                  const SizedBox(height: 8),
-                  Wrap(
-                    spacing: 8,
-                    runSpacing: 8,
-                    children: [
-                      SizedBox(
-                        height: 64,
-                        child: OutlinedButton.icon(
-                          onPressed: () => updateDialog(() {
-                            selectedMode = 'blitz';
-                            selectedDuration = 5;
-                          }),
-                          icon: buildGameModeIcon('blitz', iconSize: 32),
-                          label: const Text('Блиц'),
-                          style: OutlinedButton.styleFrom(
-                            minimumSize: const Size.fromHeight(64),
-                            backgroundColor: selectedMode == 'blitz'
-                                ? const Color(0xFF285D52)
-                                : Colors.transparent,
-                            foregroundColor: Colors.white,
-                            side: const BorderSide(
-                              color: Color(0xFF55C6A9),
+            return Scaffold(
+              backgroundColor: const Color(0xFF10151D),
+              body: SafeArea(
+                child: Column(
+                  children: [
+                    Container(
+                      width: double.infinity,
+                      padding: const EdgeInsets.symmetric(
+                        horizontal: 12,
+                        vertical: 8,
+                      ),
+                      decoration: const BoxDecoration(
+                        color: Color(0xFF1B242E),
+                        border: Border(
+                          bottom: BorderSide(color: Color(0xFF344650)),
+                        ),
+                      ),
+                      child: Row(
+                        children: [
+                          const Expanded(
+                            child: Text(
+                              'Новая заявка',
+                              style: TextStyle(
+                                fontSize: 20,
+                                fontWeight: FontWeight.bold,
+                              ),
                             ),
-                            padding: const EdgeInsets.symmetric(horizontal: 12),
+                          ),
+                          IconButton(
+                            tooltip: 'Закрыть',
+                            onPressed: () => Navigator.pop(dialogContext),
+                            icon: const Icon(Icons.close, size: 28),
+                          ),
+                        ],
+                      ),
+                    ),
+                    Expanded(
+                      child: SingleChildScrollView(
+                        padding: const EdgeInsets.fromLTRB(20, 24, 20, 28),
+                        child: Center(
+                          child: ConstrainedBox(
+                            constraints: const BoxConstraints(maxWidth: 560),
+                            child: Column(
+                              crossAxisAlignment: CrossAxisAlignment.stretch,
+                              children: [
+                                const Text(
+                                  'Режим партии',
+                                  style: TextStyle(
+                                    fontSize: 17,
+                                    fontWeight: FontWeight.w600,
+                                  ),
+                                ),
+                                const SizedBox(height: 12),
+                                LayoutBuilder(
+                                  builder: (context, constraints) {
+                                    final buttonWidth =
+                                        (constraints.maxWidth - 12) / 2;
+                                    return Wrap(
+                                      spacing: 12,
+                                      runSpacing: 12,
+                                      children: [
+                                        SizedBox(
+                                          width: buttonWidth,
+                                          height: 72,
+                                          child: OutlinedButton.icon(
+                                            onPressed: () => updateDialog(() {
+                                              selectedMode = 'blitz';
+                                              selectedDuration = 5;
+                                            }),
+                                            icon: buildGameModeIcon(
+                                              'blitz',
+                                              iconSize: 30,
+                                            ),
+                                            label: const Text('Блиц'),
+                                            style: OutlinedButton.styleFrom(
+                                              backgroundColor:
+                                                  selectedMode == 'blitz'
+                                                      ? const Color(0xFF285D52)
+                                                      : Colors.transparent,
+                                              foregroundColor: Colors.white,
+                                              side: const BorderSide(
+                                                color: Color(0xFF55C6A9),
+                                              ),
+                                            ),
+                                          ),
+                                        ),
+                                        SizedBox(
+                                          width: buttonWidth,
+                                          height: 72,
+                                          child: OutlinedButton.icon(
+                                            onPressed: () => updateDialog(() {
+                                              selectedMode = 'correspondence';
+                                              selectedDuration = 1;
+                                            }),
+                                            icon: buildGameModeIcon(
+                                              'correspondence',
+                                              iconSize: 30,
+                                            ),
+                                            label: const Text('Заочные'),
+                                            style: OutlinedButton.styleFrom(
+                                              backgroundColor:
+                                                  selectedMode == 'correspondence'
+                                                      ? const Color(0xFF285D52)
+                                                      : Colors.transparent,
+                                              foregroundColor: Colors.white,
+                                              side: const BorderSide(
+                                                color: Color(0xFF55C6A9),
+                                              ),
+                                            ),
+                                          ),
+                                        ),
+                                      ],
+                                    );
+                                  },
+                                ),
+                                const SizedBox(height: 32),
+                                Text(
+                                  selectedMode == 'blitz'
+                                      ? 'Минут на партию каждому'
+                                      : 'Дней на каждый ход',
+                                  style: const TextStyle(
+                                    fontSize: 17,
+                                    fontWeight: FontWeight.w600,
+                                  ),
+                                ),
+                                const SizedBox(height: 12),
+                                Wrap(
+                                  spacing: 12,
+                                  runSpacing: 12,
+                                  children: durations.map((duration) {
+                                    final isSelected =
+                                        selectedDuration == duration;
+                                    return SizedBox(
+                                      width: 76,
+                                      height: 72,
+                                      child: OutlinedButton(
+                                        onPressed: () => updateDialog(
+                                          () => selectedDuration = duration,
+                                        ),
+                                        style: OutlinedButton.styleFrom(
+                                          backgroundColor: isSelected
+                                              ? const Color(0xFF285D52)
+                                              : Colors.transparent,
+                                          foregroundColor: Colors.white,
+                                          side: const BorderSide(
+                                            color: Color(0xFF55C6A9),
+                                          ),
+                                          textStyle: const TextStyle(
+                                            fontSize: 20,
+                                            fontWeight: FontWeight.bold,
+                                          ),
+                                        ),
+                                        child: Text('$duration'),
+                                      ),
+                                    );
+                                  }).toList(),
+                                ),
+                              ],
+                            ),
                           ),
                         ),
                       ),
-                      SizedBox(
-                        height: 64,
-                        child: OutlinedButton.icon(
-                          onPressed: () => updateDialog(() {
-                            selectedMode = 'correspondence';
-                            selectedDuration = 1;
-                          }),
-                          icon: buildGameModeIcon(
-                            'correspondence',
-                            iconSize: 32,
-                          ),
-                          label: const Text('Заочные'),
-                          style: OutlinedButton.styleFrom(
-                            minimumSize: const Size.fromHeight(64),
-                            backgroundColor: selectedMode == 'correspondence'
-                                ? const Color(0xFF285D52)
-                                : Colors.transparent,
-                            foregroundColor: Colors.white,
-                            side: const BorderSide(
-                              color: Color(0xFF55C6A9),
+                    ),
+                    Container(
+                      width: double.infinity,
+                      padding: const EdgeInsets.fromLTRB(20, 12, 20, 16),
+                      decoration: const BoxDecoration(
+                        color: Color(0xFF1B242E),
+                        border: Border(
+                          top: BorderSide(color: Color(0xFF344650)),
+                        ),
+                      ),
+                      child: Center(
+                        child: ConstrainedBox(
+                          constraints: const BoxConstraints(maxWidth: 560),
+                          child: SizedBox(
+                            width: double.infinity,
+                            height: 64,
+                            child: ElevatedButton.icon(
+                              onPressed: () async {
+                                if (!await ensureGameCreationAllowed()) return;
+                                sendMessage({
+                                  'type': 'create_public_request',
+                                  'mode': selectedMode,
+                                  'duration': selectedDuration,
+                                  'adRewarded': activeGameCount >= 3,
+                                });
+                                if (dialogContext.mounted) {
+                                  Navigator.pop(dialogContext);
+                                }
+                              },
+                              icon: const Icon(Icons.add, size: 28),
+                              label: const Text(
+                                'Создать заявку',
+                                style: TextStyle(fontSize: 17),
+                              ),
+                              style: ElevatedButton.styleFrom(
+                                backgroundColor: const Color(0xFF285D52),
+                                foregroundColor: Colors.white,
+                              ),
                             ),
-                            padding: const EdgeInsets.symmetric(horizontal: 12),
                           ),
                         ),
                       ),
-                    ],
-                  ),
-                  const SizedBox(height: 14),
-                  Align(
-                    alignment: Alignment.centerLeft,
-                    child: Text(
-                      selectedMode == 'blitz'
-                          ? 'Минут на партию каждому'
-                          : 'Дней на каждый ход',
                     ),
-                  ),
-                  const SizedBox(height: 8),
-                  Wrap(
-                    spacing: 8,
-                    runSpacing: 8,
-                    children: durations.map((duration) {
-                      final isSelected = selectedDuration == duration;
-                      return SizedBox(
-                        width: 64,
-                        height: 64,
-                        child: OutlinedButton(
-                          onPressed: () => updateDialog(
-                            () => selectedDuration = duration,
-                          ),
-                          style: OutlinedButton.styleFrom(
-                            minimumSize: const Size(64, 64),
-                            backgroundColor: isSelected
-                                ? const Color(0xFF285D52)
-                                : Colors.transparent,
-                            foregroundColor: Colors.white,
-                            side: const BorderSide(
-                              color: Color(0xFF55C6A9),
-                            ),
-                            padding: EdgeInsets.zero,
-                          ),
-                          child: Text('$duration'),
-                        ),
-                      );
-                    }).toList(),
-                  ),
-                ],
-              ),
-              actions: [
-                ElevatedButton.icon(
-                  onPressed: () async {
-                    if (!await ensureGameCreationAllowed()) return;
-                    sendMessage({
-                      'type': 'create_public_request',
-                      'mode': selectedMode,
-                      'duration': selectedDuration,
-                      'adRewarded': activeGameCount >= 3,
-                    });
-                    if (dialogContext.mounted) {
-                      Navigator.pop(dialogContext);
-                    }
-                  },
-                  icon: const Icon(Icons.add, size: 32),
-                  label: const Text('Создать'),
-                  style: ElevatedButton.styleFrom(
-                    minimumSize: const Size.fromHeight(64),
-                    backgroundColor: const Color(0xFF285D52),
-                    foregroundColor: Colors.white,
-                  ),
+                  ],
                 ),
-              ],
+              ),
             );
           },
         );
