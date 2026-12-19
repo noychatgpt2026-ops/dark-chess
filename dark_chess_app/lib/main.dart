@@ -1013,14 +1013,33 @@ class _ChessHomePageState extends State<ChessHomePage>
   }
 
   Widget buildAvatar(String? avatar, {double radius = 20, Color backgroundColor = const Color(0xFF285D52), Color iconColor = Colors.white}) {
-    final image = avatarImageProvider(avatar);
+    final hasNetworkImage = avatar != null &&
+        avatar.isNotEmpty &&
+        !avatar.startsWith('preset:');
+
     return CircleAvatar(
       radius: radius,
       backgroundColor: backgroundColor,
-      backgroundImage: image,
-      child: image == null
-          ? Icon(avatarPresetIcon(avatar), color: iconColor, size: radius * 1.05)
-          : null,
+      child: hasNetworkImage
+          ? ClipOval(
+              child: Image.network(
+                avatarUrl(avatar),
+                width: radius * 2,
+                height: radius * 2,
+                fit: BoxFit.cover,
+                gaplessPlayback: true,
+                errorBuilder: (context, error, stackTrace) => Icon(
+                  avatarPresetIcon(avatar),
+                  color: iconColor,
+                  size: radius * 1.05,
+                ),
+              ),
+            )
+          : Icon(
+              avatarPresetIcon(avatar),
+              color: iconColor,
+              size: radius * 1.05,
+            ),
     );
   }
 
@@ -2174,11 +2193,23 @@ class _ChessHomePageState extends State<ChessHomePage>
 
           case 'avatar_updated':
             errorMessage = '';
-            if (message['profile'] is Map && publicProfile != null) {
-              publicProfile = {
-                ...publicProfile!,
-                'profile': Map<String, dynamic>.from(message['profile']),
-              };
+            if (message['profile'] is Map) {
+              final updatedProfile =
+                  Map<String, dynamic>.from(message['profile']);
+              if (updatedProfile['userId']?.toString() == currentUserId) {
+                currentUserAvatar = updatedProfile['avatar']?.toString();
+                if (playerColor == 'white') {
+                  currentGameWhiteAvatar = currentUserAvatar;
+                } else if (playerColor == 'black') {
+                  currentGameBlackAvatar = currentUserAvatar;
+                }
+              }
+              if (publicProfile != null) {
+                publicProfile = {
+                  ...publicProfile!,
+                  'profile': updatedProfile,
+                };
+              }
             }
             final refreshedUserId = publicProfileUserId;
             if (refreshedUserId != null && refreshedUserId == currentUserId) {
