@@ -3,7 +3,6 @@ import 'dart:convert';
 import 'ads/ad_service.dart';
 import 'package:image_picker/image_picker.dart';
 
-import 'package:flutter/foundation.dart' show kIsWeb;
 import 'package:material_ui/material_ui.dart';
 import 'package:flutter_secure_storage/flutter_secure_storage.dart';
 import 'package:web_socket_channel/web_socket_channel.dart';
@@ -4655,13 +4654,7 @@ void showInvitationDialog() {
               overflow: TextOverflow.ellipsis,
               style: TextStyle(
                 fontWeight: isCurrentTurn ? FontWeight.w800 : FontWeight.w600,
-                color: kIsWeb
-                    ? (isWhite ? Colors.white : const Color(0xFF203126))
-                    : isCurrentTurn
-                        ? const Color(0xFF8CFFD5)
-                        : isWhite
-                            ? Colors.white
-                            : const Color(0xFF203126),
+                color: isWhite ? Colors.white : const Color(0xFF203126),
               ),
             ),
           ),
