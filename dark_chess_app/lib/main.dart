@@ -11,6 +11,64 @@ void main() {
   runApp(const DarkChessApp());
 }
 
+class _FlatPawnPainter extends CustomPainter {
+  const _FlatPawnPainter({
+    required this.fillColor,
+    required this.outlineColor,
+  });
+
+  final Color fillColor;
+  final Color outlineColor;
+
+  @override
+  void paint(Canvas canvas, Size size) {
+    final sx = size.width / 100;
+    final sy = size.height / 100;
+    canvas.save();
+    canvas.scale(sx, sy);
+
+    final fill = Paint()
+      ..color = fillColor
+      ..style = PaintingStyle.fill;
+    final outline = Paint()
+      ..color = outlineColor
+      ..style = PaintingStyle.stroke
+      ..strokeWidth = 4
+      ..strokeJoin = StrokeJoin.round
+      ..strokeCap = StrokeCap.round;
+
+    final head = Path()
+      ..addOval(Rect.fromCircle(center: const Offset(50, 20), radius: 13));
+    final body = Path()
+      ..moveTo(43, 35)
+      ..lineTo(39, 49)
+      ..cubicTo(37, 59, 31, 69, 25, 77)
+      ..lineTo(75, 77)
+      ..cubicTo(69, 69, 63, 59, 61, 49)
+      ..lineTo(57, 35)
+      ..close();
+    final base = Path()
+      ..moveTo(25, 80)
+      ..lineTo(75, 80)
+      ..lineTo(81, 88)
+      ..lineTo(19, 88)
+      ..close();
+
+    for (final path in [head, body, base]) {
+      canvas.drawPath(path, fill);
+      canvas.drawPath(path, outline);
+    }
+
+    canvas.restore();
+  }
+
+  @override
+  bool shouldRepaint(covariant _FlatPawnPainter oldDelegate) {
+    return oldDelegate.fillColor != fillColor ||
+        oldDelegate.outlineColor != outlineColor;
+  }
+}
+
 class DarkChessApp extends StatelessWidget {
   const DarkChessApp({
     super.key,
@@ -304,27 +362,40 @@ class _ChessHomePageState extends State<ChessHomePage>
 
   late final AnimationController moveHintController;
 
-  // Временное отображение фигур символами Unicode.
-  // Размер увеличен так, чтобы символ занимал почти всю клетку.
+  // Отображение шахматных фигур. Пешка рисуется плоским векторным
+  // силуэтом, чтобы не зависеть от системного Unicode-шрифта.
   Widget buildPieceImage(
     String color,
     String type, {
     double? size,
   }) {
+    final fillColor = color == 'white'
+        ? const Color(0xFFFFFDF5)
+        : const Color(0xFF303638);
+
+    if (type == 'pawn') {
+      return Transform.translate(
+        offset: Offset(0, (size ?? 100) * 0.08),
+        child: CustomPaint(
+          size: Size.square((size ?? 100) * 0.82),
+          painter: _FlatPawnPainter(
+            fillColor: fillColor,
+            outlineColor: const Color(0xFF000000),
+          ),
+        ),
+      );
+    }
+
     const symbols = <String, String>{
       'king': '♚',
       'queen': '♛',
       'rook': '♜',
       'bishop': '♝',
       'knight': '♞',
-      'pawn': '\u265F\uFE0E',
     };
 
     final symbol = symbols[type] ?? '';
     final fontSize = (size ?? 100) * 1.12;
-    final fillColor = color == 'white'
-        ? const Color(0xFFFFFDF5)
-        : const Color(0xFF303638);
 
     return Transform.translate(
       offset: Offset(0, (size ?? 100) * 0.12),
