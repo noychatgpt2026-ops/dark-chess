@@ -7,7 +7,7 @@ import 'package:material_ui/material_ui.dart';
 import 'package:flutter_secure_storage/flutter_secure_storage.dart';
 import 'package:web_socket_channel/web_socket_channel.dart';
 
-const int Версия = 2612200130;
+const int appVersion = 2612200130;
 
 String formatVersion(int version) {
   final digits = version.toString().padLeft(10, '0');
@@ -6474,7 +6474,7 @@ void showInvitationDialog() {
         ),
         const SizedBox(height: 8),
         Text(
-          'Клиент: ${formatVersion(Версия)}  ·  Сервер: ${serverVersion == null ? 'не определён' : formatVersion(serverVersion!)}',
+          'Клиент: ${formatVersion(appVersion)}  ·  Сервер: ${serverVersion == null ? 'не определён' : formatVersion(serverVersion!)}',
           textAlign: TextAlign.center,
           style: const TextStyle(
             color: Color(0xFF91A0B2),
