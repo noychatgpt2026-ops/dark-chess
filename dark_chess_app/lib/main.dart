@@ -3202,7 +3202,21 @@ class _ChessHomePageState extends State<ChessHomePage>
 
             return AlertDialog(
               backgroundColor: const Color(0xFF1B242E),
-              title: const Text('Создать открытую заявку'),
+              title: Row(
+                children: [
+                  const Expanded(child: Text('Новая заявка')),
+                  IconButton(
+                    tooltip: 'Отмена',
+                    constraints: const BoxConstraints.tightFor(
+                      width: 64,
+                      height: 64,
+                    ),
+                    padding: EdgeInsets.zero,
+                    onPressed: () => Navigator.pop(dialogContext),
+                    icon: const Icon(Icons.close, size: 32),
+                  ),
+                ],
+              ),
               content: Column(
                 mainAxisSize: MainAxisSize.min,
                 children: [
@@ -3305,16 +3319,6 @@ class _ChessHomePageState extends State<ChessHomePage>
                 ],
               ),
               actions: [
-                OutlinedButton.icon(
-                  onPressed: () => Navigator.pop(dialogContext),
-                  icon: const Icon(Icons.close, size: 32),
-                  label: const Text('Отмена'),
-                  style: OutlinedButton.styleFrom(
-                    minimumSize: const Size.fromHeight(64),
-                    foregroundColor: Colors.white,
-                    side: const BorderSide(color: Color(0xFF55C6A9)),
-                  ),
-                ),
                 ElevatedButton.icon(
                   onPressed: () async {
                     if (!await ensureGameCreationAllowed()) return;
