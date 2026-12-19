@@ -153,6 +153,8 @@ class _ChessHomePageState extends State<ChessHomePage>
   String? playerColor;
   String? currentGameWhiteNickname;
   String? currentGameBlackNickname;
+  String? currentGameWhiteAvatar;
+  String? currentGameBlackAvatar;
   String currentTurn = 'white';
   String? winner;
   bool gameCompleted = false;
@@ -936,6 +938,18 @@ class _ChessHomePageState extends State<ChessHomePage>
       return null;
     }
     return NetworkImage(avatarUrl(avatar));
+  }
+
+  Widget buildAvatar(String? avatar, {double radius = 20, Color backgroundColor = const Color(0xFF285D52), Color iconColor = Colors.white}) {
+    final image = avatarImageProvider(avatar);
+    return CircleAvatar(
+      radius: radius,
+      backgroundColor: backgroundColor,
+      backgroundImage: image,
+      child: image == null
+          ? Icon(avatarPresetIcon(avatar), color: iconColor, size: radius * 1.05)
+          : null,
+    );
   }
 
   IconData avatarPresetIcon(String? avatar) {
@@ -1855,6 +1869,8 @@ class _ChessHomePageState extends State<ChessHomePage>
                 message['whiteNickname']?.toString() ?? currentGameWhiteNickname;
             currentGameBlackNickname =
                 message['blackNickname']?.toString() ?? currentGameBlackNickname;
+            currentGameWhiteAvatar = message['whiteAvatar']?.toString() ?? currentGameWhiteAvatar;
+            currentGameBlackAvatar = message['blackAvatar']?.toString() ?? currentGameBlackAvatar;
             currentGameMode = message['mode']?.toString() ?? currentGameMode;
             currentTurn = message['currentTurn']?.toString() ?? 'white';
             winner = message['winner']?.toString();
@@ -3428,10 +3444,7 @@ class _ChessHomePageState extends State<ChessHomePage>
                 color: const Color(0xFF263B3B),
                 child: ListTile(
                   contentPadding: const EdgeInsets.symmetric(horizontal: 10),
-                  leading: const CircleAvatar(
-                    backgroundColor: Color(0xFF285D52),
-                    child: Icon(Icons.mail_outline, color: Color(0xFF8CFFD5)),
-                  ),
+                  leading: buildAvatar(invitation['fromAvatar']?.toString(), radius: 20),
                   title: Text(
                     invitation['fromNickname']?.toString() ?? 'Игрок',
                     style: const TextStyle(fontWeight: FontWeight.bold),
@@ -3478,10 +3491,7 @@ class _ChessHomePageState extends State<ChessHomePage>
                 color: const Color(0xFF263440),
                 child: ListTile(
                   contentPadding: const EdgeInsets.symmetric(horizontal: 10),
-                  leading: const CircleAvatar(
-                    backgroundColor: Color(0xFF344650),
-                    child: Icon(Icons.public, color: Color(0xFFB7C7C4)),
-                  ),
+                  leading: buildAvatar(request['fromAvatar']?.toString(), radius: 20, backgroundColor: const Color(0xFF344650), iconColor: const Color(0xFFB7C7C4)),
                   title: Text(
                     request['fromNickname']?.toString() ?? 'Игрок',
                     style: const TextStyle(fontWeight: FontWeight.bold),
@@ -3969,9 +3979,7 @@ void showInvitationDialog() {
                                     requestPublicProfile(userId);
                                   }
                                 },
-                                leading: const CircleAvatar(
-                                  child: Icon(Icons.person),
-                                ),
+                                leading: buildAvatar(player['avatar']?.toString(), radius: 20),
                                 title: Text(
                                   player['nickname']?.toString() ??
                                       player['login']?.toString() ??
@@ -4534,18 +4542,11 @@ void showInvitationDialog() {
       ),
       child: Row(
         children: [
-          CircleAvatar(
+          buildAvatar(
+            color == 'white' ? currentGameWhiteAvatar : currentGameBlackAvatar,
             radius: 16,
-            backgroundColor: isWhite
-                ? const Color(0xFF55C6A9)
-                : const Color(0xFF526C70),
-            child: Icon(
-              Icons.person,
-              color: isWhite
-                  ? const Color(0xFF102019)
-                  : Colors.white,
-              size: 20,
-            ),
+            backgroundColor: isWhite ? const Color(0xFF55C6A9) : const Color(0xFF526C70),
+            iconColor: isWhite ? const Color(0xFF102019) : Colors.white,
           ),
           const SizedBox(width: 9),
           Container(
