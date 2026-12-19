@@ -3,6 +3,7 @@ import 'dart:convert';
 import 'ads/ad_service.dart';
 import 'package:image_picker/image_picker.dart';
 
+import 'package:flutter/foundation.dart' show kIsWeb;
 import 'package:material_ui/material_ui.dart';
 import 'package:flutter_secure_storage/flutter_secure_storage.dart';
 import 'package:web_socket_channel/web_socket_channel.dart';
@@ -4654,11 +4655,13 @@ void showInvitationDialog() {
               overflow: TextOverflow.ellipsis,
               style: TextStyle(
                 fontWeight: isCurrentTurn ? FontWeight.w800 : FontWeight.w600,
-                color: isCurrentTurn
-                    ? const Color(0xFF8CFFD5)
-                    : isWhite
-                        ? Colors.white
-                        : const Color(0xFF203126),
+                color: kIsWeb
+                    ? (isWhite ? Colors.white : const Color(0xFF203126))
+                    : isCurrentTurn
+                        ? const Color(0xFF8CFFD5)
+                        : isWhite
+                            ? Colors.white
+                            : const Color(0xFF203126),
               ),
             ),
           ),
@@ -5488,12 +5491,25 @@ void showInvitationDialog() {
               selected: isSelected,
               cells: [
                 DataCell(
-                  Text(
-                    color == 'white' ? '♙' : color == 'black' ? '♟' : '—',
-                    style: TextStyle(
-                      fontSize: 22,
-                      color: color == 'white' ? Colors.white : Colors.white70,
-                    ),
+                  Center(
+                    child: color == 'white' || color == 'black'
+                        ? Container(
+                            width: 15,
+                            height: 15,
+                            decoration: BoxDecoration(
+                              color: color == 'white'
+                                  ? const Color(0xFF4F754F)
+                                  : const Color(0xFFC1D9B4),
+                              shape: BoxShape.circle,
+                              border: Border.all(
+                                color: color == 'white'
+                                    ? const Color(0xFF355535)
+                                    : const Color(0xFFA4C398),
+                                width: 1,
+                              ),
+                            ),
+                          )
+                        : const Text('—'),
                   ),
                   onTap: rowTap,
                 ),
