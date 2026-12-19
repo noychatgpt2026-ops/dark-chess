@@ -7,6 +7,13 @@ import 'package:material_ui/material_ui.dart';
 import 'package:flutter_secure_storage/flutter_secure_storage.dart';
 import 'package:web_socket_channel/web_socket_channel.dart';
 
+const int Версия = 2612200130;
+
+String formatVersion(int version) {
+  final digits = version.toString().padLeft(10, '0');
+  return '${digits.substring(0, 6)}_${digits.substring(6)}';
+}
+
 void main() {
   runApp(const DarkChessApp());
 }
@@ -208,6 +215,7 @@ class _ChessHomePageState extends State<ChessHomePage>
   bool authAttempted = false;
 
   String connectionStatus = 'Подключение к серверу...';
+  int? serverVersion;
   String? playerColor;
   String? currentGameWhiteNickname;
   String? currentGameBlackNickname;
@@ -1687,6 +1695,7 @@ class _ChessHomePageState extends State<ChessHomePage>
       void processMessage() {
         switch (message['type']) {
           case 'auth_required':
+            serverVersion = (message['serverVersion'] as num?)?.toInt();
             break;
 
           case 'auth_success':
@@ -6489,6 +6498,15 @@ void showInvitationDialog() {
             ),
           ),
         ],
+        const SizedBox(height: 8),
+        Text(
+          'Клиент ${formatVersion(Версия)}  ·  Сервер ${serverVersion == null ? 'не определён' : formatVersion(serverVersion!)}',
+          textAlign: TextAlign.center,
+          style: const TextStyle(
+            color: Color(0xFF718096),
+            fontSize: 10,
+          ),
+        ),
       ],
     );
   }
