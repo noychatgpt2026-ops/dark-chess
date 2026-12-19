@@ -4,8 +4,6 @@ import { join } from "node:path";
 import { dataDirectory } from "./server/src/storage/dataDirectory";
 import { WebSocket, WebSocketServer } from "ws";
 
-const Версия = 2612200130;
-
 import { Color } from "./server/src/engine/board";
 import { Position, getPossibleMoves } from "./server/src/engine/moves";
 
@@ -107,6 +105,8 @@ import {
 import { getGameChat, appendGameChatMessage, getGameChatForPlayer, getGameChatUnreadCountsForPlayer, deleteGameChat, getGlobalChat, appendGlobalChatMessage } from "./server/src/social/gameChat";
 import { isGameParticipant } from "./server/src/social/gameAccess";
 import { buildLastMoveAtByUser } from "./server/src/social/leaderboardActivity";
+
+const Версия = 2612200130;
 
 const avatarDirectory = join(dataDirectory, "avatars");
 
