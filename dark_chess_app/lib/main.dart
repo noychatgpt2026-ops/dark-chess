@@ -6368,58 +6368,97 @@ void showInvitationDialog() {
   }
 
   Widget buildLobby(double boardSize) {
-    final actionButtonWidth =
-        boardSize < 420 ? boardSize : (boardSize - 16) / 3;
+    final actionButtonWidth = (boardSize - 16) / 3;
+
+    Widget lobbyActionButton({
+      required double width,
+      required VoidCallback onPressed,
+      required IconData icon,
+      required String label,
+      required bool outlined,
+    }) {
+      final child = SizedBox(
+        width: width,
+        height: width,
+        child: Column(
+          mainAxisAlignment: MainAxisAlignment.center,
+          children: [
+            Icon(icon, size: 36),
+            const SizedBox(height: 7),
+            Padding(
+              padding: const EdgeInsets.symmetric(horizontal: 3),
+              child: Text(
+                label,
+                textAlign: TextAlign.center,
+                maxLines: 2,
+                overflow: TextOverflow.ellipsis,
+                style: const TextStyle(
+                  fontSize: 11,
+                  height: 1.1,
+                  fontWeight: FontWeight.w600,
+                ),
+              ),
+            ),
+          ],
+        ),
+      );
+
+      if (outlined) {
+        return OutlinedButton(
+          onPressed: onPressed,
+          style: OutlinedButton.styleFrom(
+            foregroundColor: Colors.white,
+            side: const BorderSide(color: Color(0xFF55C6A9)),
+            padding: EdgeInsets.zero,
+            minimumSize: Size(width, width),
+            maximumSize: Size(width, width),
+            tapTargetSize: MaterialTapTargetSize.shrinkWrap,
+          ),
+          child: child,
+        );
+      }
+
+      return ElevatedButton(
+        onPressed: onPressed,
+        style: ElevatedButton.styleFrom(
+          backgroundColor: const Color(0xFF285D52),
+          foregroundColor: Colors.white,
+          padding: EdgeInsets.zero,
+          minimumSize: Size(width, width),
+          maximumSize: Size(width, width),
+          tapTargetSize: MaterialTapTargetSize.shrinkWrap,
+        ),
+        child: child,
+      );
+    }
 
     return Column(
       children: [
         SizedBox(
           width: boardSize,
-          child: Wrap(
-            spacing: 8,
-            runSpacing: 8,
+          child: Row(
+            mainAxisAlignment: MainAxisAlignment.spaceBetween,
             children: [
-              SizedBox(
+              lobbyActionButton(
                 width: actionButtonWidth,
-                child: ElevatedButton.icon(
-                  onPressed: openLeaderboard,
-                  icon: const Icon(Icons.emoji_events, size: 32),
-                  label: const Text('Рейтинг'),
-                  style: ElevatedButton.styleFrom(
-                    backgroundColor: const Color(0xFF285D52),
-                    foregroundColor: Colors.white,
-                    minimumSize: const Size.fromHeight(64),
-                    padding: const EdgeInsets.symmetric(vertical: 14),
-                  ),
-                ),
+                onPressed: openLeaderboard,
+                icon: Icons.emoji_events,
+                label: 'Рейтинг',
+                outlined: false,
               ),
-              SizedBox(
+              lobbyActionButton(
                 width: actionButtonWidth,
-                child: OutlinedButton.icon(
-                  onPressed: openGlobalChat,
-                  icon: const Icon(Icons.chat_bubble_outline, size: 32),
-                  label: const Text('Общий чат'),
-                  style: OutlinedButton.styleFrom(
-                    foregroundColor: Colors.white,
-                    side: const BorderSide(color: Color(0xFF55C6A9)),
-                    minimumSize: const Size.fromHeight(64),
-                    padding: const EdgeInsets.symmetric(vertical: 14),
-                  ),
-                ),
+                onPressed: openGlobalChat,
+                icon: Icons.chat_bubble_outline,
+                label: 'Общий чат',
+                outlined: true,
               ),
-              SizedBox(
+              lobbyActionButton(
                 width: actionButtonWidth,
-                child: ElevatedButton.icon(
-                  onPressed: openHistory,
-                  icon: const Icon(Icons.history, size: 32),
-                  label: const Text('История игр'),
-                  style: ElevatedButton.styleFrom(
-                    backgroundColor: const Color(0xFF285D52),
-                    foregroundColor: Colors.white,
-                    minimumSize: const Size.fromHeight(64),
-                    padding: const EdgeInsets.symmetric(vertical: 14),
-                  ),
-                ),
+                onPressed: openHistory,
+                icon: Icons.history,
+                label: 'История игр',
+                outlined: false,
               ),
             ],
           ),
