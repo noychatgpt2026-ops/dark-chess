@@ -263,6 +263,32 @@ export function makeMove(
   return true;
 }
 
+/**
+ * Проверяет допустимость хода на копии позиции, не меняя состояние партии.
+ * Используется сервером для проверки отложенных ходов.
+ */
+export function canMakeMove(
+  game: GameState,
+  from: Position,
+  to: Position,
+  promotion?: PromotionPiece
+): boolean {
+  const piece = game.board[from.row]?.[from.col];
+  if (!piece) return false;
+
+  const simulatedGame: GameState = {
+    board: copyBoard(game.board),
+    // При планировании очередь ещё принадлежит сопернику.
+    // Проверяем ход так, как если бы очередь уже перешла к владельцу фигуры.
+    currentTurn: piece.color,
+    winner: game.winner,
+    castlingRights: copyCastlingRights(game.castlingRights),
+    // Проверочный ход не должен добавлять запись в историю настоящей партии.
+    history: [...game.history]
+  };
+  return makeMove(simulatedGame, from, to, promotion);
+}
+
 export function getGameView(
   game: GameState,
   color: Color,

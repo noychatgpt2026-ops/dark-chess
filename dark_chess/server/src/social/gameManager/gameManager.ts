@@ -54,8 +54,33 @@ export interface ManagedGameClock {
   serverTime: string;
 }
 
+function validateGameSettings(mode: GameMode, duration: number): void {
+  if (mode !== "blitz" && mode !== "correspondence") {
+    throw new Error("Недопустимый режим партии.");
+  }
+
+  const allowedDurations = mode === "blitz"
+    ? [5, 10, 15]
+    : [1, 3, 5, 10, 15, 30];
+
+  if (!Number.isInteger(duration) || !allowedDurations.includes(duration)) {
+    throw new Error("Недопустимая продолжительность партии.");
+  }
+}
+
 function durationToMilliseconds(mode: GameMode, duration: number): number {
   return duration * (mode === "blitz" ? 60_000 : 86_400_000);
+}
+
+// Начальная позиция занимает history[0], затем по одному элементу на ход.
+export const MIN_MOVES_PER_PLAYER_TO_START_CLOCKS = 1;
+export const MIN_MOVES_PER_PLAYER_TO_SAVE_ON_RESIGNATION = 2;
+
+export function hasEachPlayerMadeAtLeastMoves(
+  game: Pick<ManagedGame, "state">,
+  movesPerPlayer: number
+): boolean {
+  return game.state.history.length >= 1 + movesPerPlayer * 2;
 }
 
 function getClockValues(game: ManagedGame, now: number) {
@@ -110,11 +135,14 @@ export async function initializeGameManager(): Promise<void> {
     games.clear();
 
     for (const savedGame of savedGames) {
-      if (savedGame.completedAt) continue;
+      // Завершённые партии временно сохраняем в менеджере: сервер
+      // повторно завершит архивирование/запись статистики при старте.
+      // После этого они не восстанавливаются как активные подключения.
 
       // Совместимость с партиями, сохранёнными старой версией.
       const legacyGame = savedGame as ManagedGame & {
         createdAt?: string;
+        draftExpiresAt?: string;
         isActive?: boolean;
       };
 
@@ -124,21 +152,55 @@ export async function initializeGameManager(): Promise<void> {
         new Date().toISOString();
 
       const isActive =
-        typeof legacyGame.isActive === "boolean"
-          ? legacyGame.isActive
-          : (legacyGame.state?.history?.length ?? 0) >= 5;
+        legacyGame.isActive === true ||
+        hasEachPlayerMadeAtLeastMoves(
+          legacyGame,
+          MIN_MOVES_PER_PLAYER_TO_START_CLOCKS
+        );
 
       const durationMs = durationToMilliseconds(
         legacyGame.mode,
         legacyGame.duration
       );
 
+      // Не допускаем зависания часов из-за повреждённой даты или остатка времени.
+      const savedTurnStartedAt =
+        typeof legacyGame.turnStartedAt === "string" &&
+        Number.isFinite(Date.parse(legacyGame.turnStartedAt))
+          ? legacyGame.turnStartedAt
+          : null;
+
+      // Сохраняем остаток времени текущего хода и для блица, и для
+      // заочной партии. Время продолжает идти от turnStartedAt даже
+      // пока сервер перезапущен; перезапуск не должен давать новый срок.
+      // Некорректные значения старого/повреждённого сохранения исправляем.
+      const restoredWhiteTime =
+        typeof legacyGame.whiteTimeRemainingMs === "number" &&
+        Number.isFinite(legacyGame.whiteTimeRemainingMs) &&
+        legacyGame.whiteTimeRemainingMs >= 0
+          ? legacyGame.whiteTimeRemainingMs
+          : durationMs;
+
+      const restoredBlackTime =
+        typeof legacyGame.blackTimeRemainingMs === "number" &&
+        Number.isFinite(legacyGame.blackTimeRemainingMs) &&
+        legacyGame.blackTimeRemainingMs >= 0
+          ? legacyGame.blackTimeRemainingMs
+          : durationMs;
+
+      // Убираем устаревшее поле срока жизни из сохранений предыдущих версий.
+      const {
+        draftExpiresAt: legacyDraftExpiresAt,
+        ...savedGameWithoutDraftExpiry
+      } = legacyGame;
+      void legacyDraftExpiresAt;
+
       const game: ManagedGame = {
-        ...legacyGame,
+        ...savedGameWithoutDraftExpiry,
         createdAt,
         isActive,
         startedAt: isActive
-          ? legacyGame.startedAt ?? createdAt
+          ? legacyGame.startedAt ?? new Date().toISOString()
           : null,
         completionReason:
           legacyGame.completionReason ??
@@ -146,16 +208,10 @@ export async function initializeGameManager(): Promise<void> {
             ? (legacyGame.state?.winner ? "king_captured" : null)
             : null),
         drawOfferBy: legacyGame.drawOfferBy ?? null,
-        whiteTimeRemainingMs:
-          typeof legacyGame.whiteTimeRemainingMs === "number"
-            ? legacyGame.whiteTimeRemainingMs
-            : durationMs,
-        blackTimeRemainingMs:
-          typeof legacyGame.blackTimeRemainingMs === "number"
-            ? legacyGame.blackTimeRemainingMs
-            : durationMs,
+        whiteTimeRemainingMs: restoredWhiteTime,
+        blackTimeRemainingMs: restoredBlackTime,
         turnStartedAt: isActive
-          ? legacyGame.turnStartedAt ?? new Date().toISOString()
+          ? savedTurnStartedAt ?? new Date().toISOString()
           : null,
         lastMoveAtByPlayer: legacyGame.lastMoveAtByPlayer ?? {}
       };
@@ -181,6 +237,8 @@ export async function createManagedGame(
     if (!initialized) {
       throw new Error("Менеджер партий не инициализирован.");
     }
+
+    validateGameSettings(mode, duration);
 
     if (whitePlayerId === blackPlayerId) {
       throw new Error("Нельзя играть самому с собой.");
@@ -223,11 +281,7 @@ export async function createManagedGame(
   });
 }
 
-/**
- * Активирует партию после двух ходов каждого игрока.
- * Начальная позиция занимает history[0], поэтому history.length >= 5
- * означает, что оба игрока сделали по два хода.
- */
+/** Активирует игровые часы после первого хода каждого игрока. */
 export async function activateManagedGame(
   gameId: string
 ): Promise<ManagedGame | null> {
@@ -238,7 +292,7 @@ export async function activateManagedGame(
       return game ?? null;
     }
 
-    if (game.state.history.length < 5) {
+    if (!hasEachPlayerMadeAtLeastMoves(game, MIN_MOVES_PER_PLAYER_TO_START_CLOCKS)) {
       return game;
     }
 
@@ -279,7 +333,8 @@ export function getManagedGameClock(
 export async function advanceManagedGameClock(
   gameId: string,
   moverColor: Color,
-  now = Date.now()
+  moveReceivedAt = Date.now(),
+  nextTurnStartedAt = moveReceivedAt
 ): Promise<ManagedGame | null> {
   return withMutationLock(async () => {
     const game = games.get(gameId);
@@ -289,12 +344,23 @@ export async function advanceManagedGameClock(
 
     const started = game.turnStartedAt
       ? Date.parse(game.turnStartedAt)
-      : now;
+      : moveReceivedAt;
     const elapsed = Number.isFinite(started)
-      ? Math.max(0, now - started)
+      ? Math.max(0, moveReceivedAt - started)
       : 0;
 
-    if (moverColor === "white") {
+    if (game.mode === "correspondence") {
+      // В заочном режиме duration — лимит на один ход для каждого игрока.
+      // После принятого хода обоим игрокам доступен полный лимит их следующего хода.
+      game.whiteTimeRemainingMs = durationToMilliseconds(
+        game.mode,
+        game.duration
+      );
+      game.blackTimeRemainingMs = durationToMilliseconds(
+        game.mode,
+        game.duration
+      );
+    } else if (moverColor === "white") {
       game.whiteTimeRemainingMs = Math.max(
         0,
         game.whiteTimeRemainingMs - elapsed
@@ -310,7 +376,7 @@ export async function advanceManagedGameClock(
     // Время последнего хода всё равно должно быть списано.
     game.turnStartedAt = game.state.winner
       ? null
-      : new Date(now).toISOString();
+      : new Date(nextTurnStartedAt).toISOString();
     await persistGames();
     return game;
   });
@@ -375,6 +441,12 @@ export async function expireManagedGameIfNeeded(
       game.state.winner = "white";
     }
 
+    // Флаг по времени тоже завершает партию вне обычного хода.
+    const finalHistoryEntry = game.state.history.at(-1);
+    if (finalHistoryEntry) {
+      finalHistoryEntry.winner = game.state.winner;
+    }
+
     game.turnStartedAt = null;
     game.completedAt = new Date(now).toISOString();
     game.completionReason = "timeout";
@@ -394,8 +466,9 @@ export function getPlayerManagedGames(
   userId: string
 ): ManagedGame[] {
   return Array.from(games.values()).filter(game =>
-    game.whitePlayerId === userId ||
-    game.blackPlayerId === userId
+    !game.completedAt &&
+    (game.whitePlayerId === userId ||
+      game.blackPlayerId === userId)
   );
 }
 
@@ -445,6 +518,15 @@ export async function finishManagedGame(
     }
 
     game.state.winner = winner;
+
+    // Сдача и согласованная ничья завершают партию вне обычного хода.
+    // Обновляем итог последней позиции истории, чтобы повтор партии
+    // показывал фактический результат, а не winner из предыдущего хода.
+    const finalHistoryEntry = game.state.history.at(-1);
+    if (finalHistoryEntry) {
+      finalHistoryEntry.winner = winner;
+    }
+
     game.completedAt = new Date().toISOString();
     game.turnStartedAt = null;
     game.completionReason = reason;

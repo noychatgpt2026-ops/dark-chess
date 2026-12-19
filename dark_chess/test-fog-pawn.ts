@@ -42,4 +42,5 @@ if (
   console.log("\nPASS: зона видимости пешки обновилась.");
 } else {
   console.log("\nFAIL: проверка не пройдена.");
+  process.exitCode = 1;
 }
