@@ -5145,62 +5145,54 @@ void showInvitationDialog() {
     return Container(
       width: width,
       height: height,
-      padding: const EdgeInsets.symmetric(horizontal: 0, vertical: 6),
+      padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 3),
       decoration: BoxDecoration(
         color: capturedColor == 'white'
             ? const Color(0xFF4F754F)
             : const Color(0xFFC1D9B4),
-        borderRadius: BorderRadius.circular(7),
+        borderRadius: BorderRadius.circular(6),
         border: Border.all(
           color: capturedColor == 'white'
               ? const Color(0xFF355535)
               : const Color(0xFFA4C398),
         ),
       ),
+      alignment: Alignment.centerLeft,
       child: groups.isEmpty
           ? const SizedBox.shrink()
           : SingleChildScrollView(
-              child: Column(
+              scrollDirection: Axis.horizontal,
+              physics: const BouncingScrollPhysics(),
+              child: Row(
                 mainAxisSize: MainAxisSize.min,
                 children: [
                   for (final group in groups) ...[
-                    Builder(
-                      builder: (context) {
-                        final capturedImage = buildPieceImage(
-                          capturedColor,
-                          group.key,
-                          size: 19,
-                        );
-                        const pieceHeight = 22.0;
-                        const overlap = 15.4; // Перекрытие 30% высоты фигуры.
-                        final stackHeight =
-                            pieceHeight + (group.value - 1) * overlap;
-
-                        return SizedBox(
-                          width: width,
-                          height: stackHeight,
-                          child: Stack(
-                            clipBehavior: Clip.none,
-                            children: [
-                              for (var i = 0; i < group.value; i++)
-                                Positioned(
-                                  left: 0,
-                                  top: i * overlap,
-                                  child: SizedBox(
-                                    width: width,
-                                    height: pieceHeight,
-                                    child: Align(
-                                      alignment: Alignment.center,
-                                      child: capturedImage,
-                                    ),
+                    SizedBox(
+                      width: 20 + (group.value - 1) * 11.0,
+                      height: 25,
+                      child: Stack(
+                        clipBehavior: Clip.none,
+                        children: [
+                          for (var i = 0; i < group.value; i++)
+                            Positioned(
+                              left: i * 11.0,
+                              top: 1,
+                              child: SizedBox(
+                                width: 20,
+                                height: 22,
+                                child: Center(
+                                  child: buildPieceImage(
+                                    capturedColor,
+                                    group.key,
+                                    size: 18,
                                   ),
                                 ),
-                            ],
-                          ),
-                        );
-                      },
+                              ),
+                            ),
+                        ],
+                      ),
                     ),
-                    const SizedBox(height: 9),
+                    const SizedBox(width: 8),
                   ],
                 ],
               ),
@@ -6060,10 +6052,9 @@ void showInvitationDialog() {
             'Соперник'
         : 'Соперник';
 
-    final capturedPanelWidth =
-        ((boardSize * 0.10).clamp(38.0, 48.0) * 0.6).toDouble();
-    final boardDisplaySize =
-        boardSize - capturedPanelWidth * 2 - 4;
+    // Боковые панели убраны: доска занимает всю доступную ширину.
+    final boardDisplaySize = boardSize;
+    final capturedPanelHeight = 34.0;
     final ownCaptureColor = playerColor ?? 'white';
     final opponentCaptureColor =
         ownCaptureColor == 'white' ? 'black' : 'white';
@@ -6153,76 +6144,69 @@ void showInvitationDialog() {
         ),
         const SizedBox(height: 8),
 
-        // Слева показываем взятия текущего игрока, справа — соперника.
-        // Для чёрных сторонки меняются местами вместе с ориентацией доски.
-        Row(
-          mainAxisAlignment: MainAxisAlignment.center,
-          crossAxisAlignment: CrossAxisAlignment.center,
-          children: [
-            buildCapturedPiecesPanel(
-              capturerColor: ownCaptureColor,
-              width: capturedPanelWidth,
-              height: boardDisplaySize,
+        // Сбитые вами фигуры располагаются горизонтально над доской.
+        buildCapturedPiecesPanel(
+          capturerColor: ownCaptureColor,
+          width: boardSize,
+          height: capturedPanelHeight,
+        ),
+        const SizedBox(height: 3),
+        Container(
+          width: boardDisplaySize,
+          height: boardDisplaySize,
+          padding: const EdgeInsets.all(4),
+          decoration: BoxDecoration(
+            border: Border.all(
+              color: isMyTurnNow
+                  ? const Color(0xFF35D07F)
+                  : const Color(0xFF080D12),
+              width: 5,
             ),
-            const SizedBox(width: 2),
-            Container(
-              width: boardDisplaySize,
-              height: boardDisplaySize,
-              padding: const EdgeInsets.all(4),
-              decoration: BoxDecoration(
-                border: Border.all(
-                  color: isMyTurnNow
-                      ? const Color(0xFF35D07F)
-                      : const Color(0xFF080D12),
-                  width: 5,
-                ),
-                borderRadius: BorderRadius.circular(8),
-                boxShadow: isMyTurnNow
-                    ? [
-                        BoxShadow(
-                          color: const Color(0xFF35D07F)
-                              .withValues(alpha: 0.22),
-                          blurRadius: 9,
-                          spreadRadius: 1,
-                        ),
-                      ]
-                    : const [],
+            borderRadius: BorderRadius.circular(8),
+            boxShadow: isMyTurnNow
+                ? [
+                    BoxShadow(
+                      color: const Color(0xFF35D07F).withValues(alpha: 0.22),
+                      blurRadius: 9,
+                      spreadRadius: 1,
+                    ),
+                  ]
+                : const [],
+          ),
+          child: Stack(
+            alignment: Alignment.center,
+            children: [
+              RepaintBoundary(
+                child: buildBoard(boardDisplaySize - 8),
               ),
-              child: Stack(
-                alignment: Alignment.center,
-                children: [
-                  RepaintBoundary(
-                    child: buildBoard(boardDisplaySize - 8),
-                  ),
-                  if (isReviewing && !gameCompleted)
-                    IgnorePointer(
-                      child: SizedBox(
-                        width: (boardDisplaySize - 8) / 4,
-                        height: (boardDisplaySize - 8) / 4,
-                        child: Center(
-                          child: Text(
-                            'R',
-                            style: TextStyle(
-                              color: Colors.red,
-                              fontSize: (boardDisplaySize - 8) / 8,
-                              fontWeight: FontWeight.w900,
-                            ),
-                          ),
+              if (isReviewing && !gameCompleted)
+                IgnorePointer(
+                  child: SizedBox(
+                    width: (boardDisplaySize - 8) / 4,
+                    height: (boardDisplaySize - 8) / 4,
+                    child: Center(
+                      child: Text(
+                        'R',
+                        style: TextStyle(
+                          color: Colors.red,
+                          fontSize: (boardDisplaySize - 8) / 8,
+                          fontWeight: FontWeight.w900,
                         ),
                       ),
                     ),
-                ],
-              ),
-            ),
-            const SizedBox(width: 2),
-            buildCapturedPiecesPanel(
-              capturerColor: opponentCaptureColor,
-              width: capturedPanelWidth,
-              height: boardDisplaySize,
-            ),
-          ],
+                  ),
+                ),
+            ],
+          ),
         ),
-        const SizedBox(height: 8),
+        const SizedBox(height: 3),
+        // Сбитые соперником фигуры располагаются горизонтально под доской.
+        buildCapturedPiecesPanel(
+          capturerColor: opponentCaptureColor,
+          width: boardSize,
+          height: capturedPanelHeight,
+        ),
+        const SizedBox(height: 3),
 
         if (gameCompleted || shownWinner != null)
           Builder(
@@ -6320,7 +6304,8 @@ void showInvitationDialog() {
             playerColor ?? 'white',
           ),
         ),
-        const SizedBox(height: 18),
+        const SizedBox(height: 8),
+        const SizedBox(height: 10),
         buildHistoryPanel(boardSize),
         const SizedBox(height: 14),
         buildGameActions(boardSize),
