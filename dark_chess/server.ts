@@ -462,7 +462,8 @@ async function sendPublicRequests(
 
       return {
         ...request,
-        fromNickname: profile?.nickname ?? "Игрок"
+        fromNickname: profile?.nickname ?? "Игрок",
+        fromAvatar: profile?.avatar ?? null
       };
     })
   );
@@ -507,7 +508,9 @@ async function broadcastPublicRequests() {
       requests: lists.requests.map(request => ({
         ...request,
         fromNickname:
-          profilesByUserId.get(request.fromUserId)?.nickname ?? "Игрок"
+          profilesByUserId.get(request.fromUserId)?.nickname ?? "Игрок",
+        fromAvatar:
+          profilesByUserId.get(request.fromUserId)?.avatar ?? null
       })),
       myRequests: lists.myRequests
     });
@@ -783,6 +786,8 @@ function sendGameState(gameId: string) {
       gameId,
       color,
       mode: managedGame.mode,
+      whiteAvatar: onlineUsers.get(managedGame.whitePlayerId)?.avatar ?? null,
+      blackAvatar: onlineUsers.get(managedGame.blackPlayerId)?.avatar ?? null,
       chatAllowed: true,
       board: view.board,
       visible: view.visible,
@@ -1719,7 +1724,8 @@ requestId?: unknown;
 
       return {
         ...invitation,
-        fromNickname: senderProfile?.nickname ?? "Игрок"
+        fromNickname: senderProfile?.nickname ?? "Игрок",
+        fromAvatar: senderProfile?.avatar ?? null
       };
     })
   );
