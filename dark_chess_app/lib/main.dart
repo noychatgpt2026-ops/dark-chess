@@ -6208,6 +6208,16 @@ void showInvitationDialog() {
         ),
         const SizedBox(height: 3),
 
+        // Плашка текущего игрока сразу под нижней панелью сбитых фигур.
+        SizedBox(
+          width: boardSize,
+          child: buildPlayer(
+            bottomPlayerName,
+            playerColor ?? 'white',
+          ),
+        ),
+        const SizedBox(height: 12),
+
         if (gameCompleted || shownWinner != null)
           Builder(
             builder: (context) {
@@ -6296,16 +6306,6 @@ void showInvitationDialog() {
           ),
         ],
 
-        // Снизу всегда текущий пользователь; часы его цвета.
-        SizedBox(
-          width: boardSize,
-          child: buildPlayer(
-            bottomPlayerName,
-            playerColor ?? 'white',
-          ),
-        ),
-        const SizedBox(height: 8),
-        const SizedBox(height: 10),
         buildHistoryPanel(boardSize),
         const SizedBox(height: 14),
         buildGameActions(boardSize),
