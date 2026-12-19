@@ -4,6 +4,8 @@ import { join } from "node:path";
 import { dataDirectory } from "./server/src/storage/dataDirectory";
 import { WebSocket, WebSocketServer } from "ws";
 
+const Версия = 2612200130;
+
 import { Color } from "./server/src/engine/board";
 import { Position, getPossibleMoves } from "./server/src/engine/moves";
 
@@ -1179,7 +1181,8 @@ wss.on("connection", (socket) => {
 
   send(socket, {
     type: "auth_required",
-    message: "Войдите в аккаунт или зарегистрируйтесь."
+    message: "Войдите в аккаунт или зарегистрируйтесь.",
+    serverVersion: Версия
   });
 
   // ------------------------------------------------
