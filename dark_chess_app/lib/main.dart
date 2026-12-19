@@ -2832,6 +2832,12 @@ class _ChessHomePageState extends State<ChessHomePage>
           length: 2,
           child: AlertDialog(
             backgroundColor: const Color(0xFF1B242E),
+            insetPadding: EdgeInsets.zero,
+            titlePadding: const EdgeInsets.fromLTRB(12, 12, 8, 0),
+            contentPadding: const EdgeInsets.fromLTRB(12, 0, 12, 12),
+            constraints: BoxConstraints.tight(
+              MediaQuery.sizeOf(dialogContext),
+            ),
             title: Builder(
               builder: (titleContext) {
                 final tabController =
@@ -2943,12 +2949,8 @@ class _ChessHomePageState extends State<ChessHomePage>
               },
             ),
             content: SizedBox(
-              width: (MediaQuery.sizeOf(dialogContext).width - 64)
-                  .clamp(0.0, 460.0)
-                  .toDouble(),
-              height: (MediaQuery.sizeOf(dialogContext).height * 0.55)
-                  .clamp(120.0, 480.0)
-                  .toDouble(),
+              width: MediaQuery.sizeOf(dialogContext).width - 48,
+              height: MediaQuery.sizeOf(dialogContext).height - 120,
               child: Column(
                 children: [
                   Expanded(
