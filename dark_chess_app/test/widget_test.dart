@@ -706,9 +706,12 @@ void main() {
     table = tester.widget<DataTable>(find.byType(DataTable));
     expect(table.rows.length, 1);
     expect((table.rows.single.cells[0].child as Text).data, '—');
-    expect(table.rows.single.onSelectChanged, isNotNull);
+    // Выбор партии выполняется нажатием на ячейку, без встроенного
+    // чекбокса DataRow.
+    expect(table.rows.single.onSelectChanged, isNull);
+    expect(table.rows.single.cells.first.onTap, isNotNull);
 
-    table.rows.single.onSelectChanged!(true);
+    table.rows.single.cells.first.onTap!();
     await tester.pump();
 
     expect(
