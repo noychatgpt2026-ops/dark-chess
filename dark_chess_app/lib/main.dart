@@ -6472,6 +6472,16 @@ void showInvitationDialog() {
             ],
           ),
         ),
+        const SizedBox(height: 8),
+        Text(
+          'Клиент: ${formatVersion(Версия)}  ·  Сервер: ${serverVersion == null ? 'не определён' : formatVersion(serverVersion!)}',
+          textAlign: TextAlign.center,
+          style: const TextStyle(
+            color: Color(0xFF91A0B2),
+            fontSize: 11,
+            fontWeight: FontWeight.w600,
+          ),
+        ),
         // Рекламный баннер размещается только в лобби:
         // во время партии, в истории и на экранах входа рекламы нет.
         if (adService.isEnabled) ...[
@@ -6498,15 +6508,6 @@ void showInvitationDialog() {
             ),
           ),
         ],
-        const SizedBox(height: 8),
-        Text(
-          'Клиент ${formatVersion(Версия)}  ·  Сервер ${serverVersion == null ? 'не определён' : formatVersion(serverVersion!)}',
-          textAlign: TextAlign.center,
-          style: const TextStyle(
-            color: Color(0xFF718096),
-            fontSize: 10,
-          ),
-        ),
       ],
     );
   }
