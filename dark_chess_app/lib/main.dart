@@ -689,13 +689,19 @@ class _ChessHomePageState extends State<ChessHomePage>
         final isCritical = !isCorrespondence && remaining <= 15000;
         final isWarning = !isCorrespondence && remaining <= 60000;
 
+        final isWhite = color == 'white';
+        final playerPanelColor = isWhite
+            ? const Color(0xFF4F754F)
+            : const Color(0xFFC1D9B4);
         final signalColor = isCritical
             ? Colors.redAccent
             : isWarning
                 ? Colors.orangeAccent
                 : isActive
-                    ? const Color(0xFF55C6A9)
-                    : const Color(0xFF526C70);
+                    ? const Color(0xFF35D07F)
+                    : (isWhite
+                        ? const Color(0xFF355535)
+                        : const Color(0xFFA4C398));
 
         return AnimatedContainer(
           duration: const Duration(milliseconds: 180),
@@ -707,9 +713,7 @@ class _ChessHomePageState extends State<ChessHomePage>
                 ? const Color(0xFF512B32)
                 : isWarning
                     ? const Color(0xFF493A27)
-                    : isActive
-                        ? const Color(0xFF285D52)
-                        : const Color(0xFF263440),
+                    : playerPanelColor,
             borderRadius: BorderRadius.circular(8),
             border: Border.all(color: signalColor, width: 1.6),
           ),
@@ -719,7 +723,11 @@ class _ChessHomePageState extends State<ChessHomePage>
             style: TextStyle(
               fontSize: 18,
               fontWeight: FontWeight.w800,
-              color: isCritical || isWarning ? signalColor : Colors.white,
+              color: isCritical || isWarning
+                  ? signalColor
+                  : isWhite
+                      ? Colors.white
+                      : const Color(0xFF203126),
             ),
           ),
         );
@@ -4502,14 +4510,16 @@ void showInvitationDialog() {
       duration: const Duration(milliseconds: 180),
       padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 5),
       decoration: BoxDecoration(
-        color: isCurrentTurn
-            ? const Color(0xFF17382F)
-            : const Color(0x0010151D),
+        color: isWhite
+            ? const Color(0xFF4F754F)
+            : const Color(0xFFC1D9B4),
         borderRadius: BorderRadius.circular(9),
         border: Border.all(
           color: isCurrentTurn
               ? const Color(0xFF35D07F)
-              : const Color(0xFF344650),
+              : isWhite
+                  ? const Color(0xFF355535)
+                  : const Color(0xFFA4C398),
           width: isCurrentTurn ? 2 : 1,
         ),
         boxShadow: isCurrentTurn
@@ -4562,7 +4572,11 @@ void showInvitationDialog() {
               overflow: TextOverflow.ellipsis,
               style: TextStyle(
                 fontWeight: isCurrentTurn ? FontWeight.w800 : FontWeight.w600,
-                color: isCurrentTurn ? const Color(0xFF8CFFD5) : Colors.white,
+                color: isCurrentTurn
+                    ? const Color(0xFF8CFFD5)
+                    : isWhite
+                        ? Colors.white
+                        : const Color(0xFF203126),
               ),
             ),
           ),
