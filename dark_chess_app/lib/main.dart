@@ -1869,8 +1869,8 @@ class _ChessHomePageState extends State<ChessHomePage>
                 message['whiteNickname']?.toString() ?? currentGameWhiteNickname;
             currentGameBlackNickname =
                 message['blackNickname']?.toString() ?? currentGameBlackNickname;
-            currentGameWhiteAvatar = message['whiteAvatar']?.toString() ?? currentGameWhiteAvatar;
-            currentGameBlackAvatar = message['blackAvatar']?.toString() ?? currentGameBlackAvatar;
+            currentGameWhiteAvatar = message['whiteAvatar']?.toString();
+            currentGameBlackAvatar = message['blackAvatar']?.toString();
             currentGameMode = message['mode']?.toString() ?? currentGameMode;
             currentTurn = message['currentTurn']?.toString() ?? 'white';
             winner = message['winner']?.toString();
