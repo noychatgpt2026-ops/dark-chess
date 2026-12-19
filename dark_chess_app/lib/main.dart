@@ -314,7 +314,7 @@ class _ChessHomePageState extends State<ChessHomePage>
       'rook': '♜',
       'bishop': '♝',
       'knight': '♞',
-      'pawn': '♟',
+      'pawn': '\u265F\uFE0E',
     };
 
     final symbol = symbols[type] ?? '';
@@ -689,13 +689,19 @@ class _ChessHomePageState extends State<ChessHomePage>
         final isCritical = !isCorrespondence && remaining <= 15000;
         final isWarning = !isCorrespondence && remaining <= 60000;
 
+        final isWhite = color == 'white';
+        final playerPanelColor = isWhite
+            ? const Color(0xFF4F754F)
+            : const Color(0xFFC1D9B4);
         final signalColor = isCritical
             ? Colors.redAccent
             : isWarning
                 ? Colors.orangeAccent
                 : isActive
-                    ? const Color(0xFF55C6A9)
-                    : const Color(0xFF526C70);
+                    ? const Color(0xFF35D07F)
+                    : (isWhite
+                        ? const Color(0xFF355535)
+                        : const Color(0xFFA4C398));
 
         return AnimatedContainer(
           duration: const Duration(milliseconds: 180),
@@ -707,9 +713,7 @@ class _ChessHomePageState extends State<ChessHomePage>
                 ? const Color(0xFF512B32)
                 : isWarning
                     ? const Color(0xFF493A27)
-                    : isActive
-                        ? const Color(0xFF285D52)
-                        : const Color(0xFF263440),
+                    : playerPanelColor,
             borderRadius: BorderRadius.circular(8),
             border: Border.all(color: signalColor, width: 1.6),
           ),
@@ -719,7 +723,11 @@ class _ChessHomePageState extends State<ChessHomePage>
             style: TextStyle(
               fontSize: 18,
               fontWeight: FontWeight.w800,
-              color: isCritical || isWarning ? signalColor : Colors.white,
+              color: isCritical || isWarning
+                  ? signalColor
+                  : isWhite
+                      ? Colors.white
+                      : const Color(0xFF203126),
             ),
           ),
         );
@@ -2832,6 +2840,12 @@ class _ChessHomePageState extends State<ChessHomePage>
           length: 2,
           child: AlertDialog(
             backgroundColor: const Color(0xFF1B242E),
+            insetPadding: EdgeInsets.zero,
+            titlePadding: const EdgeInsets.fromLTRB(12, 12, 8, 0),
+            contentPadding: const EdgeInsets.fromLTRB(12, 0, 12, 12),
+            constraints: BoxConstraints.tight(
+              MediaQuery.sizeOf(dialogContext),
+            ),
             title: Builder(
               builder: (titleContext) {
                 final tabController =
@@ -2943,12 +2957,8 @@ class _ChessHomePageState extends State<ChessHomePage>
               },
             ),
             content: SizedBox(
-              width: (MediaQuery.sizeOf(dialogContext).width - 64)
-                  .clamp(0.0, 460.0)
-                  .toDouble(),
-              height: (MediaQuery.sizeOf(dialogContext).height * 0.55)
-                  .clamp(120.0, 480.0)
-                  .toDouble(),
+              width: MediaQuery.sizeOf(dialogContext).width - 48,
+              height: MediaQuery.sizeOf(dialogContext).height - 120,
               child: Column(
                 children: [
                   Expanded(
@@ -3200,7 +3210,21 @@ class _ChessHomePageState extends State<ChessHomePage>
 
             return AlertDialog(
               backgroundColor: const Color(0xFF1B242E),
-              title: const Text('Создать открытую заявку'),
+              title: Row(
+                children: [
+                  const Expanded(child: Text('Новая заявка')),
+                  IconButton(
+                    tooltip: 'Отмена',
+                    constraints: const BoxConstraints.tightFor(
+                      width: 64,
+                      height: 64,
+                    ),
+                    padding: EdgeInsets.zero,
+                    onPressed: () => Navigator.pop(dialogContext),
+                    icon: const Icon(Icons.close, size: 32),
+                  ),
+                ],
+              ),
               content: Column(
                 mainAxisSize: MainAxisSize.min,
                 children: [
@@ -3303,16 +3327,6 @@ class _ChessHomePageState extends State<ChessHomePage>
                 ],
               ),
               actions: [
-                OutlinedButton.icon(
-                  onPressed: () => Navigator.pop(dialogContext),
-                  icon: const Icon(Icons.close, size: 32),
-                  label: const Text('Отмена'),
-                  style: OutlinedButton.styleFrom(
-                    minimumSize: const Size.fromHeight(64),
-                    foregroundColor: Colors.white,
-                    side: const BorderSide(color: Color(0xFF55C6A9)),
-                  ),
-                ),
                 ElevatedButton.icon(
                   onPressed: () async {
                     if (!await ensureGameCreationAllowed()) return;
@@ -4496,14 +4510,16 @@ void showInvitationDialog() {
       duration: const Duration(milliseconds: 180),
       padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 5),
       decoration: BoxDecoration(
-        color: isCurrentTurn
-            ? const Color(0xFF17382F)
-            : const Color(0x0010151D),
+        color: isWhite
+            ? const Color(0xFF4F754F)
+            : const Color(0xFFC1D9B4),
         borderRadius: BorderRadius.circular(9),
         border: Border.all(
           color: isCurrentTurn
               ? const Color(0xFF35D07F)
-              : const Color(0xFF344650),
+              : isWhite
+                  ? const Color(0xFF355535)
+                  : const Color(0xFFA4C398),
           width: isCurrentTurn ? 2 : 1,
         ),
         boxShadow: isCurrentTurn
@@ -4556,7 +4572,11 @@ void showInvitationDialog() {
               overflow: TextOverflow.ellipsis,
               style: TextStyle(
                 fontWeight: isCurrentTurn ? FontWeight.w800 : FontWeight.w600,
-                color: isCurrentTurn ? const Color(0xFF8CFFD5) : Colors.white,
+                color: isCurrentTurn
+                    ? const Color(0xFF8CFFD5)
+                    : isWhite
+                        ? Colors.white
+                        : const Color(0xFF203126),
               ),
             ),
           ),
@@ -5370,35 +5390,49 @@ void showInvitationDialog() {
             final winnerName = game['winnerNickname']?.toString() ?? '—';
             final status = game['status']?.toString() ?? '—';
 
+            final VoidCallback? rowTap =
+                canOpen && gameId.isNotEmpty && !isSelected
+                    ? () => selectGame(gameId)
+                    : null;
+
             return DataRow(
               selected: isSelected,
-              onSelectChanged: canOpen && gameId.isNotEmpty && !isSelected
-                  ? (_) => selectGame(gameId)
-                  : null,
               cells: [
-                DataCell(Text(
-                  color == 'white' ? '♙' : color == 'black' ? '♟' : '—',
-                  style: TextStyle(
-                    fontSize: 22,
-                    color: color == 'white' ? Colors.white : Colors.white70,
+                DataCell(
+                  Text(
+                    color == 'white' ? '♙' : color == 'black' ? '♟' : '—',
+                    style: TextStyle(
+                      fontSize: 22,
+                      color: color == 'white' ? Colors.white : Colors.white70,
+                    ),
                   ),
-                )),
-                DataCell(Text(gameDateLabel(game['createdAt']))),
-                DataCell(Text(
-                  players,
-                  maxLines: 1,
-                  overflow: TextOverflow.ellipsis,
-                )),
-                DataCell(Center(
-                  child: buildGameModeIcon(
-                    game['mode']?.toString(),
-                    iconSize: 18,
+                  onTap: rowTap,
+                ),
+                DataCell(
+                  Text(gameDateLabel(game['createdAt'])),
+                  onTap: rowTap,
+                ),
+                DataCell(
+                  Text(
+                    players,
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
                   ),
-                )),
-                DataCell(Text(result)),
-                DataCell(Text(winnerName)),
-                DataCell(Text(duration)),
-                DataCell(Text(status)),
+                  onTap: rowTap,
+                ),
+                DataCell(
+                  Center(
+                    child: buildGameModeIcon(
+                      game['mode']?.toString(),
+                      iconSize: 18,
+                    ),
+                  ),
+                  onTap: rowTap,
+                ),
+                DataCell(Text(result), onTap: rowTap),
+                DataCell(Text(winnerName), onTap: rowTap),
+                DataCell(Text(duration), onTap: rowTap),
+                DataCell(Text(status), onTap: rowTap),
               ],
             );
           }).toList(),
