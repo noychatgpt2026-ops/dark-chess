@@ -1284,7 +1284,7 @@ class _ChessHomePageState extends State<ChessHomePage>
                 leading: IconButton(
                   tooltip: 'Закрыть чат',
                   onPressed: () => Navigator.pop(chatContext),
-                  icon: const Icon(Icons.arrow_back),
+                  icon: const Icon(Icons.close),
                 ),
               ),
               body: SafeArea(
