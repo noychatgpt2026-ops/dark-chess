@@ -4856,14 +4856,14 @@ void showInvitationDialog() {
                 ),
               ),
             if (isVisible && piece != null && !isAnimatingDestination)
-              Center(
-                child: Padding(
-                  padding: const EdgeInsets.all(2),
+              Positioned.fill(
+                child: Center(
                   child: FittedBox(
+                    fit: BoxFit.contain,
                     child: buildPieceImage(
                       pieceColor,
                       pieceType,
-                      size: 100,
+                      size: 256,
                     ),
                   ),
                 ),
@@ -5049,7 +5049,7 @@ void showInvitationDialog() {
                           child: buildPieceImage(
                             animatedColor,
                             animatedType,
-                            size: 62,
+                            size: 256,
                           ),
                         ),
                       ),
