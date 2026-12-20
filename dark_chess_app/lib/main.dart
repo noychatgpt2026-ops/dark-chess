@@ -6632,10 +6632,11 @@ void showInvitationDialog() {
           IconButton(
             tooltip: 'Мой профиль',
             onPressed: openMyProfile,
-            icon: const Icon(
-              Icons.account_circle,
-              color: Color(0xFF55C6A9),
-              size: 28,
+            icon: buildAvatar(
+              currentUserAvatar,
+              radius: 16,
+              backgroundColor: const Color(0xFF285D52),
+              iconColor: const Color(0xFF55C6A9),
             ),
           ),
           const SizedBox(width: 6),
