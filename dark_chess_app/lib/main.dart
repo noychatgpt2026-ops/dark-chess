@@ -6468,16 +6468,6 @@ void showInvitationDialog() {
             ],
           ),
         ),
-        const SizedBox(height: 8),
-        Text(
-          'Клиент: ${formatVersion(appVersion)}  ·  Сервер: ${serverVersion == null ? 'не определён' : formatVersion(serverVersion!)}',
-          textAlign: TextAlign.center,
-          style: const TextStyle(
-            color: Color(0xFF91A0B2),
-            fontSize: 11,
-            fontWeight: FontWeight.w600,
-          ),
-        ),
         // Рекламный баннер размещается только в лобби:
         // во время партии, в истории и на экранах входа рекламы нет.
         if (adService.isEnabled) ...[
@@ -6493,6 +6483,16 @@ void showInvitationDialog() {
         buildActiveGames(boardSize),
         const SizedBox(height: 12),
         buildRequestsSection(boardSize),
+        const SizedBox(height: 12),
+        Text(
+          'Клиент: ${formatVersion(appVersion)}  ·  Сервер: ${serverVersion == null ? 'не определён' : formatVersion(serverVersion!)}',
+          textAlign: TextAlign.center,
+          style: const TextStyle(
+            color: Color(0xFF91A0B2),
+            fontSize: 11,
+            fontWeight: FontWeight.w600,
+          ),
+        ),
         if (errorMessage.isNotEmpty) ...[
           const SizedBox(height: 12),
           Text(
