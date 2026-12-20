@@ -19,64 +19,6 @@ void main() {
   runApp(const DarkChessApp());
 }
 
-class _FlatPawnPainter extends CustomPainter {
-  const _FlatPawnPainter({
-    required this.fillColor,
-    required this.outlineColor,
-  });
-
-  final Color fillColor;
-  final Color outlineColor;
-
-  @override
-  void paint(Canvas canvas, Size size) {
-    final sx = size.width / 100;
-    final sy = size.height / 100;
-    canvas.save();
-    canvas.scale(sx, sy);
-
-    final fill = Paint()
-      ..color = fillColor
-      ..style = PaintingStyle.fill;
-    final outline = Paint()
-      ..color = outlineColor
-      ..style = PaintingStyle.stroke
-      ..strokeWidth = 4
-      ..strokeJoin = StrokeJoin.round
-      ..strokeCap = StrokeCap.round;
-
-    final head = Path()
-      ..addOval(Rect.fromCircle(center: const Offset(50, 20), radius: 13));
-    final body = Path()
-      ..moveTo(43, 35)
-      ..lineTo(39, 49)
-      ..cubicTo(37, 59, 31, 69, 25, 77)
-      ..lineTo(75, 77)
-      ..cubicTo(69, 69, 63, 59, 61, 49)
-      ..lineTo(57, 35)
-      ..close();
-    final base = Path()
-      ..moveTo(25, 80)
-      ..lineTo(75, 80)
-      ..lineTo(81, 88)
-      ..lineTo(19, 88)
-      ..close();
-
-    for (final path in [head, body, base]) {
-      canvas.drawPath(path, fill);
-      canvas.drawPath(path, outline);
-    }
-
-    canvas.restore();
-  }
-
-  @override
-  bool shouldRepaint(covariant _FlatPawnPainter oldDelegate) {
-    return oldDelegate.fillColor != fillColor ||
-        oldDelegate.outlineColor != outlineColor;
-  }
-}
-
 class DarkChessApp extends StatelessWidget {
   const DarkChessApp({
     super.key,
@@ -378,66 +320,33 @@ class _ChessHomePageState extends State<ChessHomePage>
     String type, {
     double? size,
   }) {
-    final fillColor = color == 'white'
-        ? const Color(0xFFFFFDF5)
-        : const Color(0xFF303638);
-
-    if (type == 'pawn') {
-      return Transform.translate(
-        offset: Offset(0, (size ?? 100) * 0.08),
-        child: CustomPaint(
-          size: Size.square((size ?? 100) * 0.82),
-          painter: _FlatPawnPainter(
-            fillColor: fillColor,
-            outlineColor: const Color(0xFF000000),
-          ),
-        ),
-      );
-    }
-
-    const symbols = <String, String>{
-      'king': '♚',
-      'queen': '♛',
-      'rook': '♜',
-      'bishop': '♝',
-      'knight': '♞',
+    const pieceTypes = <String>{
+      'king',
+      'queen',
+      'rook',
+      'bishop',
+      'knight',
+      'pawn',
     };
 
-    final symbol = symbols[type] ?? '';
-    final fontSize = (size ?? 100) * 1.12;
+    final pieceSize = size ?? 100;
+    final safeType = pieceTypes.contains(type) ? type : 'pawn';
+    final assetPath = 'assets/chess_pieces/${color == 'white' ? 'white' : 'black'}_$safeType.png';
 
-    return Transform.translate(
-      offset: Offset(0, (size ?? 100) * 0.12),
-      child: Stack(
-        alignment: Alignment.center,
-        children: [
-          Text(
-            symbol,
-            textAlign: TextAlign.center,
-            style: TextStyle(
-              fontSize: fontSize,
-              height: 1.0,
-              fontWeight: FontWeight.w400,
-              foreground: Paint()
-                ..style = PaintingStyle.stroke
-                ..strokeWidth = 3.4
-                ..strokeJoin = StrokeJoin.round
-                ..color = const Color(0xFF000000),
-            ),
-          ),
-          Text(
-            symbol,
-            textAlign: TextAlign.center,
-            style: TextStyle(
-              fontSize: fontSize,
-              height: 1.0,
-              fontWeight: FontWeight.w400,
-              foreground: Paint()
-                ..style = PaintingStyle.fill
-                ..color = fillColor,
-            ),
-          ),
-        ],
+    // Все 12 PNG имеют одинаковый прозрачный холст 256×256.
+    // Box + Center + contain сохраняют единый масштаб и точный геометрический центр.
+    return SizedBox.square(
+      dimension: pieceSize,
+      child: Center(
+        child: Image.asset(
+          assetPath,
+          width: pieceSize,
+          height: pieceSize,
+          fit: BoxFit.contain,
+          alignment: Alignment.center,
+          filterQuality: FilterQuality.high,
+          errorBuilder: (context, error, stackTrace) => const SizedBox.shrink(),
+        ),
       ),
     );
   }
@@ -5137,13 +5046,10 @@ void showInvitationDialog() {
                     child: IgnorePointer(
                       child: Center(
                         child: FittedBox(
-                          child: Transform.translate(
-                            offset: const Offset(0, 4),
-                            child: buildPieceImage(
-                              animatedColor,
-                              animatedType,
-                              size: 62,
-                            ),
+                          child: buildPieceImage(
+                            animatedColor,
+                            animatedType,
+                            size: 62,
                           ),
                         ),
                       ),
