@@ -6377,22 +6377,26 @@ void showInvitationDialog() {
   }
 
   Widget buildLobby(double boardSize) {
-    final actionButtonWidth = (boardSize - 16) / 3;
+    final actionButtonGap = 10.0;
+    final actionButtonWidth = (boardSize - actionButtonGap * 2) / 3;
+    const actionButtonHeight = 118.0;
 
     Widget lobbyActionButton({
-      required double width,
       required VoidCallback onPressed,
       required IconData icon,
       required String label,
       required bool outlined,
     }) {
+      final shape = RoundedRectangleBorder(
+        borderRadius: BorderRadius.circular(12),
+      );
       final child = SizedBox(
-        width: width,
-        height: width,
+        width: actionButtonWidth,
+        height: actionButtonHeight,
         child: Column(
           mainAxisAlignment: MainAxisAlignment.center,
           children: [
-            Icon(icon, size: 36),
+            Icon(icon, size: 34),
             const SizedBox(height: 7),
             Padding(
               padding: const EdgeInsets.symmetric(horizontal: 3),
@@ -6402,7 +6406,7 @@ void showInvitationDialog() {
                 maxLines: 2,
                 overflow: TextOverflow.ellipsis,
                 style: const TextStyle(
-                  fontSize: 11,
+                  fontSize: 12,
                   height: 1.1,
                   fontWeight: FontWeight.w600,
                 ),
@@ -6417,10 +6421,13 @@ void showInvitationDialog() {
           onPressed: onPressed,
           style: OutlinedButton.styleFrom(
             foregroundColor: Colors.white,
-            side: const BorderSide(color: Color(0xFF55C6A9)),
+            side: const BorderSide(color: Color(0xFF55C6A9), width: 1.5),
+            backgroundColor: const Color(0xFF10151D),
+            shape: shape,
             padding: EdgeInsets.zero,
-            minimumSize: Size(width, width),
-            maximumSize: Size(width, width),
+            fixedSize: Size(actionButtonWidth, actionButtonHeight),
+            minimumSize: Size(actionButtonWidth, actionButtonHeight),
+            maximumSize: Size(actionButtonWidth, actionButtonHeight),
             tapTargetSize: MaterialTapTargetSize.shrinkWrap,
           ),
           child: child,
@@ -6432,9 +6439,12 @@ void showInvitationDialog() {
         style: ElevatedButton.styleFrom(
           backgroundColor: const Color(0xFF285D52),
           foregroundColor: Colors.white,
+          shape: shape,
+          elevation: 0,
           padding: EdgeInsets.zero,
-          minimumSize: Size(width, width),
-          maximumSize: Size(width, width),
+          fixedSize: Size(actionButtonWidth, actionButtonHeight),
+          minimumSize: Size(actionButtonWidth, actionButtonHeight),
+          maximumSize: Size(actionButtonWidth, actionButtonHeight),
           tapTargetSize: MaterialTapTargetSize.shrinkWrap,
         ),
         child: child,
@@ -6446,24 +6456,22 @@ void showInvitationDialog() {
         SizedBox(
           width: boardSize,
           child: Row(
-            mainAxisAlignment: MainAxisAlignment.spaceBetween,
             children: [
               lobbyActionButton(
-                width: actionButtonWidth,
                 onPressed: openLeaderboard,
                 icon: Icons.emoji_events,
                 label: 'Рейтинг',
                 outlined: false,
               ),
+              SizedBox(width: actionButtonGap),
               lobbyActionButton(
-                width: actionButtonWidth,
                 onPressed: openGlobalChat,
                 icon: Icons.chat_bubble_outline,
                 label: 'Общий чат',
                 outlined: true,
               ),
+              SizedBox(width: actionButtonGap),
               lobbyActionButton(
-                width: actionButtonWidth,
                 onPressed: openHistory,
                 icon: Icons.history,
                 label: 'История игр',
