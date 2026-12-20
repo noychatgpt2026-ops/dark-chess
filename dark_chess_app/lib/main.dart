@@ -1275,6 +1275,10 @@ class _ChessHomePageState extends State<ChessHomePage>
   Future<void> openGameChat() async {
     final gameId = currentGameId;
     if (gameId == null || !currentGameChatAllowed) return;
+    final opponentNickname = playerColor == 'white'
+        ? currentGameBlackNickname
+        : currentGameWhiteNickname;
+    final chatTitle = 'Чат с ${opponentNickname?.trim().isNotEmpty == true ? opponentNickname : 'Соперником'}';
 
     gameChatDialogOpen = true;
     sendMessage({'type': 'get_game_chat', 'gameId': gameId});
@@ -1288,7 +1292,7 @@ class _ChessHomePageState extends State<ChessHomePage>
               backgroundColor: const Color(0xFF10151D),
               appBar: AppBar(
                 backgroundColor: const Color(0xFF171F29),
-                title: const Text('Чат партии'),
+                title: Text(chatTitle),
                 leading: IconButton(
                   tooltip: 'Закрыть чат',
                   onPressed: () => Navigator.pop(chatContext),
