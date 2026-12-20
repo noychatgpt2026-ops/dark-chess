@@ -828,6 +828,13 @@ void main() {
               'gameId': 'other-game',
               'opponentNickname': 'Карл',
               'yourTurn': true,
+              'color': 'white',
+              'clock': {
+                'whiteTimeRemainingMs': 300000,
+                'blackTimeRemainingMs': 300000,
+                'currentTurn': 'white',
+                'isRunning': false,
+              },
               'winner': null,
               'completedAt': null,
               'mode': 'blitz',
@@ -842,8 +849,9 @@ void main() {
 
     expect(find.text('ВАШ ХОД В ДРУГИХ ПАРТИЯХ'), findsOneWidget);
     expect(find.text('Карл'), findsOneWidget);
-    // Статус и режим отображаются отдельными строками; режим сопровождается иконкой.
-    expect(find.text('Ваш ход'), findsOneWidget);
+    // Вместо повторения статуса карточка показывает оставшееся время и режим.
+    expect(find.text('Ваш ход'), findsNothing);
+    expect(find.text('05:00'), findsOneWidget);
     expect(find.text('Блиц'), findsOneWidget);
     expect(find.byIcon(Icons.timer_outlined), findsOneWidget);
 
