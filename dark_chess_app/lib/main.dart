@@ -237,6 +237,7 @@ class _ChessHomePageState extends State<ChessHomePage>
   String clockTurn = 'white';
   DateTime? clockReceivedAt;
   Timer? clockRefreshTimer;
+  Timer? activeGamesClockTimer;
   Duration? clockRefreshInterval;
   Timer? countdownUiTimer;
   final ValueNotifier<int> requestUiTick = ValueNotifier<int>(0);
@@ -384,6 +385,13 @@ class _ChessHomePageState extends State<ChessHomePage>
   @override
   void initState() {
     super.initState();
+    // Часы в карточках всех активных партий обновляются независимо
+    // от того, какая партия сейчас открыта на доске.
+    activeGamesClockTimer = Timer.periodic(const Duration(seconds: 1), (_) {
+      if (mounted && myGames.isNotEmpty) {
+        clockUiTick.value++;
+      }
+    });
     unawaited(initializeAdsSafely());
     isAuthenticated = widget.initiallyAuthenticated;
     authReady = widget.initiallyAuthenticated;
@@ -565,6 +573,7 @@ class _ChessHomePageState extends State<ChessHomePage>
     clockIsRunning = false;
     clockReceivedAt = null;
     clockRefreshTimer?.cancel();
+    activeGamesClockTimer?.cancel();
     clockRefreshTimer = null;
     clockRefreshInterval = null;
     clockUiTick.value++;
