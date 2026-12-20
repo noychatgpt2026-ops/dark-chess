@@ -320,58 +320,32 @@ class _ChessHomePageState extends State<ChessHomePage>
     String type, {
     double? size,
   }) {
-    final fillColor = color == 'white'
-        ? const Color(0xFFFFFDF5)
-        : const Color(0xFF303638);
-
-    const symbols = <String, String>{
-      'king': '♚',
-      'queen': '♛',
-      'rook': '♜',
-      'bishop': '♝',
-      'knight': '♞',
-      'pawn': '♟',
+    const pieceTypes = <String>{
+      'king',
+      'queen',
+      'rook',
+      'bishop',
+      'knight',
+      'pawn',
     };
 
     final pieceSize = size ?? 100;
-    final symbol = symbols[type] ?? '';
-    final fontSize = pieceSize * 0.92;
+    final safeType = pieceTypes.contains(type) ? type : 'pawn';
+    final assetPath = 'assets/chess_pieces/${color == 'white' ? 'white' : 'black'}_$safeType.png';
 
-    // Каждая фигура занимает одинаковый квадрат. Сам символ центрируется
-    // внутри него, поэтому положение не зависит от типа фигуры или шрифта.
+    // Все 12 PNG имеют одинаковый прозрачный холст 256×256.
+    // Box + Center + contain сохраняют единый масштаб и точный геометрический центр.
     return SizedBox.square(
       dimension: pieceSize,
       child: Center(
-        child: Stack(
+        child: Image.asset(
+          assetPath,
+          width: pieceSize,
+          height: pieceSize,
+          fit: BoxFit.contain,
           alignment: Alignment.center,
-          children: [
-            Text(
-              symbol,
-              textAlign: TextAlign.center,
-              style: TextStyle(
-                fontSize: fontSize,
-                height: 1.0,
-                fontWeight: FontWeight.w400,
-                foreground: Paint()
-                  ..style = PaintingStyle.stroke
-                  ..strokeWidth = 3.4
-                  ..strokeJoin = StrokeJoin.round
-                  ..color = const Color(0xFF000000),
-              ),
-            ),
-            Text(
-              symbol,
-              textAlign: TextAlign.center,
-              style: TextStyle(
-                fontSize: fontSize,
-                height: 1.0,
-                fontWeight: FontWeight.w400,
-                foreground: Paint()
-                  ..style = PaintingStyle.fill
-                  ..color = fillColor,
-              ),
-            ),
-          ],
+          filterQuality: FilterQuality.high,
+          errorBuilder: (context, error, stackTrace) => const SizedBox.shrink(),
         ),
       ),
     );
