@@ -5127,8 +5127,8 @@ void showInvitationDialog() {
 
     return Center(
       child: Container(
-        width: width * 0.7,
-        height: height,
+        width: width,
+        height: height * 0.7,
         padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 3),
         decoration: BoxDecoration(
           color: capturedColor == 'white'
