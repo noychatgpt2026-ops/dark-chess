@@ -5326,15 +5326,6 @@ void showInvitationDialog() {
               ],
             ),
           ),
-          Text(
-            historyEntries.isEmpty
-                ? 'Загрузка истории партии...'
-                : getPositionName(selectedPly),
-            style: const TextStyle(
-              color: Colors.white70,
-              fontSize: 13,
-            ),
-          ),
         ],
       ),
     );
