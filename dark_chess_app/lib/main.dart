@@ -6791,8 +6791,12 @@ void showInvitationDialog() {
       body: SafeArea(
         child: LayoutBuilder(
           builder: (context, constraints) {
-            final availableWidth =
-                (constraints.maxWidth - 24).clamp(0.0, 620.0).toDouble();
+            final isWideWebGame = kIsWeb &&
+                currentGameId != null &&
+                MediaQuery.sizeOf(context).width >= 900;
+            final availableWidth = (constraints.maxWidth - 24)
+                .clamp(0.0, isWideWebGame ? 1240.0 : 620.0)
+                .toDouble();
             // Не задаём минимальные 250 px: на узких экранах это
             // расширяло содержимое за пределы доступной ширины.
             final boardSize = availableWidth;
@@ -6801,7 +6805,9 @@ void showInvitationDialog() {
               padding: const EdgeInsets.all(12),
               child: Center(
                 child: ConstrainedBox(
-                  constraints: const BoxConstraints(maxWidth: 720),
+                  constraints: BoxConstraints(
+                    maxWidth: isWideWebGame ? 1280 : 720,
+                  ),
                   child: showLeaderboardPage
                       ? buildLeaderboard(boardSize)
                       : showHistoryPage
