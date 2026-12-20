@@ -6103,7 +6103,18 @@ void showInvitationDialog() {
   	  final topPlayerName = opponentName;
 	final bottomPlayerName = 'Вы';
 
-    return Column(
+
+    final isWideWebLayout = kIsWeb && MediaQuery.sizeOf(context).width >= 900;
+    if (isWideWebLayout) {
+      final columnGap = 24.0;
+      final columnWidth = ((MediaQuery.sizeOf(context).width - 48 - columnGap) / 2)
+          .clamp(280.0, 620.0)
+          .toDouble();
+      return Row(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Expanded(child: Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
         SizedBox(
           width: boardSize,
@@ -6259,77 +6270,214 @@ void showInvitationDialog() {
         ),
         const SizedBox(height: 12),
 
-        if (gameCompleted || shownWinner != null)
-          Builder(
-            builder: (context) {
-              // В завершённой партии показываем итоговый результат,
-              // а не результат выбранной исторической позиции.
-              final resultWinner = gameCompleted ? winner : shownWinner;
-              final resultWinnerNickname = resultWinner == null
-                  ? null
-                  : resultWinner == playerColor
-                      ? (currentUserNickname ?? 'Вы')
-                      : opponentName;
-              final resultColorLabel =
-                  resultWinner == 'white' ? 'белые' : 'чёрные';
-              return Container(
-                width: boardSize,
-                margin: const EdgeInsets.only(bottom: 8),
-                padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 11),
-                decoration: BoxDecoration(
-                  color: resultWinner == null
-                      ? const Color(0xFF263440)
-                      : const Color(0xFF173F32),
-                  borderRadius: BorderRadius.circular(10),
-                  border: Border.all(
-                    color: resultWinner == null
-                        ? const Color(0xFF7C929D)
-                        : const Color(0xFF35D07F),
-                    width: 1.5,
+
+      ],
+    )),
+          const SizedBox(width: 24),
+          Expanded(child: Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        if (plannedPremove != null) ...[
+          const SizedBox(height: 8),
+          SizedBox(
+            width: boardSize,
+            child: OutlinedButton.icon(
+              onPressed: () => cancelPlannedMove(restoreSelection: true),
+              icon: const Icon(Icons.close, size: 18),
+              label: const Text('Отменить ход заранее'),
+              style: OutlinedButton.styleFrom(
+                foregroundColor: const Color(0xFFFFD54F),
+                side: const BorderSide(color: Color(0xFFFFD54F)),
+              ),
+            ),
+          ),
+        ],
+        buildHistoryPanel(boardSize),
+        const SizedBox(height: 14),
+        buildGameActions(boardSize),
+        if (gamesWhereMyTurn.isNotEmpty) ...[
+          const SizedBox(height: 14),
+          SizedBox(
+            width: boardSize,
+            child: buildActiveGamesSection(
+              'ВАШ ХОД В ДРУГИХ ПАРТИЯХ',
+              gamesWhereMyTurn,
+            ),
+          ),
+        ],
+        const SizedBox(height: 14),
+        Text(
+          'Клиент: ${formatVersion(appVersion)}  ·  Сервер: ${serverVersion == null ? 'не определён' : formatVersion(serverVersion!)}',
+          textAlign: TextAlign.center,
+          style: const TextStyle(
+            color: Color(0xFF91A0B2),
+            fontSize: 11,
+            fontWeight: FontWeight.w600,
+          ),
+        ),
+      ],
+    )),
+        ],
+      );
+    }
+
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        SizedBox(
+          width: boardSize,
+          child: Row(
+            children: [
+              Expanded(
+                child: SizedBox(
+                  height: 48,
+                  child: IconButton(
+                    tooltip: 'Назад к списку партий',
+                    onPressed: () {
+                      final leavingGameId = currentGameId;
+                      final shouldShowInterstitial = gameCompleted;
+
+                      setState(() {
+                        currentGameId = null;
+                        isReviewing = false;
+                        selectedRow = null;
+                        selectedCol = null;
+                        highlightedSquares.clear();
+                        currentGameReadOnly = false;
+                        errorMessage = '';
+                      });
+                      requestMyGames();
+
+                      // Show only after the player leaves a completed game,
+                      // so the ad never covers the final board/result.
+                      if (shouldShowInterstitial && leavingGameId != null) {
+                        showAfterGameInterstitial(leavingGameId);
+                      }
+                    },
+                    icon: const Icon(Icons.arrow_back, size: 28),
+                    style: IconButton.styleFrom(
+                      backgroundColor: const Color(0xFF285D52),
+                      foregroundColor: Colors.white,
+                      padding: const EdgeInsets.symmetric(vertical: 12),
+                    ),
                   ),
                 ),
-                child: Row(
-                  children: [
-                    Icon(
-                      resultWinner == null
-                          ? Icons.handshake_outlined
-                          : Icons.emoji_events,
-                      color: resultWinner == null
-                          ? const Color(0xFFB7C7C4)
-                          : const Color(0xFF55E6A5),
-                      size: 25,
+              ),
+              const SizedBox(width: 8),
+              Expanded(
+                child: SizedBox(
+                  height: 48,
+                  child: OutlinedButton.icon(
+                    onPressed: currentGameChatAllowed ? openGameChat : null,
+                    icon: const Icon(Icons.chat_bubble_outline),
+                    label: const Text('Чат'),
+                  ),
+                ),
+              ),
+              const SizedBox(width: 8),
+              Expanded(
+                child: SizedBox(
+                  height: 48,
+                  child: IconButton(
+                    tooltip: 'Обновить список партий',
+                    onPressed: requestMyGames,
+                    icon: const Icon(Icons.refresh),
+                    style: IconButton.styleFrom(
+                      backgroundColor: const Color(0xFF285D52),
+                      foregroundColor: Colors.white,
+                      padding: const EdgeInsets.symmetric(vertical: 12),
                     ),
-                    const SizedBox(width: 10),
-                    Expanded(
+                  ),
+                ),
+              ),
+            ],
+          ),
+        ),
+        const SizedBox(height: 10),
+        // Сверху всегда противник; часы соответствуют его цвету.
+        SizedBox(
+          width: boardSize,
+          child: buildPlayer(
+            topPlayerName,
+            playerColor == 'white' ? 'black' : 'white',
+          ),
+        ),
+        const SizedBox(height: 0),
+
+        // Сбитые вами фигуры располагаются горизонтально над доской.
+        buildCapturedPiecesPanel(
+          capturerColor: ownCaptureColor,
+          width: boardSize,
+          height: capturedPanelHeight,
+        ),
+        const SizedBox(height: 3),
+        Container(
+          width: boardDisplaySize,
+          height: boardDisplaySize,
+          padding: const EdgeInsets.all(4),
+          decoration: BoxDecoration(
+            border: Border.all(
+              color: isMyTurnNow
+                  ? const Color(0xFF35D07F)
+                  : const Color(0xFF080D12),
+              width: 5,
+            ),
+            borderRadius: BorderRadius.circular(8),
+            boxShadow: isMyTurnNow
+                ? [
+                    BoxShadow(
+                      color: const Color(0xFF35D07F).withValues(alpha: 0.22),
+                      blurRadius: 9,
+                      spreadRadius: 1,
+                    ),
+                  ]
+                : const [],
+          ),
+          child: Stack(
+            alignment: Alignment.center,
+            children: [
+              RepaintBoundary(
+                child: buildBoard(boardDisplaySize - 8),
+              ),
+              if (isReviewing && !gameCompleted)
+                IgnorePointer(
+                  child: SizedBox(
+                    width: (boardDisplaySize - 8) / 4,
+                    height: (boardDisplaySize - 8) / 4,
+                    child: Center(
                       child: Text(
-                        resultWinner == null
-                            ? 'Ничья'
-                            : 'Победитель: $resultWinnerNickname ($resultColorLabel)',
-                        style: const TextStyle(
-                          fontSize: 16,
-                          fontWeight: FontWeight.w800,
+                        'R',
+                        style: TextStyle(
+                          color: Colors.red,
+                          fontSize: (boardDisplaySize - 8) / 8,
+                          fontWeight: FontWeight.w900,
                         ),
                       ),
                     ),
-                if (completionReason != null)
-                  Text(
-                    completionReason == 'timeout'
-                        ? 'Время'
-                        : completionReason == 'resignation'
-                            ? 'Сдача'
-                            : completionReason == 'draw_agreed'
-                                ? 'Ничья'
-                                : '',
-                    style: const TextStyle(
-                      color: Colors.white70,
-                      fontSize: 12,
-                    ),
                   ),
-                  ],
                 ),
-              );
-            },
+            ],
           ),
+        ),
+        const SizedBox(height: 3),
+        // Сбитые соперником фигуры располагаются горизонтально под доской.
+        buildCapturedPiecesPanel(
+          capturerColor: opponentCaptureColor,
+          width: boardSize,
+          height: capturedPanelHeight,
+        ),
+        const SizedBox(height: 0),
+
+        // Плашка текущего игрока сразу под нижней панелью сбитых фигур.
+        SizedBox(
+          width: boardSize,
+          child: buildPlayer(
+            bottomPlayerName,
+            playerColor ?? 'white',
+          ),
+        ),
+        const SizedBox(height: 12),
+
 
         if (plannedPremove != null) ...[
           const SizedBox(height: 8),
@@ -6346,7 +6494,6 @@ void showInvitationDialog() {
             ),
           ),
         ],
-
         buildHistoryPanel(boardSize),
         const SizedBox(height: 14),
         buildGameActions(boardSize),
