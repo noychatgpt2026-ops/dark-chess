@@ -91,8 +91,23 @@ void main() {
     );
     await tester.pump();
 
-    expect(find.text('ИСТОРИЯ ПАРТИИ'), findsOneWidget);
+    // Заголовок истории удалён для экономии места; остаётся компактная строка управления.
+    expect(find.text('ИСТОРИЯ ПАРТИИ'), findsNothing);
     expect(find.text('0 / 1'), findsOneWidget);
+    expect(find.byTooltip('В начало'), findsOneWidget);
+    expect(find.byTooltip('Предыдущая позиция'), findsOneWidget);
+    expect(find.byTooltip('Следующая позиция'), findsOneWidget);
+    expect(find.byTooltip('В конец'), findsOneWidget);
+    final historyButtons = tester.widgetList<IconButton>(find.byType(IconButton)).where((button) =>
+      button.tooltip == 'В начало' ||
+      button.tooltip == 'Предыдущая позиция' ||
+      button.tooltip == 'Следующая позиция' ||
+      button.tooltip == 'В конец');
+    expect(historyButtons, hasLength(4));
+    for (final button in historyButtons) {
+      expect(button.style?.shape, isA<CircleBorder>());
+      expect(button.style?.fixedSize, const Size(42, 42));
+    }
     // Завершённая партия просматривается без маркера активного повтора.
     expect(find.text('R'), findsNothing);
     expect(find.byTooltip('Следующая позиция'), findsOneWidget);
