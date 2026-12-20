@@ -5131,61 +5131,63 @@ void showInvitationDialog() {
     final groups = getCapturedGroups(capturerColor);
     final capturedColor = capturerColor == 'white' ? 'black' : 'white';
 
-    return Container(
-      width: width,
-      height: height,
-      padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 3),
-      decoration: BoxDecoration(
-        color: capturedColor == 'white'
-            ? const Color(0xFF4F754F)
-            : const Color(0xFFC1D9B4),
-        borderRadius: BorderRadius.circular(6),
-        border: Border.all(
+    return Center(
+      child: Container(
+        width: width * 0.7,
+        height: height,
+        padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 3),
+        decoration: BoxDecoration(
           color: capturedColor == 'white'
-              ? const Color(0xFF355535)
-              : const Color(0xFFA4C398),
+              ? const Color(0xFF4F754F)
+              : const Color(0xFFC1D9B4),
+          borderRadius: BorderRadius.circular(6),
+          border: Border.all(
+            color: capturedColor == 'white'
+                ? const Color(0xFF355535)
+                : const Color(0xFFA4C398),
+          ),
         ),
-      ),
-      alignment: Alignment.centerLeft,
-      child: groups.isEmpty
-          ? const SizedBox.shrink()
-          : SingleChildScrollView(
-              scrollDirection: Axis.horizontal,
-              physics: const BouncingScrollPhysics(),
-              child: Row(
-                mainAxisSize: MainAxisSize.min,
-                children: [
-                  for (final group in groups) ...[
-                    SizedBox(
-                      width: 20 + (group.value - 1) * 11.0,
-                      height: 25,
-                      child: Stack(
-                        clipBehavior: Clip.none,
-                        children: [
-                          for (var i = 0; i < group.value; i++)
-                            Positioned(
-                              left: i * 11.0,
-                              top: 1,
-                              child: SizedBox(
-                                width: 20,
-                                height: 22,
-                                child: Center(
-                                  child: buildPieceImage(
-                                    capturedColor,
-                                    group.key,
-                                    size: 18,
+        alignment: Alignment.centerLeft,
+        child: groups.isEmpty
+            ? const SizedBox.shrink()
+            : SingleChildScrollView(
+                scrollDirection: Axis.horizontal,
+                physics: const BouncingScrollPhysics(),
+                child: Row(
+                  mainAxisSize: MainAxisSize.min,
+                  children: [
+                    for (final group in groups) ...[
+                      SizedBox(
+                        width: 20 + (group.value - 1) * 11.0,
+                        height: 25,
+                        child: Stack(
+                          clipBehavior: Clip.none,
+                          children: [
+                            for (var i = 0; i < group.value; i++)
+                              Positioned(
+                                left: i * 11.0,
+                                top: 1,
+                                child: SizedBox(
+                                  width: 20,
+                                  height: 22,
+                                  child: Center(
+                                    child: buildPieceImage(
+                                      capturedColor,
+                                      group.key,
+                                      size: 18,
+                                    ),
                                   ),
                                 ),
                               ),
-                            ),
-                        ],
+                          ],
+                        ),
                       ),
-                    ),
-                    const SizedBox(width: 8),
+                      const SizedBox(width: 8),
+                    ],
                   ],
-                ],
+                ),
               ),
-            ),
+      ),
     );
   }
 
