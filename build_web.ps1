@@ -34,7 +34,6 @@ $clientText = [regex]::Replace(
 
 $utf8NoBom = New-Object System.Text.UTF8Encoding($false)
 [System.IO.File]::WriteAllText($clientFile, $clientText, $utf8NoBom)
-[System.IO.File]::WriteAllText($serverFile, $serverText, $utf8NoBom)
 
 Write-Host "Версия клиента: $($version.Substring(0,6))_$($version.Substring(6))" -ForegroundColor Green
 
