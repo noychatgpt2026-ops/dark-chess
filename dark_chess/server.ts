@@ -106,7 +106,7 @@ import { getGameChat, appendGameChatMessage, getGameChatForPlayer, getGameChatUn
 import { isGameParticipant } from "./server/src/social/gameAccess";
 import { buildLastMoveAtByUser } from "./server/src/social/leaderboardActivity";
 
-const Версия = 2612200130;
+const Версия = 2612201212;
 
 const avatarDirectory = join(dataDirectory, "avatars");
 
