@@ -5147,15 +5147,16 @@ void showInvitationDialog() {
                 : const Color(0xFFA4C398),
           ),
         ),
-        alignment: Alignment.centerLeft,
+        alignment: Alignment.center,
         child: groups.isEmpty
             ? const SizedBox.shrink()
             : SingleChildScrollView(
                 scrollDirection: Axis.horizontal,
                 physics: const BouncingScrollPhysics(),
-                child: Row(
-                  mainAxisSize: MainAxisSize.min,
-                  children: [
+                child: Center(
+                  child: Row(
+                    mainAxisSize: MainAxisSize.min,
+                    children: [
                     for (final group in groups) ...[
                       SizedBox(
                         width: 20 + (group.value - 1) * 11.0,
@@ -5184,7 +5185,8 @@ void showInvitationDialog() {
                       ),
                       const SizedBox(width: 8),
                     ],
-                  ],
+                    ],
+                  ),
                 ),
               ),
       ),
