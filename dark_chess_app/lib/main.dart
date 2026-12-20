@@ -331,10 +331,13 @@ class _ChessHomePageState extends State<ChessHomePage>
 
     final pieceSize = size ?? 100;
     final safeType = pieceTypes.contains(type) ? type : 'pawn';
-    // В наборе перепутаны только файлы белого ферзя и белого слона.
+    // В наборе перепутаны файлы: у белых ферзь и слон,
+    // у чёрных король и слон.
     final assetType = switch ((color, safeType)) {
       ('white', 'queen') => 'bishop',
       ('white', 'bishop') => 'queen',
+      ('black', 'king') => 'bishop',
+      ('black', 'bishop') => 'king',
       _ => safeType,
     };
     final assetPath = 'assets/chess_pieces/${color == 'white' ? 'white' : 'black'}_$assetType.png';
