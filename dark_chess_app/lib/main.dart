@@ -5268,7 +5268,7 @@ void showInvitationDialog() {
 
     return Container(
       width: width,
-      padding: const EdgeInsets.all(14),
+      padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 6),
       decoration: BoxDecoration(
         color: const Color(0xFF1B242E),
         borderRadius: BorderRadius.circular(12),
@@ -5277,17 +5277,8 @@ void showInvitationDialog() {
         ),
       ),
       child: Column(
+        mainAxisSize: MainAxisSize.min,
         children: [
-          const Text(
-            'ИСТОРИЯ ПАРТИИ',
-            style: TextStyle(
-              fontSize: 12,
-              letterSpacing: 1.5,
-              color: Colors.white54,
-              fontWeight: FontWeight.bold,
-            ),
-          ),
-          const SizedBox(height: 12),
           SingleChildScrollView(
             scrollDirection: Axis.horizontal,
             child: Row(
@@ -5335,7 +5326,6 @@ void showInvitationDialog() {
               ],
             ),
           ),
-          const SizedBox(height: 6),
           Text(
             historyEntries.isEmpty
                 ? 'Загрузка истории партии...'
@@ -5343,21 +5333,6 @@ void showInvitationDialog() {
             style: const TextStyle(
               color: Colors.white70,
               fontSize: 13,
-            ),
-          ),
-          const SizedBox(height: 12),
-          SizedBox(
-            width: double.infinity,
-            child: ElevatedButton.icon(
-              onPressed: isReviewing ? goToLive : null,
-              icon: const Icon(Icons.play_arrow),
-              label: const Text('К текущей позиции'),
-              style: ElevatedButton.styleFrom(
-                backgroundColor: const Color(0xFF285D52),
-                foregroundColor: Colors.white,
-                disabledBackgroundColor: const Color(0xFF26333A),
-                disabledForegroundColor: Colors.white38,
-              ),
             ),
           ),
         ],
