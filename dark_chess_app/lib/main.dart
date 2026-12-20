@@ -6370,10 +6370,13 @@ void showInvitationDialog() {
         const SizedBox(height: 14),
         buildGameActions(boardSize),
         if (gamesWhereMyTurn.isNotEmpty) ...[
-         const SizedBox(height: 14),
-          buildActiveGamesSection(
-            'ВАШ ХОД В ДРУГИХ ПАРТИЯХ',
-            gamesWhereMyTurn,
+          const SizedBox(height: 14),
+          SizedBox(
+            width: boardSize,
+            child: buildActiveGamesSection(
+              'ВАШ ХОД В ДРУГИХ ПАРТИЯХ',
+              gamesWhereMyTurn,
+            ),
           ),
         ],
       ],
