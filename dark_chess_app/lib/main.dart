@@ -6097,7 +6097,7 @@ void showInvitationDialog() {
     // На широком экране браузера доска и её верхние элементы находятся слева,
     // а история, результат и управление — справа.
     final isWideWebLayout = kIsWeb && MediaQuery.sizeOf(context).width >= 900;
-    final contentWidth = isWideWebLayout ? (contentWidth - 24) / 2 : contentWidth;
+    final contentWidth = isWideWebLayout ? (boardSize - 24) / 2 : boardSize;
     final boardDisplaySize = contentWidth;
     final capturedPanelHeight = 34.0;
     final ownCaptureColor = playerColor ?? 'white';
