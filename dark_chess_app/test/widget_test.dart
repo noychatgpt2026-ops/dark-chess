@@ -105,8 +105,8 @@ void main() {
       button.tooltip == 'В конец');
     expect(historyButtons, hasLength(4));
     for (final button in historyButtons) {
-      expect(button.style?.shape, isA<CircleBorder>());
-      expect(button.style?.fixedSize, const Size(42, 42));
+      expect(button.style?.shape?.resolve({}), isA<CircleBorder>());
+      expect(button.style?.fixedSize?.resolve({}), const Size(42, 42));
     }
     // Завершённая партия просматривается без маркера активного повтора.
     expect(find.text('R'), findsNothing);
