@@ -5279,11 +5279,28 @@ void showInvitationDialog() {
         game['winner'] != null || game['completedAt'] != null;
     final isSelected = gameId == currentGameId;
 
-    final status = isFinished
-        ? 'Партия завершена'
-        : yourTurn
-            ? 'Ваш ход'
-            : 'Ход соперника';
+    final rawClock = game['clock'];
+    final clock = rawClock is Map ? rawClock : null;
+    final playerColor = game['color']?.toString() ?? '';
+    final correspondence = game['mode']?.toString() == 'correspondence';
+
+    int? remainingTimeMs() {
+      if (clock == null || (playerColor != 'white' && playerColor != 'black')) {
+        return null;
+      }
+      final key = playerColor == 'white'
+          ? 'whiteTimeRemainingMs'
+          : 'blackTimeRemainingMs';
+      final remaining = (clock[key] as num?)?.toInt();
+      if (remaining == null) return null;
+      final serverTime = DateTime.tryParse(clock['serverTime']?.toString() ?? '');
+      final isRunning = clock['isRunning'] == true &&
+          clock['currentTurn']?.toString() == playerColor;
+      final elapsed = isRunning && serverTime != null
+          ? DateTime.now().difference(serverTime).inMilliseconds.clamp(0, 1 << 30)
+          : 0;
+      return (remaining - elapsed).clamp(0, 1 << 30);
+    }
 
     return Card(
       color: isSelected
@@ -5325,26 +5342,31 @@ void showInvitationDialog() {
           opponent,
           style: const TextStyle(fontWeight: FontWeight.bold),
         ),
-        subtitle: Column(
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: [
-            Text(
-              status,
-              style: TextStyle(
-                color: isFinished
-                    ? Colors.white54
-                    : yourTurn
-                        ? const Color(0xFF55C6A9)
-                        : Colors.white70,
-              ),
-            ),
-            const SizedBox(height: 3),
-            buildGameModeLabel(game['mode']?.toString(), iconSize: 14),
-          ],
-        ),
+        subtitle: buildGameModeLabel(game['mode']?.toString(), iconSize: 14),
         trailing: Row(
           mainAxisSize: MainAxisSize.min,
           children: [
+            if (!isFinished)
+              ValueListenableBuilder<int>(
+                valueListenable: clockUiTick,
+                builder: (context, _, __) {
+                  final remaining = remainingTimeMs();
+                  if (remaining == null) return const SizedBox.shrink();
+                  return Padding(
+                    padding: const EdgeInsets.only(right: 10),
+                    child: Text(
+                      formatClock(remaining, correspondence: correspondence),
+                      style: TextStyle(
+                        color: remaining <= 60000 && !correspondence
+                            ? Colors.orangeAccent
+                            : Colors.white70,
+                        fontWeight: FontWeight.w600,
+                        fontFeatures: const [FontFeature.tabularFigures()],
+                      ),
+                    ),
+                  );
+                },
+              ),
             if ((gameChatUnreadByGame[gameId] ?? 0) > 0)
               Container(
                 margin: const EdgeInsets.only(right: 8),
