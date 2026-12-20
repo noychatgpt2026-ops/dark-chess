@@ -5992,7 +5992,7 @@ void showInvitationDialog() {
     );
   }
 
-  Widget buildGameScreen(double boardSize) {
+  Widget buildGameScreen(double boardSize, double availableHeight) {
     final isMyTurnNow =
         !gameCompleted &&
         shownWinner == null &&
@@ -6188,9 +6188,13 @@ void showInvitationDialog() {
       ],
     )),
           const SizedBox(width: 24),
-          Expanded(child: Column(
-      crossAxisAlignment: CrossAxisAlignment.stretch,
-      children: [
+          Expanded(
+            child: ConstrainedBox(
+              constraints: BoxConstraints(minHeight: availableHeight),
+              child: Column(
+                mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                crossAxisAlignment: CrossAxisAlignment.stretch,
+                children: [
         if (plannedPremove != null) ...[
           const SizedBox(height: 8),
           SizedBox(
@@ -6229,8 +6233,10 @@ void showInvitationDialog() {
             fontWeight: FontWeight.w600,
           ),
         ),
-      ],
-    )),
+                ],
+              ),
+            ),
+          ),
         ],
       );
     }
@@ -6729,7 +6735,7 @@ void showInvitationDialog() {
                           ? buildHistoryPage(boardSize)
                           : currentGameId == null
                               ? buildLobby(boardSize)
-                              : buildGameScreen(boardSize),
+                              : buildGameScreen(boardSize, (constraints.maxHeight - 24).clamp(0.0, double.infinity)),
                 ),
               ),
             );
