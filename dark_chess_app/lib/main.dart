@@ -331,7 +331,16 @@ class _ChessHomePageState extends State<ChessHomePage>
 
     final pieceSize = size ?? 100;
     final safeType = pieceTypes.contains(type) ? type : 'pawn';
-    final assetPath = 'assets/chess_pieces/${color == 'white' ? 'white' : 'black'}_$safeType.png';
+    // В исходном наборе четыре изображения подписаны не теми типами:
+    // у чёрных перепутаны слон и ферзь, у белых — король и слон.
+    final assetType = switch ((color, safeType)) {
+      ('black', 'bishop') => 'queen',
+      ('black', 'queen') => 'bishop',
+      ('white', 'king') => 'bishop',
+      ('white', 'bishop') => 'king',
+      _ => safeType,
+    };
+    final assetPath = 'assets/chess_pieces/${color == 'white' ? 'white' : 'black'}_$assetType.png';
 
     // Все 12 PNG имеют одинаковый прозрачный холст 256×256.
     // Box + Center + contain сохраняют единый масштаб и точный геометрический центр.
