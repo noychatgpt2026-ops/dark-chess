@@ -573,7 +573,6 @@ class _ChessHomePageState extends State<ChessHomePage>
     clockIsRunning = false;
     clockReceivedAt = null;
     clockRefreshTimer?.cancel();
-    activeGamesClockTimer?.cancel();
     clockRefreshTimer = null;
     clockRefreshInterval = null;
     clockUiTick.value++;
@@ -6633,6 +6632,7 @@ void showInvitationDialog() {
     isDisposing = true;
     onlinePlayersRefreshTimer?.cancel();
     clockRefreshTimer?.cancel();
+    activeGamesClockTimer?.cancel();
     countdownUiTimer?.cancel();
     reconnectTimer?.cancel();
     requestUiTick.dispose();
