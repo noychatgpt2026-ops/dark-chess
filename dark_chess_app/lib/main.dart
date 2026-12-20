@@ -3625,17 +3625,14 @@ class _ChessHomePageState extends State<ChessHomePage>
                     backgroundColor: const Color(0xFF303A43),
                     iconColor: Colors.white38,
                   ),
-                  title: const Text(
-                    'Ваша заявка',
-                    style: TextStyle(color: Colors.white54),
-                  ),
                   subtitle: buildRequestModeDescription(
                     request,
                     textColor: Colors.white38,
                   ),
-                  trailing: TextButton(
+                  trailing: IconButton(
+                    tooltip: 'Отменить заявку',
                     onPressed: () => cancelOwnRequest(request),
-                    child: const Text('Отменить'),
+                    icon: const Icon(Icons.close, color: Colors.white70),
                   ),
                 ),
               );
