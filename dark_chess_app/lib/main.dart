@@ -6005,7 +6005,7 @@ void showInvitationDialog() {
     final isWideWebLayout = kIsWeb && MediaQuery.sizeOf(context).width >= 900;
     final contentWidth = isWideWebLayout ? (boardSize - 24) / 2 : boardSize;
     final boardDisplaySize = contentWidth;
-    final capturedPanelHeight = 34.0;
+    final capturedPanelHeight = 51.0;
     final ownCaptureColor = playerColor ?? 'white';
     final opponentCaptureColor =
         ownCaptureColor == 'white' ? 'black' : 'white';
