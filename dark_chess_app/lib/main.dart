@@ -331,13 +331,10 @@ class _ChessHomePageState extends State<ChessHomePage>
 
     final pieceSize = size ?? 100;
     final safeType = pieceTypes.contains(type) ? type : 'pawn';
-    // В исходном наборе четыре изображения подписаны не теми типами:
-    // у чёрных перепутаны слон и ферзь, у белых — король и слон.
+    // В наборе перепутаны только файлы белого ферзя и белого слона.
     final assetType = switch ((color, safeType)) {
-      ('black', 'bishop') => 'queen',
-      ('black', 'queen') => 'bishop',
-      ('white', 'king') => 'bishop',
-      ('white', 'bishop') => 'king',
+      ('white', 'queen') => 'bishop',
+      ('white', 'bishop') => 'queen',
       _ => safeType,
     };
     final assetPath = 'assets/chess_pieces/${color == 'white' ? 'white' : 'black'}_$assetType.png';
@@ -6017,7 +6014,16 @@ void showInvitationDialog() {
     // На широком экране браузера доска и её верхние элементы находятся слева,
     // а история, результат и управление — справа.
     final isWideWebLayout = kIsWeb && MediaQuery.sizeOf(context).width >= 900;
-    final contentWidth = isWideWebLayout ? (boardSize - 24) / 2 : boardSize;
+    final widthBasedContentWidth =
+        isWideWebLayout ? (boardSize - 24) / 2 : boardSize;
+    // В веб-режиме резервируем место над и под доской:
+    // верхняя панель, часы, панели сбитых фигур и нижние часы.
+    final heightBasedContentWidth =
+        (availableHeight - 285).clamp(0.0, double.infinity).toDouble();
+    final contentWidth = isWideWebLayout &&
+            heightBasedContentWidth < widthBasedContentWidth
+        ? heightBasedContentWidth
+        : widthBasedContentWidth;
     final boardDisplaySize = contentWidth;
     final capturedPanelHeight = 51.0;
     final ownCaptureColor = playerColor ?? 'white';
@@ -6362,19 +6368,19 @@ void showInvitationDialog() {
             alignment: Alignment.center,
             children: [
               RepaintBoundary(
-                child: buildBoard(boardDisplaySize - 8),
+                child: buildBoard(boardDisplaySize - 18),
               ),
               if (isReviewing && !gameCompleted)
                 IgnorePointer(
                   child: SizedBox(
-                    width: (boardDisplaySize - 8) / 4,
-                    height: (boardDisplaySize - 8) / 4,
+                    width: (boardDisplaySize - 18) / 4,
+                    height: (boardDisplaySize - 18) / 4,
                     child: Center(
                       child: Text(
                         'R',
                         style: TextStyle(
                           color: Colors.red,
-                          fontSize: (boardDisplaySize - 8) / 8,
+                          fontSize: (boardDisplaySize - 18) / 8,
                           fontWeight: FontWeight.w900,
                         ),
                       ),
