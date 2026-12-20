@@ -333,41 +333,46 @@ class _ChessHomePageState extends State<ChessHomePage>
       'pawn': '♟',
     };
 
+    final pieceSize = size ?? 100;
     final symbol = symbols[type] ?? '';
-    final fontSize = (size ?? 100) * 1.12;
+    final fontSize = pieceSize * 0.92;
 
-    return Transform.translate(
-      offset: Offset(0, (size ?? 100) * 0.12),
-      child: Stack(
-        alignment: Alignment.center,
-        children: [
-          Text(
-            symbol,
-            textAlign: TextAlign.center,
-            style: TextStyle(
-              fontSize: fontSize,
-              height: 1.0,
-              fontWeight: FontWeight.w400,
-              foreground: Paint()
-                ..style = PaintingStyle.stroke
-                ..strokeWidth = 3.4
-                ..strokeJoin = StrokeJoin.round
-                ..color = const Color(0xFF000000),
+    // Каждая фигура занимает одинаковый квадрат. Сам символ центрируется
+    // внутри него, поэтому положение не зависит от типа фигуры или шрифта.
+    return SizedBox.square(
+      dimension: pieceSize,
+      child: Center(
+        child: Stack(
+          alignment: Alignment.center,
+          children: [
+            Text(
+              symbol,
+              textAlign: TextAlign.center,
+              style: TextStyle(
+                fontSize: fontSize,
+                height: 1.0,
+                fontWeight: FontWeight.w400,
+                foreground: Paint()
+                  ..style = PaintingStyle.stroke
+                  ..strokeWidth = 3.4
+                  ..strokeJoin = StrokeJoin.round
+                  ..color = const Color(0xFF000000),
+              ),
             ),
-          ),
-          Text(
-            symbol,
-            textAlign: TextAlign.center,
-            style: TextStyle(
-              fontSize: fontSize,
-              height: 1.0,
-              fontWeight: FontWeight.w400,
-              foreground: Paint()
-                ..style = PaintingStyle.fill
-                ..color = fillColor,
+            Text(
+              symbol,
+              textAlign: TextAlign.center,
+              style: TextStyle(
+                fontSize: fontSize,
+                height: 1.0,
+                fontWeight: FontWeight.w400,
+                foreground: Paint()
+                  ..style = PaintingStyle.fill
+                  ..color = fillColor,
+              ),
             ),
-          ),
-        ],
+          ],
+        ),
       ),
     );
   }
@@ -5067,13 +5072,10 @@ void showInvitationDialog() {
                     child: IgnorePointer(
                       child: Center(
                         child: FittedBox(
-                          child: Transform.translate(
-                            offset: const Offset(0, 4),
-                            child: buildPieceImage(
-                              animatedColor,
-                              animatedType,
-                              size: 62,
-                            ),
+                          child: buildPieceImage(
+                            animatedColor,
+                            animatedType,
+                            size: 62,
                           ),
                         ),
                       ),
