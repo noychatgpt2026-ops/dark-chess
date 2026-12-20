@@ -5349,7 +5349,7 @@ void showInvitationDialog() {
             if (!isFinished)
               ValueListenableBuilder<int>(
                 valueListenable: clockUiTick,
-                builder: (context, _, __) {
+                builder: (context, _, _) {
                   final remaining = remainingTimeMs();
                   if (remaining == null) return const SizedBox.shrink();
                   return Padding(
