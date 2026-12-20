@@ -4866,13 +4866,18 @@ void showInvitationDialog() {
               ),
             if (isVisible && piece != null && !isAnimatingDestination)
               Positioned.fill(
-                child: Center(
-                  child: FittedBox(
-                    fit: BoxFit.contain,
-                    child: buildPieceImage(
-                      pieceColor,
-                      pieceType,
-                      size: 256,
+                child: Padding(
+                  // Небольшой внутренний отступ не даёт краям PNG
+                  // упираться в границы клетки и визуально обрезаться.
+                  padding: const EdgeInsets.all(3),
+                  child: Center(
+                    child: FittedBox(
+                      fit: BoxFit.contain,
+                      child: buildPieceImage(
+                        pieceColor,
+                        pieceType,
+                        size: 256,
+                      ),
                     ),
                   ),
                 ),
