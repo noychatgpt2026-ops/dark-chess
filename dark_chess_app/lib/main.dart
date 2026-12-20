@@ -5266,67 +5266,82 @@ void showInvitationDialog() {
     final canGoForward =
         historyEntries.isNotEmpty && selectedPly < maxPly;
 
+    Widget historyControl({
+      required String tooltip,
+      required IconData icon,
+      required VoidCallback? onPressed,
+    }) {
+      return IconButton(
+        tooltip: tooltip,
+        onPressed: onPressed,
+        icon: Icon(icon, size: 23),
+        style: IconButton.styleFrom(
+          fixedSize: const Size(42, 42),
+          minimumSize: const Size(42, 42),
+          maximumSize: const Size(42, 42),
+          padding: EdgeInsets.zero,
+          shape: const CircleBorder(),
+          backgroundColor: const Color(0xFF285D52),
+          foregroundColor: Colors.white,
+          disabledBackgroundColor: const Color(0xFF26333A),
+          disabledForegroundColor: Colors.white24,
+          side: const BorderSide(color: Color(0xFF55C6A9), width: 1.2),
+        ),
+      );
+    }
+
     return Container(
       width: width,
       padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 6),
       decoration: BoxDecoration(
         color: const Color(0xFF1B242E),
         borderRadius: BorderRadius.circular(12),
-        border: Border.all(
-          color: const Color(0xFF344650),
-        ),
+        border: Border.all(color: const Color(0xFF344650)),
       ),
-      child: Column(
-        mainAxisSize: MainAxisSize.min,
-        children: [
-          SingleChildScrollView(
-            scrollDirection: Axis.horizontal,
-            child: Row(
-              mainAxisAlignment: MainAxisAlignment.center,
-              children: [
-                IconButton(
-                  tooltip: 'В начало',
-                  onPressed: canGoBack ? goToStart : null,
-                  icon: const Icon(Icons.first_page),
-                ),
-                IconButton(
-                  tooltip: 'Предыдущая позиция',
-                  onPressed: canGoBack ? goPrevious : null,
-                  icon: const Icon(Icons.chevron_left),
-                ),
-                Container(
-                  constraints: const BoxConstraints(minWidth: 105),
-                  padding: const EdgeInsets.symmetric(
-                    horizontal: 12,
-                    vertical: 8,
-                  ),
-                  decoration: BoxDecoration(
-                    color: const Color(0xFF101820),
-                    borderRadius: BorderRadius.circular(8),
-                  ),
-                  child: Text(
-                    '${historyEntries.isEmpty ? 0 : selectedPly} / $maxPly',
-                    textAlign: TextAlign.center,
-                    style: const TextStyle(
-                      fontWeight: FontWeight.bold,
-                      fontSize: 15,
-                    ),
-                  ),
-                ),
-                IconButton(
-                  tooltip: 'Следующая позиция',
-                  onPressed: canGoForward ? goNext : null,
-                  icon: const Icon(Icons.chevron_right),
-                ),
-                IconButton(
-                  tooltip: 'В конец',
-                  onPressed: canGoForward ? goToLive : null,
-                  icon: const Icon(Icons.last_page),
-                ),
-              ],
+      child: SingleChildScrollView(
+        scrollDirection: Axis.horizontal,
+        child: Row(
+          mainAxisAlignment: MainAxisAlignment.center,
+          children: [
+            historyControl(
+              tooltip: 'В начало',
+              onPressed: canGoBack ? goToStart : null,
+              icon: Icons.first_page,
             ),
-          ),
-        ],
+            const SizedBox(width: 6),
+            historyControl(
+              tooltip: 'Предыдущая позиция',
+              onPressed: canGoBack ? goPrevious : null,
+              icon: Icons.chevron_left,
+            ),
+            const SizedBox(width: 10),
+            Container(
+              constraints: const BoxConstraints(minWidth: 105),
+              padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
+              decoration: BoxDecoration(
+                color: const Color(0xFF101820),
+                borderRadius: BorderRadius.circular(8),
+              ),
+              child: Text(
+                '${historyEntries.isEmpty ? 0 : selectedPly} / $maxPly',
+                textAlign: TextAlign.center,
+                style: const TextStyle(fontWeight: FontWeight.bold, fontSize: 15),
+              ),
+            ),
+            const SizedBox(width: 10),
+            historyControl(
+              tooltip: 'Следующая позиция',
+              onPressed: canGoForward ? goNext : null,
+              icon: Icons.chevron_right,
+            ),
+            const SizedBox(width: 6),
+            historyControl(
+              tooltip: 'В конец',
+              onPressed: canGoForward ? goToLive : null,
+              icon: Icons.last_page,
+            ),
+          ],
+        ),
       ),
     );
   }
