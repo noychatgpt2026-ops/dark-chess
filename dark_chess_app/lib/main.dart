@@ -1,5 +1,6 @@
 import 'dart:async';
 import 'dart:convert';
+import 'package:flutter/foundation.dart' show kIsWeb;
 import 'ads/ad_service.dart';
 import 'package:image_picker/image_picker.dart';
 
@@ -6093,8 +6094,11 @@ void showInvitationDialog() {
             'Соперник'
         : 'Соперник';
 
-    // Боковые панели убраны: доска занимает всю доступную ширину.
-    final boardDisplaySize = boardSize;
+    // На широком экране браузера доска и её верхние элементы находятся слева,
+    // а история, результат и управление — справа.
+    final isWideWebLayout = kIsWeb && MediaQuery.sizeOf(context).width >= 900;
+    final contentWidth = isWideWebLayout ? (contentWidth - 24) / 2 : contentWidth;
+    final boardDisplaySize = contentWidth;
     final capturedPanelHeight = 34.0;
     final ownCaptureColor = playerColor ?? 'white';
     final opponentCaptureColor =
@@ -6104,12 +6108,7 @@ void showInvitationDialog() {
 	final bottomPlayerName = 'Вы';
 
 
-    final isWideWebLayout = kIsWeb && MediaQuery.sizeOf(context).width >= 900;
     if (isWideWebLayout) {
-      final columnGap = 24.0;
-      final columnWidth = ((MediaQuery.sizeOf(context).width - 48 - columnGap) / 2)
-          .clamp(280.0, 620.0)
-          .toDouble();
       return Row(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
@@ -6117,7 +6116,7 @@ void showInvitationDialog() {
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
         SizedBox(
-          width: boardSize,
+          width: contentWidth,
           child: Row(
             children: [
               Expanded(
@@ -6188,7 +6187,7 @@ void showInvitationDialog() {
         const SizedBox(height: 10),
         // Сверху всегда противник; часы соответствуют его цвету.
         SizedBox(
-          width: boardSize,
+          width: contentWidth,
           child: buildPlayer(
             topPlayerName,
             playerColor == 'white' ? 'black' : 'white',
@@ -6199,7 +6198,7 @@ void showInvitationDialog() {
         // Сбитые вами фигуры располагаются горизонтально над доской.
         buildCapturedPiecesPanel(
           capturerColor: ownCaptureColor,
-          width: boardSize,
+          width: contentWidth,
           height: capturedPanelHeight,
         ),
         const SizedBox(height: 3),
@@ -6255,14 +6254,14 @@ void showInvitationDialog() {
         // Сбитые соперником фигуры располагаются горизонтально под доской.
         buildCapturedPiecesPanel(
           capturerColor: opponentCaptureColor,
-          width: boardSize,
+          width: contentWidth,
           height: capturedPanelHeight,
         ),
         const SizedBox(height: 0),
 
         // Плашка текущего игрока сразу под нижней панелью сбитых фигур.
         SizedBox(
-          width: boardSize,
+          width: contentWidth,
           child: buildPlayer(
             bottomPlayerName,
             playerColor ?? 'white',
@@ -6280,7 +6279,7 @@ void showInvitationDialog() {
         if (plannedPremove != null) ...[
           const SizedBox(height: 8),
           SizedBox(
-            width: boardSize,
+            width: contentWidth,
             child: OutlinedButton.icon(
               onPressed: () => cancelPlannedMove(restoreSelection: true),
               icon: const Icon(Icons.close, size: 18),
@@ -6292,13 +6291,13 @@ void showInvitationDialog() {
             ),
           ),
         ],
-        buildHistoryPanel(boardSize),
+        buildHistoryPanel(contentWidth),
         const SizedBox(height: 14),
-        buildGameActions(boardSize),
+        buildGameActions(contentWidth),
         if (gamesWhereMyTurn.isNotEmpty) ...[
           const SizedBox(height: 14),
           SizedBox(
-            width: boardSize,
+            width: contentWidth,
             child: buildActiveGamesSection(
               'ВАШ ХОД В ДРУГИХ ПАРТИЯХ',
               gamesWhereMyTurn,
@@ -6325,7 +6324,7 @@ void showInvitationDialog() {
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
         SizedBox(
-          width: boardSize,
+          width: contentWidth,
           child: Row(
             children: [
               Expanded(
@@ -6396,7 +6395,7 @@ void showInvitationDialog() {
         const SizedBox(height: 10),
         // Сверху всегда противник; часы соответствуют его цвету.
         SizedBox(
-          width: boardSize,
+          width: contentWidth,
           child: buildPlayer(
             topPlayerName,
             playerColor == 'white' ? 'black' : 'white',
@@ -6407,7 +6406,7 @@ void showInvitationDialog() {
         // Сбитые вами фигуры располагаются горизонтально над доской.
         buildCapturedPiecesPanel(
           capturerColor: ownCaptureColor,
-          width: boardSize,
+          width: contentWidth,
           height: capturedPanelHeight,
         ),
         const SizedBox(height: 3),
@@ -6463,14 +6462,14 @@ void showInvitationDialog() {
         // Сбитые соперником фигуры располагаются горизонтально под доской.
         buildCapturedPiecesPanel(
           capturerColor: opponentCaptureColor,
-          width: boardSize,
+          width: contentWidth,
           height: capturedPanelHeight,
         ),
         const SizedBox(height: 0),
 
         // Плашка текущего игрока сразу под нижней панелью сбитых фигур.
         SizedBox(
-          width: boardSize,
+          width: contentWidth,
           child: buildPlayer(
             bottomPlayerName,
             playerColor ?? 'white',
@@ -6482,7 +6481,7 @@ void showInvitationDialog() {
         if (plannedPremove != null) ...[
           const SizedBox(height: 8),
           SizedBox(
-            width: boardSize,
+            width: contentWidth,
             child: OutlinedButton.icon(
               onPressed: () => cancelPlannedMove(restoreSelection: true),
               icon: const Icon(Icons.close, size: 18),
@@ -6494,13 +6493,13 @@ void showInvitationDialog() {
             ),
           ),
         ],
-        buildHistoryPanel(boardSize),
+        buildHistoryPanel(contentWidth),
         const SizedBox(height: 14),
-        buildGameActions(boardSize),
+        buildGameActions(contentWidth),
         if (gamesWhereMyTurn.isNotEmpty) ...[
           const SizedBox(height: 14),
           SizedBox(
-            width: boardSize,
+            width: contentWidth,
             child: buildActiveGamesSection(
               'ВАШ ХОД В ДРУГИХ ПАРТИЯХ',
               gamesWhereMyTurn,
