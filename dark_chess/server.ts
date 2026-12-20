@@ -1562,6 +1562,28 @@ requestId?: unknown;
     }
 
     // ----------------------------------------------
+    // Таблица рейтинга
+    // ----------------------------------------------
+
+    if (message.type === "get_leaderboard") {
+      const [accounts, completedGames] = await Promise.all([
+        getAllAccounts(),
+        getAllCompletedGames()
+      ]);
+      const players = await buildLeaderboardPlayers(
+        accounts,
+        completedGames,
+        getAllManagedGames()
+      );
+
+      send(socket, {
+        type: "leaderboard",
+        players
+      });
+      return;
+    }
+
+    // ----------------------------------------------
     // Публичный профиль
     // ----------------------------------------------
 
