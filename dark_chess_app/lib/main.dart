@@ -6148,19 +6148,19 @@ void showInvitationDialog() {
             alignment: Alignment.center,
             children: [
               RepaintBoundary(
-                child: buildBoard(boardDisplaySize - 8),
+                child: buildBoard(boardDisplaySize - 18),
               ),
               if (isReviewing && !gameCompleted)
                 IgnorePointer(
                   child: SizedBox(
-                    width: (boardDisplaySize - 8) / 4,
-                    height: (boardDisplaySize - 8) / 4,
+                    width: (boardDisplaySize - 18) / 4,
+                    height: (boardDisplaySize - 18) / 4,
                     child: Center(
                       child: Text(
                         'R',
                         style: TextStyle(
                           color: Colors.red,
-                          fontSize: (boardDisplaySize - 8) / 8,
+                          fontSize: (boardDisplaySize - 18) / 8,
                           fontWeight: FontWeight.w900,
                         ),
                       ),
