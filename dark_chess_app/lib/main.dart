@@ -6183,7 +6183,7 @@ void showInvitationDialog() {
             playerColor == 'white' ? 'black' : 'white',
           ),
         ),
-        const SizedBox(height: 8),
+        const SizedBox(height: 0),
 
         // Сбитые вами фигуры располагаются горизонтально над доской.
         buildCapturedPiecesPanel(
@@ -6247,7 +6247,7 @@ void showInvitationDialog() {
           width: boardSize,
           height: capturedPanelHeight,
         ),
-        const SizedBox(height: 3),
+        const SizedBox(height: 0),
 
         // Плашка текущего игрока сразу под нижней панелью сбитых фигур.
         SizedBox(
