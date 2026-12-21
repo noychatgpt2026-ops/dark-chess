@@ -6073,6 +6073,8 @@ void showInvitationDialog() {
         children: [
           Expanded(
             child: Column(
+                mainAxisSize: MainAxisSize.min,
+                mainAxisAlignment: MainAxisAlignment.start,
                 crossAxisAlignment: CrossAxisAlignment.stretch,
                 children: [
         buildHistoryPanel(contentWidth),
