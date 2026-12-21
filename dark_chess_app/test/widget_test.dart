@@ -341,7 +341,7 @@ void main() {
     );
     await tester.pump();
 
-    expect(find.text('Отменить ход заранее'), findsOneWidget);
+    expect(find.text('Отменить ход заранее'), findsNothing);
 
     final ownRook = find.byKey(const ValueKey('board-square-7-0'));
     await tester.tap(ownRook);
@@ -373,15 +373,16 @@ void main() {
     );
     await tester.pump();
 
-    await tester.tap(find.text('Отменить ход заранее'));
+    // Отмена выполняется касанием доски, без отдельной кнопки.
+    final destination = find.byKey(const ValueKey('board-square-6-3'));
+    await tester.tap(destination);
     await tester.pump();
 
     expect(find.text('Отменить ход заранее'), findsNothing);
 
     final source = find.byKey(const ValueKey('board-square-7-4'));
-    final destination = find.byKey(const ValueKey('board-square-6-3'));
     expect((tester.widget<Container>(source).decoration as BoxDecoration)
-        .border, isNotNull);
+        .border, isNull);
     expect(
       find.descendant(
         of: destination,
@@ -392,7 +393,7 @@ void main() {
               (widget.decoration as BoxDecoration).border != null,
         ),
       ),
-      findsOneWidget,
+      findsNothing,
     );
 
     await tester.pumpWidget(const SizedBox.shrink());
@@ -477,7 +478,7 @@ void main() {
       ),
       findsOneWidget,
     );
-    expect(find.text('Отменить ход заранее'), findsOneWidget);
+    expect(find.text('Отменить ход заранее'), findsNothing);
 
     await tester.pumpWidget(const SizedBox.shrink());
     await tester.pump();
