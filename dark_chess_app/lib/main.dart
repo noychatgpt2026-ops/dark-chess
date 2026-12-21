@@ -6104,7 +6104,6 @@ void showInvitationDialog() {
               ),
             ),
           ),
-        ],
           const SizedBox(width: 24),
           Expanded(
             child: ConstrainedBox(
