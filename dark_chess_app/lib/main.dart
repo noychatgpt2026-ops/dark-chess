@@ -6161,7 +6161,7 @@ void showInvitationDialog() {
         // Сбитые вами фигуры располагаются горизонтально над доской.
         buildCapturedPiecesPanel(
           capturerColor: ownCaptureColor,
-          width: boardDisplaySize - 18,
+          width: boardDisplaySize,
           height: capturedPanelHeight,
         ),
         const SizedBox(height: 3),
@@ -6217,7 +6217,7 @@ void showInvitationDialog() {
         // Сбитые соперником фигуры располагаются горизонтально под доской.
         buildCapturedPiecesPanel(
           capturerColor: opponentCaptureColor,
-          width: boardDisplaySize - 18,
+          width: boardDisplaySize,
           height: capturedPanelHeight,
         ),
         const SizedBox(height: 0),
@@ -6359,7 +6359,7 @@ void showInvitationDialog() {
         // Сбитые вами фигуры располагаются горизонтально над доской.
         buildCapturedPiecesPanel(
           capturerColor: ownCaptureColor,
-          width: boardDisplaySize - 18,
+          width: boardDisplaySize,
           height: capturedPanelHeight,
         ),
         const SizedBox(height: 3),
@@ -6415,7 +6415,7 @@ void showInvitationDialog() {
         // Сбитые соперником фигуры располагаются горизонтально под доской.
         buildCapturedPiecesPanel(
           capturerColor: opponentCaptureColor,
-          width: boardDisplaySize - 18,
+          width: boardDisplaySize,
           height: capturedPanelHeight,
         ),
         const SizedBox(height: 0),
