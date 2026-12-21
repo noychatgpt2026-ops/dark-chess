@@ -1773,7 +1773,7 @@ class _ChessHomePageState extends State<ChessHomePage>
                 selectedRow = null;
                 selectedCol = null;
                 highlightedSquares.clear();
-                errorMessage = 'Ход заранее запланирован.';
+                errorMessage = '';
               });
             }
             break;
@@ -6073,21 +6073,6 @@ void showInvitationDialog() {
             child: Column(
                 crossAxisAlignment: CrossAxisAlignment.stretch,
                 children: [
-        if (plannedPremove != null) ...[
-          const SizedBox(height: 8),
-          SizedBox(
-            width: contentWidth,
-            child: OutlinedButton.icon(
-              onPressed: () => cancelPlannedMove(restoreSelection: true),
-              icon: const Icon(Icons.close, size: 18),
-              label: const Text('Отменить ход заранее'),
-              style: OutlinedButton.styleFrom(
-                foregroundColor: const Color(0xFFFFD54F),
-                side: const BorderSide(color: Color(0xFFFFD54F)),
-              ),
-            ),
-          ),
-        ],
         buildHistoryPanel(contentWidth),
         const SizedBox(height: 14),
         buildGameActions(contentWidth),
@@ -6444,21 +6429,6 @@ void showInvitationDialog() {
         const SizedBox(height: 12),
 
 
-        if (plannedPremove != null) ...[
-          const SizedBox(height: 8),
-          SizedBox(
-            width: contentWidth,
-            child: OutlinedButton.icon(
-              onPressed: () => cancelPlannedMove(restoreSelection: true),
-              icon: const Icon(Icons.close, size: 18),
-              label: const Text('Отменить ход заранее'),
-              style: OutlinedButton.styleFrom(
-                foregroundColor: const Color(0xFFFFD54F),
-                side: const BorderSide(color: Color(0xFFFFD54F)),
-              ),
-            ),
-          ),
-        ],
         buildHistoryPanel(contentWidth),
         const SizedBox(height: 14),
         buildGameActions(contentWidth),
