@@ -6008,10 +6008,10 @@ void showInvitationDialog() {
     final isWideWebLayout = kIsWeb && MediaQuery.sizeOf(context).width >= 900;
     final widthBasedContentWidth =
         isWideWebLayout ? (boardSize - 24) / 2 : boardSize;
-    // В веб-режиме резервируем место над и под доской:
-    // верхняя панель, часы, панели сбитых фигур и нижние часы.
+    // В веб-режиме учитываем только реальную высоту элементов над и под доской,
+    // чтобы свободное место окна браузера использовалось для увеличения доски.
     final heightBasedContentWidth =
-        (availableHeight - 254).clamp(0.0, double.infinity).toDouble();
+        (availableHeight - 160).clamp(0.0, double.infinity).toDouble();
     final contentWidth = isWideWebLayout &&
             heightBasedContentWidth < widthBasedContentWidth
         ? heightBasedContentWidth
