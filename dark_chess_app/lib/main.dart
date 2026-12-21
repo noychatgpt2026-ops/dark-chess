@@ -4689,7 +4689,7 @@ void showInvitationDialog() {
                 i++)
               Padding(
                 padding: const EdgeInsets.symmetric(horizontal: 0.5),
-                child: buildPieceImage(color, type, size: 17),
+                child: buildPieceImage(color, type, size: 16),
               ),
         ],
       );
