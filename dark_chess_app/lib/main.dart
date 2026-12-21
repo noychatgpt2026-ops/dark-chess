@@ -6276,7 +6276,6 @@ void showInvitationDialog() {
             playerColor ?? 'white',
           ),
         ),
-        const SizedBox(height: 12),
 
 
       ],
