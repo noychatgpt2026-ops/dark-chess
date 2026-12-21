@@ -4728,9 +4728,10 @@ void showInvitationDialog() {
 
 
 
+    // Перетаскивание своих фигур доступно и во время хода соперника:
+    // в этом случае отпускание фигуры задаёт заранее запланированный ход.
     final canReceiveDrop = !currentGameReadOnly &&
         isVisible &&
-        currentTurn == playerColor &&
         !isReviewing &&
         !movePending &&
         !gameCompleted &&
@@ -4902,11 +4903,12 @@ void showInvitationDialog() {
         return isVisible &&
             !isReviewing &&
             !movePending &&
-            currentTurn == playerColor &&
             !gameCompleted &&
             shownWinner == null &&
             currentGameId != null &&
-            (sourceRow != row || sourceCol != col);
+            (sourceRow != row || sourceCol != col) &&
+            // Не принимаем перенос на другую свою фигуру.
+            (piece == null || piece['color'] != playerColor);
       },
       onAcceptWithDetails: (details) {
         final sourceRow = details.data ~/ 8;
