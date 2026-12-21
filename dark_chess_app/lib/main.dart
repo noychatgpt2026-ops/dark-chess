@@ -6072,43 +6072,10 @@ void showInvitationDialog() {
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
           Expanded(
-            child: Column(
-                mainAxisSize: MainAxisSize.min,
-                mainAxisAlignment: MainAxisAlignment.start,
-                crossAxisAlignment: CrossAxisAlignment.stretch,
-                children: [
-        buildHistoryPanel(contentWidth),
-        const SizedBox(height: 14),
-        buildGameActions(contentWidth),
-        if (gamesWhereMyTurn.isNotEmpty) ...[
-          const SizedBox(height: 14),
-          SizedBox(
-            width: contentWidth,
-            child: buildActiveGamesSection(
-              'ВАШ ХОД В ДРУГИХ ПАРТИЯХ',
-              gamesWhereMyTurn,
-            ),
-          ),
-        ],
-        const SizedBox(height: 14),
-        Text(
-          'Клиент: ${formatVersion(appVersion)}  ·  Сервер: ${serverVersion == null ? 'не определён' : formatVersion(serverVersion!)}',
-          textAlign: TextAlign.center,
-          style: const TextStyle(
-            color: Color(0xFF91A0B2),
-            fontSize: 11,
-            fontWeight: FontWeight.w600,
-          ),
-        ),
-                ],
-              ),
-            ),
-          const SizedBox(width: 24),
-          Expanded(
             child: ConstrainedBox(
               constraints: BoxConstraints(minHeight: availableHeight),
               child: Column(
-      mainAxisAlignment: MainAxisAlignment.spaceBetween,
+      mainAxisAlignment: MainAxisAlignment.start,
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
         SizedBox(
@@ -6268,7 +6235,40 @@ void showInvitationDialog() {
       ],
               ),
             ),
+          ),          const SizedBox(width: 24),
+          Expanded(
+            child: Column(
+                mainAxisSize: MainAxisSize.min,
+                mainAxisAlignment: MainAxisAlignment.start,
+                crossAxisAlignment: CrossAxisAlignment.stretch,
+                children: [
+        buildHistoryPanel(contentWidth),
+        const SizedBox(height: 14),
+        buildGameActions(contentWidth),
+        if (gamesWhereMyTurn.isNotEmpty) ...[
+          const SizedBox(height: 14),
+          SizedBox(
+            width: contentWidth,
+            child: buildActiveGamesSection(
+              'ВАШ ХОД В ДРУГИХ ПАРТИЯХ',
+              gamesWhereMyTurn,
+            ),
           ),
+        ],
+        const SizedBox(height: 14),
+        Text(
+          'Клиент: ${formatVersion(appVersion)}  ·  Сервер: ${serverVersion == null ? 'не определён' : formatVersion(serverVersion!)}',
+          textAlign: TextAlign.center,
+          style: const TextStyle(
+            color: Color(0xFF91A0B2),
+            fontSize: 11,
+            fontWeight: FontWeight.w600,
+          ),
+        ),
+                ],
+              ),
+            ),
+
         ],
       );
     }
