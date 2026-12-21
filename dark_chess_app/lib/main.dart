@@ -6050,7 +6050,7 @@ void showInvitationDialog() {
     // В веб-режиме резервируем место над и под доской:
     // верхняя панель, часы, панели сбитых фигур и нижние часы.
     final heightBasedContentWidth =
-        (availableHeight - 285).clamp(0.0, double.infinity).toDouble();
+        (availableHeight - 254).clamp(0.0, double.infinity).toDouble();
     final contentWidth = isWideWebLayout &&
             heightBasedContentWidth < widthBasedContentWidth
         ? heightBasedContentWidth
@@ -6069,7 +6069,59 @@ void showInvitationDialog() {
       return Row(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          Expanded(child: Column(
+          Expanded(
+            child: Column(
+                crossAxisAlignment: CrossAxisAlignment.stretch,
+                children: [
+        if (plannedPremove != null) ...[
+          const SizedBox(height: 8),
+          SizedBox(
+            width: contentWidth,
+            child: OutlinedButton.icon(
+              onPressed: () => cancelPlannedMove(restoreSelection: true),
+              icon: const Icon(Icons.close, size: 18),
+              label: const Text('Отменить ход заранее'),
+              style: OutlinedButton.styleFrom(
+                foregroundColor: const Color(0xFFFFD54F),
+                side: const BorderSide(color: Color(0xFFFFD54F)),
+              ),
+            ),
+          ),
+        ],
+        buildHistoryPanel(contentWidth),
+        const SizedBox(height: 14),
+        buildGameActions(contentWidth),
+        if (gamesWhereMyTurn.isNotEmpty) ...[
+          const SizedBox(height: 14),
+          SizedBox(
+            width: contentWidth,
+            child: buildActiveGamesSection(
+              'ВАШ ХОД В ДРУГИХ ПАРТИЯХ',
+              gamesWhereMyTurn,
+            ),
+          ),
+        ],
+        const SizedBox(height: 14),
+        Text(
+          'Клиент: ${formatVersion(appVersion)}  ·  Сервер: ${serverVersion == null ? 'не определён' : formatVersion(serverVersion!)}',
+          textAlign: TextAlign.center,
+          style: const TextStyle(
+            color: Color(0xFF91A0B2),
+            fontSize: 11,
+            fontWeight: FontWeight.w600,
+          ),
+        ),
+                ],
+              ),
+            ),
+          ),
+        ],
+          const SizedBox(width: 24),
+          Expanded(
+            child: ConstrainedBox(
+              constraints: BoxConstraints(minHeight: availableHeight),
+              child: Column(
+      mainAxisAlignment: MainAxisAlignment.spaceBetween,
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
         SizedBox(
@@ -6229,56 +6281,7 @@ void showInvitationDialog() {
 
       ],
     )),
-          const SizedBox(width: 24),
-          Expanded(
-            child: ConstrainedBox(
-              constraints: BoxConstraints(minHeight: availableHeight),
-              child: Column(
-                mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                crossAxisAlignment: CrossAxisAlignment.stretch,
-                children: [
-        if (plannedPremove != null) ...[
-          const SizedBox(height: 8),
-          SizedBox(
-            width: contentWidth,
-            child: OutlinedButton.icon(
-              onPressed: () => cancelPlannedMove(restoreSelection: true),
-              icon: const Icon(Icons.close, size: 18),
-              label: const Text('Отменить ход заранее'),
-              style: OutlinedButton.styleFrom(
-                foregroundColor: const Color(0xFFFFD54F),
-                side: const BorderSide(color: Color(0xFFFFD54F)),
-              ),
-            ),
-          ),
-        ],
-        buildHistoryPanel(contentWidth),
-        const SizedBox(height: 14),
-        buildGameActions(contentWidth),
-        if (gamesWhereMyTurn.isNotEmpty) ...[
-          const SizedBox(height: 14),
-          SizedBox(
-            width: contentWidth,
-            child: buildActiveGamesSection(
-              'ВАШ ХОД В ДРУГИХ ПАРТИЯХ',
-              gamesWhereMyTurn,
-            ),
-          ),
-        ],
-        const SizedBox(height: 14),
-        Text(
-          'Клиент: ${formatVersion(appVersion)}  ·  Сервер: ${serverVersion == null ? 'не определён' : formatVersion(serverVersion!)}',
-          textAlign: TextAlign.center,
-          style: const TextStyle(
-            color: Color(0xFF91A0B2),
-            fontSize: 11,
-            fontWeight: FontWeight.w600,
-          ),
-        ),
-                ],
-              ),
-            ),
-          ),
+
         ],
       );
     }
