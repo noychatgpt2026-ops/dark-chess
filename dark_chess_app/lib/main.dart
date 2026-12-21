@@ -6280,8 +6280,9 @@ void showInvitationDialog() {
 
 
       ],
-    )),
-
+              ),
+            ),
+          ),
         ],
       );
     }
