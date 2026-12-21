@@ -4638,24 +4638,8 @@ void showInvitationDialog() {
             iconColor: isWhite ? const Color(0xFF102019) : Colors.white,
           ),
           const SizedBox(width: 9),
-          Container(
-            width: 10,
-            height: 10,
-            decoration: BoxDecoration(
-              color: isWhite
-                  ? const Color(0xFFF4F1E8)
-                  : const Color(0xFF171B20),
-              shape: BoxShape.circle,
-              border: Border.all(
-                color: isWhite
-                    ? const Color(0xFF8A9693)
-                    : const Color(0xFF87939B),
-                width: 1,
-              ),
-            ),
-          ),
-          const SizedBox(width: 8),
-          Expanded(
+          SizedBox(
+            width: 76,
             child: Text(
               name,
               maxLines: 1,
@@ -4666,9 +4650,58 @@ void showInvitationDialog() {
               ),
             ),
           ),
+          const SizedBox(width: 5),
+          Expanded(
+            child: Center(
+              child: buildRemainingPieces(color),
+            ),
+          ),
           buildClock(color),
         ],
       ),
+    );
+  }
+
+  Widget buildRemainingPieces(String color) {
+    final capturerColor = color == 'white' ? 'black' : 'white';
+    final captured = {
+      for (final group in getCapturedGroups(capturerColor))
+        group.key: group.value,
+    };
+
+    const startingCounts = <String, int>{
+      'queen': 1,
+      'bishop': 2,
+      'knight': 2,
+      'rook': 2,
+      'king': 1,
+      'pawn': 8,
+    };
+
+    Widget pieceRow(List<String> types) {
+      return Row(
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          for (final type in types)
+            for (var i = 0;
+                i < (startingCounts[type]! - (captured[type] ?? 0))
+                    .clamp(0, startingCounts[type]!);
+                i++)
+              Padding(
+                padding: const EdgeInsets.symmetric(horizontal: 1),
+                child: buildPieceImage(color, type, size: 17),
+              ),
+        ],
+      );
+    }
+
+    return Column(
+      mainAxisSize: MainAxisSize.min,
+      mainAxisAlignment: MainAxisAlignment.center,
+      children: [
+        pieceRow(const ['queen', 'bishop', 'knight', 'rook']),
+        pieceRow(const ['king', 'pawn']),
+      ],
     );
   }
 
@@ -5113,76 +5146,6 @@ void showInvitationDialog() {
         .where((type) => (counts[type] ?? 0) > 0)
         .map((type) => MapEntry(type, counts[type]!))
         .toList();
-  }
-
-  Widget buildCapturedPiecesPanel({
-    required String capturerColor,
-    required double width,
-    required double height,
-  }) {
-    final groups = getCapturedGroups(capturerColor);
-    final capturedColor = capturerColor == 'white' ? 'black' : 'white';
-
-    return Center(
-      child: Container(
-        width: width,
-        height: height * 0.7,
-        padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 3),
-        decoration: BoxDecoration(
-          color: capturedColor == 'white'
-              ? const Color(0xFF4F754F)
-              : const Color(0xFFC1D9B4),
-          borderRadius: BorderRadius.circular(6),
-          border: Border.all(
-            color: capturedColor == 'white'
-                ? const Color(0xFF355535)
-                : const Color(0xFFA4C398),
-          ),
-        ),
-        alignment: Alignment.center,
-        child: groups.isEmpty
-            ? const SizedBox.shrink()
-            : SingleChildScrollView(
-                scrollDirection: Axis.horizontal,
-                physics: const BouncingScrollPhysics(),
-                child: Center(
-                  child: Row(
-                    mainAxisSize: MainAxisSize.min,
-                    children: [
-                    for (final group in groups) ...[
-                      SizedBox(
-                        width: 20 + (group.value - 1) * 11.0,
-                        height: 25,
-                        child: Stack(
-                          clipBehavior: Clip.none,
-                          children: [
-                            for (var i = 0; i < group.value; i++)
-                              Positioned(
-                                left: i * 11.0,
-                                top: 1,
-                                child: SizedBox(
-                                  width: 20,
-                                  height: 22,
-                                  child: Center(
-                                    child: buildPieceImage(
-                                      capturedColor,
-                                      group.key,
-                                      size: 18,
-                                    ),
-                                  ),
-                                ),
-                              ),
-                          ],
-                        ),
-                      ),
-                      const SizedBox(width: 8),
-                    ],
-                    ],
-                  ),
-                ),
-              ),
-      ),
-    );
   }
 
   Widget buildHistoryPanel(double width) {
@@ -6054,11 +6017,6 @@ void showInvitationDialog() {
         ? heightBasedContentWidth
         : widthBasedContentWidth;
     final boardDisplaySize = contentWidth;
-    final capturedPanelHeight = 51.0;
-    final ownCaptureColor = playerColor ?? 'white';
-    final opponentCaptureColor =
-        ownCaptureColor == 'white' ? 'black' : 'white';
-
   	  final topPlayerName = opponentName;
 	final bottomPlayerName = 'Вы';
 
@@ -6154,13 +6112,6 @@ void showInvitationDialog() {
         ),
         const SizedBox(height: 0),
 
-        // Сбитые вами фигуры располагаются горизонтально над доской.
-        buildCapturedPiecesPanel(
-          capturerColor: ownCaptureColor,
-          width: boardDisplaySize,
-          height: capturedPanelHeight,
-        ),
-        const SizedBox(height: 3),
         Container(
           width: boardDisplaySize,
           height: boardDisplaySize,
@@ -6210,14 +6161,6 @@ void showInvitationDialog() {
           ),
         ),
         const SizedBox(height: 3),
-        // Сбитые соперником фигуры располагаются горизонтально под доской.
-        buildCapturedPiecesPanel(
-          capturerColor: opponentCaptureColor,
-          width: boardDisplaySize,
-          height: capturedPanelHeight,
-        ),
-        const SizedBox(height: 0),
-
         // Плашка текущего игрока сразу под нижней панелью сбитых фигур.
         SizedBox(
           width: contentWidth,
@@ -6352,13 +6295,6 @@ void showInvitationDialog() {
         ),
         const SizedBox(height: 0),
 
-        // Сбитые вами фигуры располагаются горизонтально над доской.
-        buildCapturedPiecesPanel(
-          capturerColor: ownCaptureColor,
-          width: boardDisplaySize,
-          height: capturedPanelHeight,
-        ),
-        const SizedBox(height: 3),
         Container(
           width: boardDisplaySize,
           height: boardDisplaySize,
@@ -6408,14 +6344,6 @@ void showInvitationDialog() {
           ),
         ),
         const SizedBox(height: 3),
-        // Сбитые соперником фигуры располагаются горизонтально под доской.
-        buildCapturedPiecesPanel(
-          capturerColor: opponentCaptureColor,
-          width: boardDisplaySize,
-          height: capturedPanelHeight,
-        ),
-        const SizedBox(height: 0),
-
         // Плашка текущего игрока сразу под нижней панелью сбитых фигур.
         SizedBox(
           width: contentWidth,
