@@ -152,11 +152,19 @@ const httpServer = createServer(async (request, response) => {
   }
 });
 
+httpServer.on("error", error => {
+  logError("Ошибка HTTP-сервера:", error);
+});
+
 const wss = new WebSocketServer({
   server: httpServer,
   // Клиентские сообщения невелики; лимита хватает даже для аватара 512 КБ
   // в base64 с JSON-обёрткой и не позволяет присылать огромные кадры.
   maxPayload: 1024 * 1024
+});
+
+wss.on("error", error => {
+  logError("Ошибка WebSocket-сервера:", error);
 });
 
 const activeUserIds = new Set<string>();
@@ -215,9 +223,40 @@ async function withGameOperationLock<T>(
   }
 }
 
+const MAX_SOCKET_BUFFERED_BYTES = 8 * 1024 * 1024;
+
 function send(socket: WebSocket, data: object): void {
-  if (socket.readyState === WebSocket.OPEN) {
-    socket.send(JSON.stringify(data));
+  if (socket.readyState !== WebSocket.OPEN) return;
+
+  // Медленный клиент не должен бесконечно накапливать исходящие сообщения
+  // и удерживать память всего процесса.
+  if (socket.bufferedAmount > MAX_SOCKET_BUFFERED_BYTES) {
+    logError(
+      "Закрываем WebSocket с переполненной очередью отправки:",
+      socket.bufferedAmount
+    );
+    socket.terminate();
+    return;
+  }
+
+  let payload: string;
+  try {
+    payload = JSON.stringify(data);
+  } catch (error) {
+    logError("Не удалось сериализовать WebSocket-сообщение:", error);
+    return;
+  }
+
+  try {
+    socket.send(payload, error => {
+      if (error) {
+        logError("Ошибка отправки WebSocket-сообщения:", error);
+        socket.terminate();
+      }
+    });
+  } catch (error) {
+    logError("Исключение при отправке WebSocket-сообщения:", error);
+    socket.terminate();
   }
 }
 
@@ -1390,7 +1429,8 @@ wss.on("connection", (socket) => {
   // Обработка сообщений
   // ------------------------------------------------
 
-  socket.on("message", async (data) => {
+  socket.on("message", (data) => {
+    void (async () => {
     let parsed: unknown;
 
     try {
@@ -3109,13 +3149,23 @@ if (message.type === "cancel_public_request") {
     });
 
     return;
+    })().catch(error => {
+      // Ошибка одного запроса не должна превращаться в unhandledRejection
+      // и завершать весь процесс Node.js.
+      logError("Необработанная ошибка при обработке WebSocket-сообщения:", error);
+      send(socket, {
+        type: "error",
+        message: "Внутренняя ошибка сервера. Повторите действие."
+      });
+    });
   });
 
   // ------------------------------------------------
   // Отключение пользователя
   // ------------------------------------------------
 
-  socket.on("close", async () => {
+  socket.on("close", () => {
+    void (async () => {
     if (!userId) {
       return;
     }
@@ -3172,6 +3222,10 @@ if (message.type === "cancel_public_request") {
       activeUserIds.delete(userId);
       await broadcastOnlinePlayers();
     }
+    })().catch(error => {
+      logError("Необработанная ошибка при очистке WebSocket-соединения:", error);
+      if (userId) activeUserIds.delete(userId);
+    });
   });
 
   socket.on("error", (error) => {
