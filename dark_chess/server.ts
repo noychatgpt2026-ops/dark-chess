@@ -106,6 +106,26 @@ import { getGameChat, appendGameChatMessage, getGameChatForPlayer, getGameChatUn
 import { isGameParticipant } from "./server/src/social/gameAccess";
 import { buildLastMoveAtByUser } from "./server/src/social/leaderboardActivity";
 
+function logTimestamp(): string {
+  return new Date().toLocaleTimeString("ru-RU", { hour12: false });
+}
+
+function logWithTimestamp(...args: any[]): void {
+  console.log = originalConsoleLog;
+  originalConsoleLog(`[${logTimestamp()}]`, ...args);
+}
+
+const originalConsoleLog = console.log.bind(console);
+const originalConsoleError = console.error.bind(console);
+
+function log(...args: any[]): void {
+  originalConsoleLog(`[${logTimestamp()}]`, ...args);
+}
+
+function logError(...args: any[]): void {
+  originalConsoleError(`[${logTimestamp()}]`, ...args);
+}
+
 const Версия = 2612220351;
 
 const avatarDirectory = join(dataDirectory, "avatars");
@@ -308,7 +328,7 @@ async function finalizeCompletedGame(
   }
 
   if (logResult) {
-    console.log(
+    log(
       `Результат партии ${gameId} записан: ` +
       (winner === "white"
         ? "победили белые"
@@ -1168,7 +1188,7 @@ function attachUserToGames(accountId: string, socket: WebSocket) {
 // --------------------------------------------------
 
 wss.on("connection", (socket) => {
-  console.log("Новое WebSocket-соединение");
+  log("Новое WebSocket-соединение");
 
   aliveSockets.add(socket);
   socket.on("pong", () => {
@@ -1236,7 +1256,7 @@ wss.on("connection", (socket) => {
         avatar: profile.avatar
       });
 
-      console.log(`Авторизован пользователь ${accountLogin}`);
+      log(`Авторизован пользователь ${accountLogin}`);
 
       send(socket, {
         type: "auth_success",
@@ -1539,7 +1559,7 @@ requestId?: unknown;
           message: "Сначала необходимо войти или зарегистрироваться."
         });
       } catch (error) {
-        console.error("Ошибка авторизации:", error);
+        logError("Ошибка авторизации:", error);
 
         send(socket, {
           type: "error",
@@ -1965,7 +1985,7 @@ send(socket, {
               }
             }
           } catch (rollbackError) {
-            console.error("Не удалось вернуть приглашение после ошибки создания партии:", rollbackError);
+            logError("Не удалось вернуть приглашение после ошибки создания партии:", rollbackError);
           }
         }
         send(socket, {
@@ -2155,7 +2175,7 @@ if (message.type === "join_public_request") {
         await rollbackJoinedPublicRequest(claimedRequestId, userId);
         await broadcastPublicRequests();
       } catch (rollbackError) {
-        console.error("Не удалось освободить открытую заявку после ошибки создания партии:", rollbackError);
+        logError("Не удалось освободить открытую заявку после ошибки создания партии:", rollbackError);
       }
     }
     send(socket, {
@@ -3048,7 +3068,7 @@ if (message.type === "cancel_public_request") {
         }
 
         executedPremoves++;
-        console.log(
+        log(
           `${currentManagedGame.id} ${nextColor}: premove ` +
           `${queuedMove.from.row},${queuedMove.from.col} -> ` +
           `${queuedMove.to.row},${queuedMove.to.col}`
@@ -3064,7 +3084,7 @@ if (message.type === "cancel_public_request") {
         }
       }
 
-      console.log(
+      log(
         `${currentManagedGame.id} ${color}: ` +
         `${message.from.row},${message.from.col} -> ` +
         `${message.to.row},${message.to.col}`
@@ -3079,7 +3099,7 @@ if (message.type === "cancel_public_request") {
           try {
             await finalizeCompletedGame(currentManagedGame.id);
           } catch (error) {
-            console.error("Не удалось записать результат партии:", error);
+            logError("Не удалось записать результат партии:", error);
             send(socket, {
               type: "error",
               message: "Партия завершена, но не удалось сохранить статистику. Сообщите об этой ошибке."
@@ -3113,7 +3133,7 @@ if (message.type === "cancel_public_request") {
       return;
     }
 
-    console.log(`Отключился пользователь ${userId}`);
+    log(`Отключился пользователь ${userId}`);
 
     onlineUsers.delete(userId);
 
@@ -3160,7 +3180,7 @@ if (message.type === "cancel_public_request") {
   });
 
   socket.on("error", (error) => {
-    console.log("Ошибка WebSocket:", error.message);
+    log("Ошибка WebSocket:", error.message);
   });
 });
 
@@ -3192,7 +3212,7 @@ initializeGameManager()
         // При запуске проверяем и восстанавливаем старые результаты без повторного лога.
         await finalizeCompletedGame(game.id, false);
       } catch (error) {
-        console.error(
+        logError(
           `Не удалось восстановить результат завершённой партии ${game.id}:`,
           error
         );
@@ -3200,7 +3220,7 @@ initializeGameManager()
     }
 
     httpServer.listen(3000, () => {
-      console.log("Шахматный сервер запущен на порту 3000");
+      log("Шахматный сервер запущен на порту 3000");
 
       // Heartbeat обнаруживает оборванные сетевые соединения.
       // После terminate срабатывает обычная очистка и клиент может войти снова.
@@ -3260,7 +3280,7 @@ initializeGameManager()
             });
           }
         } catch (error) {
-          console.error("Ошибка обновления игровых часов:", error);
+          logError("Ошибка обновления игровых часов:", error);
         } finally {
           clockCheckRunning = false;
         }
@@ -3268,6 +3288,6 @@ initializeGameManager()
     });
   })
   .catch((error) => {
-    console.error("Не удалось восстановить партии:", error);
+    logError("Не удалось восстановить партии:", error);
     process.exitCode = 1;
   });
