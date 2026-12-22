@@ -110,11 +110,6 @@ function logTimestamp(): string {
   return new Date().toLocaleTimeString("ru-RU", { hour12: false });
 }
 
-function logWithTimestamp(...args: any[]): void {
-  console.log = originalConsoleLog;
-  originalConsoleLog(`[${logTimestamp()}]`, ...args);
-}
-
 const originalConsoleLog = console.log.bind(console);
 const originalConsoleError = console.error.bind(console);
 
