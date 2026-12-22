@@ -24,12 +24,14 @@ import {
 import {
   getOrCreateProfile,
   getProfile,
+  getAllProfiles,
   changeNickname,
   changeAvatar
 } from "./server/src/social/profiles";
 
 import {
   getStatistics,
+  getStatisticsForUsers,
   recordHeadToHeadResult,
   GameMode
 } from "./server/src/social/statistics";
@@ -396,20 +398,21 @@ function isPosition(value: unknown): value is Position {
 // --------------------------------------------------
 
 async function sendOnlinePlayers(socket: WebSocket) {
-  const result = await Promise.all(
-    Array.from(onlineUsers.entries()).map(async ([userId, user]) => {
-      const statistics = await getStatistics(userId);
-
-      return {
-        userId,
-        login: user.login,
-        nickname: user.nickname,
-        avatar: user.avatar,
-        blitzRating: statistics.blitz.rating,
-        correspondenceRating: statistics.correspondence.rating
-      };
-    })
+  const users = Array.from(onlineUsers.entries());
+  const statisticsByUserId = await getStatisticsForUsers(
+    users.map(([userId]) => userId)
   );
+  const result = users.map(([userId, user]) => {
+    const statistics = statisticsByUserId.get(userId)!;
+    return {
+      userId,
+      login: user.login,
+      nickname: user.nickname,
+      avatar: user.avatar,
+      blitzRating: statistics.blitz.rating,
+      correspondenceRating: statistics.correspondence.rating
+    };
+  });
 
   send(socket, {
     type: "online_players",
@@ -429,11 +432,17 @@ async function buildLeaderboardPlayers(
     ...completedGames
   ]);
 
-  return Promise.all(accounts.map(async account => {
-    const [profile, statistics] = await Promise.all([
-      getProfile(account.id),
-      getStatistics(account.id)
-    ]);
+  const [profiles, statisticsByUserId] = await Promise.all([
+    getAllProfiles(),
+    getStatisticsForUsers(accounts.map(account => account.id))
+  ]);
+  const profilesByUserId = new Map(
+    profiles.map(profile => [profile.userId, profile])
+  );
+
+  return accounts.map(account => {
+    const profile = profilesByUserId.get(account.id);
+    const statistics = statisticsByUserId.get(account.id)!;
 
     return {
       userId: account.id,
@@ -444,7 +453,7 @@ async function buildLeaderboardPlayers(
       isOnline: onlineUsers.has(account.id),
       lastMoveAt: lastMoveAtByUser.get(account.id) ?? null
     };
-  }));
+  });
 }
 
 async function broadcastOnlinePlayers() {
@@ -474,19 +483,17 @@ async function broadcastOnlinePlayers() {
     ] as const)
   );
 
-  const onlinePlayers = await Promise.all(users.map(async ([userId, user]) => {
+  const onlinePlayers = users.map(([userId, user]) => {
     const ratings = ratingsByUserId.get(userId);
-    const statistics = ratings ? null : await getStatistics(userId);
     return {
       userId,
       login: user.login,
       nickname: user.nickname,
       avatar: user.avatar,
-      blitzRating: ratings?.blitzRating ?? statistics!.blitz.rating,
-      correspondenceRating:
-        ratings?.correspondenceRating ?? statistics!.correspondence.rating
+      blitzRating: ratings?.blitzRating ?? 1200,
+      correspondenceRating: ratings?.correspondenceRating ?? 1200
     };
-  }));
+  });
 
   const gameTablesSnapshot = { managedGames, archivedGames };
 

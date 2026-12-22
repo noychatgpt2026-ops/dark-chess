@@ -116,6 +116,35 @@ export async function getStatistics(
   });
 }
 
+/**
+ * Загружает статистику нескольких игроков одним чтением файла.
+ * Создаёт отсутствующие записи одной атомарной записью, а не отдельной
+ * операцией чтения/записи для каждого игрока.
+ */
+export async function getStatisticsForUsers(
+  userIds: string[]
+): Promise<Map<string, PlayerStatistics>> {
+  return withFileLock(statisticsFile, async () => {
+    const all = await loadAll();
+    const byUserId = new Map(all.map(item => [item.userId, item]));
+    let changed = false;
+
+    for (const userId of new Set(userIds)) {
+      if (byUserId.has(userId)) continue;
+      const stats = createEmptyStatistics(userId);
+      all.push(stats);
+      byUserId.set(userId, stats);
+      changed = true;
+    }
+
+    if (changed) await saveAll(all);
+
+    return new Map(
+      userIds.map(userId => [userId, byUserId.get(userId)!])
+    );
+  });
+}
+
 export async function recordGameResult(
   userId: string,
   gameId: string,

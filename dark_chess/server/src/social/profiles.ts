@@ -121,6 +121,11 @@ export async function getOrCreateProfile(
   );
 }
 
+/** Возвращает единый снимок профилей для массовых серверных рассылок. */
+export async function getAllProfiles(): Promise<Profile[]> {
+  return loadProfiles();
+}
+
 export async function getProfile(
   userId: string
 ): Promise<Profile | null> {
