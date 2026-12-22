@@ -423,7 +423,6 @@ function isPosition(value: unknown): value is Position {
 
 async function sendOnlinePlayers(socket: WebSocket) {
   const users = Array.from(onlineUsers.entries());
-  if (users.length === 0) return;
 
   const statisticsByUserId = await getStatisticsForUsers(
     users.map(([userId]) => userId)
