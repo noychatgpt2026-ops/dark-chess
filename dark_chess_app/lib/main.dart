@@ -332,12 +332,8 @@ class _ChessHomePageState extends State<ChessHomePage>
 
     final pieceSize = size ?? 100;
     final safeType = pieceTypes.contains(type) ? type : 'pawn';
-    // В наборах PNG у обеих сторон перепутаны изображения короля и ферзя.
-    final assetType = switch (safeType) {
-      'king' => 'queen',
-      'queen' => 'king',
-      _ => safeType,
-    };
+    // Имена PNG соответствуют типам фигур напрямую.
+    final assetType = safeType;
     final assetPath = 'assets/chess_pieces/${color == 'white' ? 'white' : 'black'}_$assetType.png';
 
     // Все 12 PNG имеют одинаковый прозрачный холст 256×256.
