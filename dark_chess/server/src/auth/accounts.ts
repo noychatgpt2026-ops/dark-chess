@@ -1,8 +1,9 @@
 
 import { readFile } from "node:fs/promises";
-import { join } from "node:path";
 import { randomUUID } from "node:crypto";
 import * as bcrypt from "bcryptjs";
+
+import { getDataFilePath } from "../storage/dataDirectory";
 
 import {
   withFileLock,
@@ -16,8 +17,7 @@ export interface Account {
   createdAt: string;
 }
 
-const dataDirectory = join(process.cwd(), "data");
-const accountsFile = join(dataDirectory, "accounts.json");
+const accountsFile = getDataFilePath("accounts.json");
 
 async function loadAccounts(): Promise<Account[]> {
   try {
@@ -143,4 +143,48 @@ export async function findAccountByLogin(
   return accounts.find(
     account => account.login === normalized
   ) ?? null;
+}
+
+export async function changeAccountPassword(
+  userId: string,
+  currentPassword: string,
+  newPassword: string
+): Promise<{ success: boolean; message: string }> {
+  if (
+    typeof newPassword !== "string" ||
+    newPassword.length < 8 ||
+    Buffer.byteLength(newPassword, "utf8") > 72
+  ) {
+    return {
+      success: false,
+      message: "Новый пароль должен содержать не менее 8 символов и не более 72 байт."
+    };
+  }
+
+  return withFileLock(accountsFile, async () => {
+    const accounts = await loadAccounts();
+    const account = accounts.find(item => item.id === userId);
+
+    if (!account || !(await bcrypt.compare(currentPassword, account.passwordHash))) {
+      return {
+        success: false,
+        message: "Текущий пароль указан неверно."
+      };
+    }
+
+    if (await bcrypt.compare(newPassword, account.passwordHash)) {
+      return {
+        success: false,
+        message: "Новый пароль должен отличаться от текущего."
+      };
+    }
+
+    account.passwordHash = await bcrypt.hash(newPassword, 12);
+    await saveAccounts(accounts);
+
+    return {
+      success: true,
+      message: "Пароль успешно изменён."
+    };
+  });
 }

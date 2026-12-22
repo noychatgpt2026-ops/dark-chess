@@ -43,6 +43,7 @@ function testBlocker(
     console.log(`PASS: ${name}`);
   } else {
     console.log(`FAIL: ${name}`);
+    process.exitCode = 1;
   }
 }
 

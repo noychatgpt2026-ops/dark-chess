@@ -1,16 +1,51 @@
 import 'dart:async';
 import 'dart:convert';
+import 'package:flutter/foundation.dart' show kIsWeb;
+import 'ads/ad_service.dart';
+import 'package:image_picker/image_picker.dart';
 
 import 'package:material_ui/material_ui.dart';
 import 'package:flutter_secure_storage/flutter_secure_storage.dart';
 import 'package:web_socket_channel/web_socket_channel.dart';
+
+const int appVersion = 2612220200;
+
+String formatVersion(int version) {
+  final digits = version.toString().padLeft(10, '0');
+  return '${digits.substring(0, 6)}_${digits.substring(6)}';
+}
 
 void main() {
   runApp(const DarkChessApp());
 }
 
 class DarkChessApp extends StatelessWidget {
-  const DarkChessApp({super.key});
+  const DarkChessApp({
+    super.key,
+    this.enableServerConnection = true,
+    this.initiallyAuthenticated = false,
+    this.showTestGameBoard = false,
+    this.testPlayerColor = 'white',
+    this.testHiddenSquare = false,
+    this.testInteractiveBoard = false,
+    this.testPlannedPremove = false,
+    this.testOpponentTurn = false,
+    this.testMessageHandler,
+    this.testIncomingMessage,
+    this.testNow,
+  });
+
+  final bool enableServerConnection;
+  final bool initiallyAuthenticated;
+  final bool showTestGameBoard;
+  final String testPlayerColor;
+  final bool testHiddenSquare;
+  final bool testInteractiveBoard;
+  final bool testPlannedPremove;
+  final bool testOpponentTurn;
+  final void Function(Map<String, dynamic>)? testMessageHandler;
+  final Map<String, dynamic>? testIncomingMessage;
+  final DateTime Function()? testNow;
 
   @override
   Widget build(BuildContext context) {
@@ -24,13 +59,50 @@ class DarkChessApp extends StatelessWidget {
           secondary: Color(0xFF55C6A9),
         ),
       ),
-      home: const ChessHomePage(),
+      home: ChessHomePage(
+        enableServerConnection: enableServerConnection,
+        initiallyAuthenticated: initiallyAuthenticated,
+        showTestGameBoard: showTestGameBoard,
+        testPlayerColor: testPlayerColor,
+        testHiddenSquare: testHiddenSquare,
+        testInteractiveBoard: testInteractiveBoard,
+        testPlannedPremove: testPlannedPremove,
+        testOpponentTurn: testOpponentTurn,
+        testMessageHandler: testMessageHandler,
+        testIncomingMessage: testIncomingMessage,
+        testNow: testNow,
+      ),
     );
   }
 }
 
 class ChessHomePage extends StatefulWidget {
-  const ChessHomePage({super.key});
+  const ChessHomePage({
+    super.key,
+    this.enableServerConnection = true,
+    this.initiallyAuthenticated = false,
+    this.showTestGameBoard = false,
+    this.testPlayerColor = 'white',
+    this.testHiddenSquare = false,
+    this.testInteractiveBoard = false,
+    this.testPlannedPremove = false,
+    this.testOpponentTurn = false,
+    this.testMessageHandler,
+    this.testIncomingMessage,
+    this.testNow,
+  });
+
+  final bool enableServerConnection;
+  final bool initiallyAuthenticated;
+  final bool showTestGameBoard;
+  final String testPlayerColor;
+  final bool testHiddenSquare;
+  final bool testInteractiveBoard;
+  final bool testPlannedPremove;
+  final bool testOpponentTurn;
+  final void Function(Map<String, dynamic>)? testMessageHandler;
+  final Map<String, dynamic>? testIncomingMessage;
+  final DateTime Function()? testNow;
 
   @override
   State<ChessHomePage> createState() => _ChessHomePageState();
@@ -38,16 +110,41 @@ class ChessHomePage extends StatefulWidget {
 
 class _ChessHomePageState extends State<ChessHomePage>
     with SingleTickerProviderStateMixin {
-  static const String serverAddress = 'ws://localhost:3000';
+  static const Set<String> boardRefreshingMessageTypes = {
+    'game_state',
+    'game_discarded',
+    'premove_set',
+    'premove_cancelled',
+    'premove_executed',
+    'possible_moves',
+    'my_games',
+  };
+
+  // Override for production builds with --dart-define=SERVER_WS_URL=wss://... .
+  static const String serverAddress = String.fromEnvironment(
+    'SERVER_WS_URL',
+    defaultValue: 'ws://localhost:3000',
+  );
+
   static const FlutterSecureStorage secureStorage = FlutterSecureStorage();
+  // Рекламный адаптер выбирается по платформе: Yandex Games для Web,
+  // безопасная пустая реализация для остальных платформ.
+  final AdService adService = createAdService();
+  final Set<String> interstitialShownGameIds = {};
+  bool? lastLobbyBannerVisibility;
+  bool? lastGameplayVisibility;
+
+  DateTime get currentTime => widget.testNow?.call() ?? DateTime.now();
 
   WebSocketChannel? channel;
   StreamSubscription? subscription;
   Timer? reconnectTimer;
   int reconnectAttempts = 0;
-  bool isDisposing = false;
+  bool isDisposing = false;  
   bool movePending = false;
+  String? pendingMoveGameId;
   bool promotionPending = false;
+  Map<String, dynamic>? plannedPremove;
   Map<String, dynamic>? moveAnimation;
   int moveAnimationSequence = 0;
 
@@ -61,11 +158,20 @@ class _ChessHomePageState extends State<ChessHomePage>
   bool authAttempted = false;
 
   String connectionStatus = 'Подключение к серверу...';
+  int? serverVersion;
   String? playerColor;
+  String? currentGameWhiteNickname;
+  String? currentGameBlackNickname;
+  String? currentGameWhiteAvatar;
+  String? currentGameBlackAvatar;
   String currentTurn = 'white';
   String? winner;
   bool gameCompleted = false;
   bool gameIsActive = false;
+  bool currentGameReadOnly = false;
+  bool currentGameChatAllowed = false;
+  bool rematchDialogOpen = false;
+  final List<Map<String, dynamic>> pendingRematchOffers = [];
   String? completionReason;
   String? drawOfferBy;
   String? opponentConnectionStatus;
@@ -74,15 +180,36 @@ class _ChessHomePageState extends State<ChessHomePage>
 
   // Список партий пользователя, полученный от сервера.
   List<Map<String, dynamic>> myGames = [];
+  List<Map<String, dynamic>> allGames = [];
+  int activeGameCount = 0;
+  String gamesTableTab = 'my';
 
   // ID партии, которую пользователь сейчас просматривает.
   String? currentGameId;
+  String? currentGameMode;
+
+  // Переписка текущей партии.
+  final TextEditingController gameChatController = TextEditingController();
+  final ScrollController gameChatScrollController = ScrollController();
+  List<Map<String, dynamic>> gameChatMessages = [];
+  int gameChatUnreadCount = 0;
+  final Map<String, int> gameChatUnreadByGame = {};
+  bool gameChatDialogOpen = false;
+  StateSetter? gameChatDialogSetState;
+
+  // Общий чат для всех авторизованных пользователей.
+  final TextEditingController globalChatController = TextEditingController();
+  final ScrollController globalChatScrollController = ScrollController();
+  List<Map<String, dynamic>> globalChatMessages = [];
+  bool globalChatDialogOpen = false;
+  StateSetter? globalChatDialogSetState;
 
   // Публичные профили и список онлайн-игроков.
   List<Map<String, dynamic>> onlinePlayers = [];
   List<Map<String, dynamic>> leaderboardPlayers = [];
   bool isLoadingLeaderboard = false;
   bool showLeaderboardPage = false;
+  bool showHistoryPage = false;
   String leaderboardMode = 'blitz';
   bool leaderboardOnlyOnline = false;
   final TextEditingController leaderboardSearchController = TextEditingController();
@@ -91,6 +218,7 @@ class _ChessHomePageState extends State<ChessHomePage>
   List<Map<String, dynamic>> myPublicRequests = [];
   String? currentUserId;
   String? currentUserNickname;
+  String? currentUserAvatar;
   bool openProfileAfterResponse = false;
   Map<String, dynamic>? publicProfile;
   String? publicProfileUserId;
@@ -109,6 +237,10 @@ class _ChessHomePageState extends State<ChessHomePage>
   String clockTurn = 'white';
   DateTime? clockReceivedAt;
   Timer? clockRefreshTimer;
+  Timer? activeGamesClockTimer;
+  Duration? clockRefreshInterval;
+  Timer? countdownUiTimer;
+  final ValueNotifier<int> requestUiTick = ValueNotifier<int>(0);
   final ValueNotifier<int> clockUiTick = ValueNotifier<int>(0);
   int lastHistoryRequestLength = -1;
   String? lastHistoryGameId;
@@ -133,6 +265,40 @@ class _ChessHomePageState extends State<ChessHomePage>
     (_) => List<bool>.filled(8, false),
   );
 
+  // Стабильные виджеты клеток не пересоздаются при обычном setState страницы.
+  final List<ValueNotifier<int>> boardCellRevisions =
+      List.generate(64, (_) => ValueNotifier<int>(0));
+
+  late final List<Widget> boardCellWidgets = List.generate(64, (index) {
+    return ValueListenableBuilder<int>(
+      valueListenable: boardCellRevisions[index],
+      builder: (context, revision, child) {
+        final displayRow = index ~/ 8;
+        final displayCol = index % 8;
+        final row = playerColor == 'black' ? 7 - displayRow : displayRow;
+        final col = playerColor == 'black' ? 7 - displayCol : displayCol;
+        return buildSquare(row, col);
+      },
+    );
+  });
+
+  late final Widget boardGrid = GridView.builder(
+    physics: const NeverScrollableScrollPhysics(),
+    padding: EdgeInsets.zero,
+    itemCount: 64,
+    gridDelegate: const SliverGridDelegateWithFixedCrossAxisCount(
+      crossAxisCount: 8,
+    ),
+    itemBuilder: (context, index) => boardCellWidgets[index],
+  );
+
+  int? boardPremoveFromRow;
+  int? boardPremoveFromCol;
+  int? boardPremoveToRow;
+  int? boardPremoveToCol;
+  int? boardAnimationToRow;
+  int? boardAnimationToCol;
+
   String shownTurn = 'white';
   String? shownWinner;
 
@@ -144,23 +310,49 @@ class _ChessHomePageState extends State<ChessHomePage>
   int? selectedCol;
   Set<String> highlightedSquares = {};
   Set<String> castlingMoves = {};
+  Map<String, Set<String>> possibleMovesBySquare = {};
 
   late final AnimationController moveHintController;
 
-  static const Map<String, String> symbols = {
-    'white_king': '\u2654',
-    'white_queen': '\u2655',
-    'white_rook': '\u2656',
-    'white_bishop': '\u2657',
-    'white_knight': '\u2658',
-    'white_pawn': '\u2659',
-    'black_king': '\u265A',
-    'black_queen': '\u265B',
-    'black_rook': '\u265C',
-    'black_bishop': '\u265D',
-    'black_knight': '\u265E',
-    'black_pawn': '\u265F',
-  };
+  // Отображение шахматных фигур. Пешка рисуется плоским векторным
+  // силуэтом, чтобы не зависеть от системного Unicode-шрифта.
+  Widget buildPieceImage(
+    String color,
+    String type, {
+    double? size,
+  }) {
+    const pieceTypes = <String>{
+      'king',
+      'queen',
+      'rook',
+      'bishop',
+      'knight',
+      'pawn',
+    };
+
+    final pieceSize = size ?? 100;
+    final safeType = pieceTypes.contains(type) ? type : 'pawn';
+    // Имена PNG соответствуют типам фигур напрямую.
+    final assetType = safeType;
+    final assetPath = 'assets/chess_pieces/${color == 'white' ? 'white' : 'black'}_$assetType.png';
+
+    // Все 12 PNG имеют одинаковый прозрачный холст 256×256.
+    // Box + Center + contain сохраняют единый масштаб и точный геометрический центр.
+    return SizedBox.square(
+      dimension: pieceSize,
+      child: Center(
+        child: Image.asset(
+          assetPath,
+          width: pieceSize,
+          height: pieceSize,
+          fit: BoxFit.contain,
+          alignment: Alignment.center,
+          filterQuality: FilterQuality.high,
+          errorBuilder: (context, error, stackTrace) => const SizedBox.shrink(),
+        ),
+      ),
+    );
+  }
 
   int get latestPly {
     if (historyEntries.isNotEmpty) {
@@ -171,81 +363,199 @@ class _ChessHomePageState extends State<ChessHomePage>
 
   bool get hasSelectedGame => currentGameId != null;
 
-  // В истории есть начальная позиция, поэтому 5 записей означают
-  // четыре сделанных хода — по два каждым игроком.
-  bool get canCancelCurrentDraftGame =>
-      currentGameId != null &&
-      winner == null &&
-      historyLength >= 1 &&
-      historyLength < 5;
+  List<Map<String, dynamic>> get activeMyGames => myGames.where((game) {
+        return game['winner'] == null && game['completedAt'] == null;
+      }).toList();
 
-  Future<void> confirmCancelCurrentGame() async {
-    final gameId = currentGameId;
-    if (gameId == null || !canCancelCurrentDraftGame) return;
+  List<Map<String, dynamic>> get gamesWhereMyTurn =>
+      activeMyGames.where((game) =>
+          game['gameId'] != currentGameId && game['yourTurn'] == true).toList();
 
-    final confirmed = await showDialog<bool>(
-      context: context,
-      builder: (dialogContext) => AlertDialog(
-        backgroundColor: const Color(0xFF1B242E),
-        title: const Text('Отменить партию?'),
-        content: const Text(
-          'Черновая партия будет удалена у обоих игроков. '
-          'Рейтинг и статистика не изменятся.',
-        ),
-        actions: [
-          TextButton(
-            onPressed: () => Navigator.pop(dialogContext, false),
-            child: const Text('Не отменять'),
-          ),
-          ElevatedButton(
-            style: ElevatedButton.styleFrom(
-              backgroundColor: Colors.red.shade800,
-              foregroundColor: Colors.white,
-            ),
-            onPressed: () => Navigator.pop(dialogContext, true),
-            child: const Text('Отменить партию'),
-          ),
-        ],
-      ),
-    );
-
-    if (!mounted || confirmed != true || currentGameId != gameId) return;
-
-    sendMessage({
-      'type': 'cancel_game',
-      'gameId': gameId,
-    });
-  }
-
-  List<Map<String, dynamic>> get gamesWhereMyTurn {
-    return myGames.where((game) {
-      return game['gameId'] != currentGameId &&
-          game['yourTurn'] == true &&
-          game['winner'] == null &&
-          game['completedAt'] == null;
-    }).toList();
-  }
+  List<Map<String, dynamic>> get gamesWhereOpponentTurn =>
+      activeMyGames.where((game) =>
+          game['gameId'] != currentGameId && game['yourTurn'] != true).toList();
 
   @override
   void initState() {
     super.initState();
+    // Часы в карточках всех активных партий обновляются независимо
+    // от того, какая партия сейчас открыта на доске.
+    activeGamesClockTimer = Timer.periodic(const Duration(seconds: 1), (_) {
+      if (mounted && myGames.isNotEmpty) {
+        clockUiTick.value++;
+      }
+    });
+    unawaited(initializeAdsSafely());
+    isAuthenticated = widget.initiallyAuthenticated;
+    authReady = widget.initiallyAuthenticated;
+
+    if (widget.showTestGameBoard) {
+      final firstBoard = List.generate(
+        8,
+        (_) => List<dynamic>.filled(8, null),
+      );
+      firstBoard[7][4] = {'type': 'king', 'color': 'white'};
+      firstBoard[7][0] = {'type': 'rook', 'color': 'white'};
+      firstBoard[0][4] = {'type': 'king', 'color': 'black'};
+      firstBoard[0][0] = {'type': 'rook', 'color': 'black'};
+
+      final secondBoard = List.generate(
+        8,
+        (row) => List<dynamic>.from(firstBoard[row]),
+      );
+      secondBoard[0][3] = secondBoard[0][4];
+      secondBoard[0][4] = null;
+
+      final allVisible = List.generate(
+        8,
+        (_) => List<bool>.filled(8, true),
+      );
+      if (widget.testHiddenSquare) allVisible[3][3] = false;
+
+      historyEntries = [
+        {
+          'board': firstBoard,
+          'visible': allVisible,
+          'currentTurn': 'white',
+          'winner': null,
+        },
+        {
+          'board': secondBoard,
+          'visible': allVisible,
+          'currentTurn': 'black',
+          'winner': null,
+        },
+      ];
+      liveBoard = copyBoard(secondBoard);
+      liveVisible = copyVisibility(allVisible);
+      board = copyBoard(firstBoard);
+      visible = copyVisibility(allVisible);
+      currentGameId = 'widget-test-game';
+      currentGameMode = 'blitz';
+      currentGameReadOnly = !widget.testInteractiveBoard;
+      currentGameChatAllowed = false;
+      playerColor = widget.testPlayerColor;
+      currentTurn = widget.testPlannedPremove || widget.testOpponentTurn
+          ? 'black'
+          : widget.testInteractiveBoard ? 'white' : 'black';
+      if (widget.testPlannedPremove) {
+        plannedPremove = {
+          'from': {'row': 7, 'col': 4},
+          'to': {'row': 6, 'col': 4},
+          'piece': {'type': 'king', 'color': 'white'},
+        };
+        possibleMovesBySquare['7,4'] = {'6,4', '6,3', '6,5', '7,3', '7,5'};
+      }
+      shownTurn = 'white';
+      gameCompleted = !widget.testInteractiveBoard;
+      gameIsActive = false;
+      selectedPly = 0;
+      isReviewing = !widget.testInteractiveBoard;
+      historyLength = historyEntries.length;
+    }
+
+    refreshBoardCells();
 
     moveHintController = AnimationController(
       vsync: this,
       duration: const Duration(milliseconds: 850),
-    )..repeat(reverse: true);
-
-    // Обновляем только виджеты часов, не перестраивая всю доску.
-    clockRefreshTimer = Timer.periodic(
-      const Duration(milliseconds: 250),
-      (_) {
-        if (mounted && clockDataReceived && clockIsRunning) {
-          clockUiTick.value++;
-        }
-      },
     );
 
-    connectToServer();
+    if (widget.enableServerConnection) {
+      connectToServer();
+    }
+
+    final initialMessage = widget.testIncomingMessage;
+    if (initialMessage != null) {
+      WidgetsBinding.instance.addPostFrameCallback((_) {
+        if (mounted) handleMessage(jsonEncode(initialMessage));
+      });
+    }
+  }
+
+  Future<void> initializeAdsSafely() async {
+    try {
+      await adService.initialize();
+      if (mounted) {
+        WidgetsBinding.instance.addPostFrameCallback((_) {
+          if (!mounted) return;
+          unawaited(adService.markReady().catchError((_) {}));
+          setState(() {});
+        });
+      }
+    } catch (_) {
+      // Ошибка рекламы не должна мешать входу или игре.
+    }
+  }
+
+  void syncPlatformVisibility({
+    required bool showLobbyBanner,
+    required bool gameplayActive,
+  }) {
+    if (adService.isEnabled &&
+        lastLobbyBannerVisibility != showLobbyBanner) {
+      lastLobbyBannerVisibility = showLobbyBanner;
+      WidgetsBinding.instance.addPostFrameCallback((_) {
+        if (!mounted) return;
+        unawaited(adService.setBannerVisible(showLobbyBanner).catchError((_) {
+          if (lastLobbyBannerVisibility == showLobbyBanner) {
+            lastLobbyBannerVisibility = null;
+          }
+        }));
+      });
+    }
+
+    if (adService.isEnabled && lastGameplayVisibility != gameplayActive) {
+      lastGameplayVisibility = gameplayActive;
+      WidgetsBinding.instance.addPostFrameCallback((_) {
+        if (!mounted) return;
+        unawaited(adService.setGameplayActive(gameplayActive).catchError((_) {
+          if (lastGameplayVisibility == gameplayActive) {
+            lastGameplayVisibility = null;
+          }
+        }));
+      });
+    }
+  }
+
+  void showAfterGameInterstitial(String gameId) {
+    if (!adService.isEnabled || !interstitialShownGameIds.add(gameId)) {
+      return;
+    }
+
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (!mounted) return;
+      adService
+          .showInterstitial(placement: AdPlacement.afterGameInterstitial)
+          .catchError((_) {
+            // Ошибка рекламы не должна влиять на завершённую партию.
+          });
+    });
+  }
+
+  int requestRemainingMs(Map<String, dynamic> request) {
+    final expiresAt = DateTime.tryParse(request['expiresAt']?.toString() ?? '');
+    if (expiresAt == null) return 0;
+    final remaining = expiresAt.toLocal().difference(currentTime).inMilliseconds;
+    return remaining > 0 ? remaining : 0;
+  }
+
+  // Обновляем только кнопки открытых заявок, не перестраивая всю страницу.
+  void syncRequestCountdownTimer() {
+    if (!mounted || publicRequests.isEmpty) {
+      countdownUiTimer?.cancel();
+      countdownUiTimer = null;
+      return;
+    }
+    if (countdownUiTimer != null) return;
+    countdownUiTimer = Timer.periodic(const Duration(seconds: 1), (_) {
+      if (mounted && publicRequests.isNotEmpty) {
+        requestUiTick.value++;
+      } else {
+        countdownUiTimer?.cancel();
+        countdownUiTimer = null;
+      }
+    });
   }
 
   void pauseClockDisplay() {
@@ -255,7 +565,63 @@ class _ChessHomePageState extends State<ChessHomePage>
     blackTimeRemainingMs = clockRemainingFor('black');
     clockIsRunning = false;
     clockReceivedAt = null;
+    clockRefreshTimer?.cancel();
+    clockRefreshTimer = null;
+    clockRefreshInterval = null;
     clockUiTick.value++;
+  }
+
+  bool get isCorrespondenceClock {
+    if (currentGameMode != null) {
+      return currentGameMode == 'correspondence';
+    }
+    for (final game in myGames) {
+      if (game['gameId']?.toString() == currentGameId) {
+        return game['mode']?.toString() == 'correspondence';
+      }
+    }
+    return false;
+  }
+
+  Duration? get desiredClockRefreshInterval {
+    if (!clockDataReceived || !clockIsRunning) return null;
+    final needsMillisecondDisplay =
+        !isCorrespondenceClock && clockRemainingFor(clockTurn) <= 6000;
+    return needsMillisecondDisplay
+        ? const Duration(milliseconds: 16)
+        : const Duration(seconds: 1);
+  }
+
+  void syncClockRefreshTimer() {
+    final desiredInterval = desiredClockRefreshInterval;
+    if (desiredInterval == clockRefreshInterval &&
+        (desiredInterval == null || clockRefreshTimer != null)) {
+      return;
+    }
+
+    clockRefreshTimer?.cancel();
+    clockRefreshTimer = null;
+    clockRefreshInterval = desiredInterval;
+
+    if (desiredInterval == null) return;
+
+    // Обновляем только часы через ValueNotifier, не перестраивая всю страницу.
+    clockRefreshTimer = Timer.periodic(desiredInterval, (_) {
+      if (!mounted || !clockDataReceived || !clockIsRunning) {
+        clockRefreshTimer?.cancel();
+        clockRefreshTimer = null;
+        clockRefreshInterval = null;
+        return;
+      }
+
+      clockUiTick.value++;
+
+      // Переключаемся на точное отображение заранее, чтобы не пропустить
+      // переход к последним пяти секундам между секундными обновлениями.
+      if (desiredClockRefreshInterval != clockRefreshInterval) {
+        syncClockRefreshTimer();
+      }
+    });
   }
 
   void applyClock(dynamic rawClock) {
@@ -269,9 +635,10 @@ class _ChessHomePageState extends State<ChessHomePage>
     clockIsRunning = rawClock['isRunning'] == true;
     // Интерполяция начинается в момент получения снимка часов.
     // Сервер остаётся единственным источником истины для флага.
-    clockReceivedAt = DateTime.now();
+    clockReceivedAt = currentTime;
     clockDataReceived = true;
     clockUiTick.value++;
+    syncClockRefreshTimer();
   }
 
   int clockRemainingFor(String color) {
@@ -282,7 +649,7 @@ class _ChessHomePageState extends State<ChessHomePage>
     final int elapsed = (clockIsRunning &&
             clockTurn == color &&
             clockReceivedAt != null)
-        ? DateTime.now().difference(clockReceivedAt!).inMilliseconds
+        ? currentTime.difference(clockReceivedAt!).inMilliseconds
         : 0;
 
     final int result = remaining - elapsed;
@@ -290,6 +657,13 @@ class _ChessHomePageState extends State<ChessHomePage>
   }
 
   String formatClock(int milliseconds, {required bool correspondence}) {
+    // В блице последние 5 секунд показываем как С.МММ.
+    if (!correspondence && milliseconds <= 5000) {
+      final seconds = milliseconds ~/ 1000;
+      final millis = milliseconds % 1000;
+      return '$seconds.${millis.toString().padLeft(3, '0')}';
+    }
+
     final totalSeconds = (milliseconds / 1000).ceil();
     if (correspondence) {
       final days = totalSeconds ~/ 86400;
@@ -311,36 +685,51 @@ class _ChessHomePageState extends State<ChessHomePage>
     return ValueListenableBuilder<int>(
       valueListenable: clockUiTick,
       builder: (context, _, _) {
-        final selectedGame = myGames.where(
-          (game) => game['gameId']?.toString() == currentGameId,
-        ).toList();
-        final mode = selectedGame.isNotEmpty
-            ? selectedGame.first['mode']?.toString()
-            : null;
-        final isCorrespondence = mode == 'correspondence';
+        final isCorrespondence = isCorrespondenceClock;
         final remaining = clockRemainingFor(color);
         final isActive = clockIsRunning && clockTurn == color;
-        final isLow = !isCorrespondence && remaining <= 30000;
+        final isCritical = !isCorrespondence && remaining <= 15000;
+        final isWarning = !isCorrespondence && remaining <= 60000;
 
-        return Container(
+        final isWhite = color == 'white';
+        final playerPanelColor = isWhite
+            ? const Color(0xFF4F754F)
+            : const Color(0xFFC1D9B4);
+        final signalColor = isCritical
+            ? Colors.redAccent
+            : isWarning
+                ? Colors.orangeAccent
+                : isActive
+                    ? const Color(0xFF35D07F)
+                    : (isWhite
+                        ? const Color(0xFF355535)
+                        : const Color(0xFFA4C398));
+
+        return AnimatedContainer(
+          duration: const Duration(milliseconds: 180),
+          constraints: const BoxConstraints(minWidth: 112),
           margin: const EdgeInsets.only(right: 10),
-          padding: const EdgeInsets.symmetric(horizontal: 9, vertical: 5),
+          padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
           decoration: BoxDecoration(
-            color: isActive
-                ? const Color(0xFF285D52)
-                : const Color(0xFF263440),
-            borderRadius: BorderRadius.circular(6),
-            border: Border.all(
-              color: isLow ? Colors.redAccent : const Color(0xFF526C70),
-            ),
+            color: isCritical
+                ? const Color(0xFF512B32)
+                : isWarning
+                    ? const Color(0xFF493A27)
+                    : playerPanelColor,
+            borderRadius: BorderRadius.circular(8),
+            border: Border.all(color: signalColor, width: 1.6),
           ),
           child: Text(
             formatClock(remaining, correspondence: isCorrespondence),
+            textAlign: TextAlign.center,
             style: TextStyle(
-              fontFeatures: const [],
-              fontSize: 14,
-              fontWeight: FontWeight.bold,
-              color: isLow ? Colors.redAccent : Colors.white,
+              fontSize: 18,
+              fontWeight: FontWeight.w800,
+              color: isCritical || isWarning
+                  ? signalColor
+                  : isWhite
+                      ? Colors.white
+                      : const Color(0xFF203126),
             ),
           ),
         );
@@ -350,6 +739,17 @@ class _ChessHomePageState extends State<ChessHomePage>
 
   void connectToServer() {
     if (!mounted || isDisposing) return;
+
+    // Never allow a release build to silently connect to localhost or use
+    // an unencrypted WebSocket endpoint.
+    if (const bool.fromEnvironment('dart.vm.product') &&
+        !serverAddress.startsWith('wss://')) {
+      setState(() {
+        connectionStatus = 'Не настроен защищённый адрес сервера (WSS).';
+        errorMessage = 'Укажите SERVER_WS_URL с адресом wss:// для релизной сборки.';
+      });
+      return;
+    }
 
     reconnectTimer?.cancel();
     reconnectTimer = null;
@@ -362,20 +762,49 @@ class _ChessHomePageState extends State<ChessHomePage>
       subscription = newChannel.stream.listen(
         handleMessage,
         onError: (error) {
-          if (identical(channel, newChannel)) channel = null;
+          // Позднее событие старого сокета не должно запускать
+          // повторное подключение поверх уже открытого нового сокета.
+          if (!identical(channel, newChannel)) return;
+          channel = null;
           if (!mounted || isDisposing) return;
           pauseClockDisplay();
           setState(() {
+            // При потере соединения снимаем оптимистичную блокировку.
+            // После переподключения доска будет синхронизирована с сервером.
+            if (pendingMoveGameId != null) {
+              movePending = false;
+              pendingMoveGameId = null;
+              board = copyBoard(liveBoard);
+              visible = copyVisibility(liveVisible);
+              shownTurn = currentTurn;
+              shownWinner = winner;
+              moveAnimation = null;
+              refreshBoardCells();
+            }
             connectionStatus = 'Ошибка соединения. Переподключаемся...';
             errorMessage = error.toString();
           });
           scheduleReconnect();
         },
         onDone: () {
-          if (identical(channel, newChannel)) channel = null;
+          // Игнорируем закрытие предыдущего соединения, если новое
+          // уже успело стать текущим.
+          if (!identical(channel, newChannel)) return;
+          channel = null;
           if (!mounted || isDisposing) return;
           pauseClockDisplay();
           setState(() {
+            // Не оставляем оптимистичный ход и блокировку после разрыва связи.
+            if (pendingMoveGameId != null) {
+              movePending = false;
+              pendingMoveGameId = null;
+              board = copyBoard(liveBoard);
+              visible = copyVisibility(liveVisible);
+              shownTurn = currentTurn;
+              shownWinner = winner;
+              moveAnimation = null;
+              refreshBoardCells();
+            }
             connectionStatus = 'Соединение закрыто. Переподключаемся...';
           });
           scheduleReconnect();
@@ -491,8 +920,187 @@ class _ChessHomePageState extends State<ChessHomePage>
     }
   }
 
+  String avatarUrl(String value) {
+    if (value.startsWith('http://') || value.startsWith('https://')) {
+      return value;
+    }
+    final base = Uri.parse(serverAddress);
+    return base.replace(
+      scheme: base.scheme == 'wss' ? 'https' : 'http',
+      path: value,
+      query: null,
+      fragment: null,
+    ).toString();
+  }
+
+  ImageProvider? avatarImageProvider(String? avatar) {
+    if (avatar == null || avatar.isEmpty || avatar.startsWith('preset:')) {
+      return null;
+    }
+    return NetworkImage(avatarUrl(avatar));
+  }
+
+  Widget buildAvatar(String? avatar, {double radius = 20, Color backgroundColor = const Color(0xFF285D52), Color iconColor = Colors.white}) {
+    final hasNetworkImage = avatar != null &&
+        avatar.isNotEmpty &&
+        !avatar.startsWith('preset:');
+
+    return CircleAvatar(
+      radius: radius,
+      backgroundColor: backgroundColor,
+      child: hasNetworkImage
+          ? ClipOval(
+              child: Image.network(
+                avatarUrl(avatar),
+                width: radius * 2,
+                height: radius * 2,
+                fit: BoxFit.cover,
+                gaplessPlayback: true,
+                errorBuilder: (context, error, stackTrace) => Icon(
+                  avatarPresetIcon(avatar),
+                  color: iconColor,
+                  size: radius * 1.05,
+                ),
+              ),
+            )
+          : Icon(
+              avatarPresetIcon(avatar),
+              color: iconColor,
+              size: radius * 1.05,
+            ),
+    );
+  }
+
+  IconData avatarPresetIcon(String? avatar) {
+    switch (avatar) {
+      case 'preset:knight':
+        return Icons.sports_esports;
+      case 'preset:crown':
+        return Icons.workspace_premium;
+      case 'preset:fox':
+        return Icons.pets;
+      case 'preset:owl':
+        return Icons.visibility;
+      case 'preset:robot':
+        return Icons.smart_toy;
+      case 'preset:dragon':
+        return Icons.whatshot;
+      default:
+        return Icons.person;
+    }
+  }
+
+  Future<void> showAvatarPicker() async {
+    final presets = <String, IconData>{
+      'preset:knight': Icons.sports_esports,
+      'preset:crown': Icons.workspace_premium,
+      'preset:fox': Icons.pets,
+      'preset:owl': Icons.visibility,
+      'preset:robot': Icons.smart_toy,
+      'preset:dragon': Icons.whatshot,
+    };
+
+    await showModalBottomSheet<void>(
+      context: context,
+      backgroundColor: const Color(0xFF1B242E),
+      builder: (sheetContext) => SafeArea(
+        child: Padding(
+          padding: const EdgeInsets.all(18),
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              const Text('Выбор аватара',
+                  style: TextStyle(fontSize: 18, fontWeight: FontWeight.bold)),
+              const SizedBox(height: 16),
+              ListTile(
+                leading: const Icon(Icons.photo_library_outlined),
+                title: const Text('Выбрать из галереи'),
+                onTap: () async {
+                  Navigator.pop(sheetContext);
+                  final picker = ImagePicker();
+                  final file = await picker.pickImage(
+                    source: ImageSource.gallery,
+                    imageQuality: 82,
+                    maxWidth: 512,
+                    maxHeight: 512,
+                  );
+                  if (file == null || !mounted) return;
+                  final bytes = await file.readAsBytes();
+                  if (!mounted) return;
+                  if (bytes.length > 512 * 1024) {
+                    ScaffoldMessenger.of(context).showSnackBar(
+                      const SnackBar(
+                        content: Text('Изображение слишком большое. Выберите файл до 512 КБ.'),
+                      ),
+                    );
+                    return;
+                  }
+                  final lowerName = file.name.toLowerCase();
+                  final mime = lowerName.endsWith('.png')
+                      ? 'image/png'
+                      : lowerName.endsWith('.webp')
+                          ? 'image/webp'
+                          : 'image/jpeg';
+                  sendMessage({
+                    'type': 'change_avatar',
+                    'imageBase64': base64Encode(bytes),
+                    'mimeType': mime,
+                  });
+                },
+              ),
+              const Divider(),
+              const Align(
+                alignment: Alignment.centerLeft,
+                child: Text('Готовые аватары',
+                    style: TextStyle(color: Colors.white70)),
+              ),
+              const SizedBox(height: 10),
+              Wrap(
+                alignment: WrapAlignment.center,
+                spacing: 14,
+                runSpacing: 12,
+                children: presets.entries.map((entry) {
+                  return InkWell(
+                    borderRadius: BorderRadius.circular(40),
+                    onTap: () {
+                      Navigator.pop(sheetContext);
+                      sendMessage({
+                        'type': 'change_avatar',
+                        'preset': entry.key,
+                      });
+                    },
+                    child: CircleAvatar(
+                      radius: 27,
+                      backgroundColor: const Color(0xFF285D52),
+                      child: Icon(entry.value, color: Colors.white, size: 27),
+                    ),
+                  );
+                }).toList(),
+              ),
+              const SizedBox(height: 12),
+              TextButton.icon(
+                onPressed: () {
+                  Navigator.pop(sheetContext);
+                  sendMessage({
+                    'type': 'change_avatar',
+                    'preset': 'none',
+                  });
+                },
+                icon: const Icon(Icons.person_outline),
+                label: const Text('Убрать аватар'),
+              ),
+            ],
+          ),
+        ),
+      ),
+    );
+  }
+
   void sendMessage(Map<String, dynamic> message) {
-    if (channel == null) return;
+    if (channel == null) {
+      widget.testMessageHandler?.call(message);
+      return;
+    }
     channel!.sink.add(jsonEncode(message));
   }
 
@@ -504,16 +1112,27 @@ class _ChessHomePageState extends State<ChessHomePage>
 
   void requestMyGames() {
     if (!isAuthenticated) return;
-    sendMessage({'type': 'get_my_games'});
+    sendMessage({'type': 'get_game_tables'});
   }
 
   void selectGame(String gameId) {
-    if (!isAuthenticated || channel == null) return;
+    plannedPremove = null;
+    if (!isAuthenticated ||
+        (channel == null && widget.testMessageHandler == null)) {
+      return;
+    }
     if (gameId == currentGameId) return;
 
     setState(() {
+      showHistoryPage = false;
+      showLeaderboardPage = false;
       currentGameId = gameId;
+      possibleMovesBySquare.clear();
+      currentGameMode = null;
+      currentGameReadOnly = false;
+      currentGameChatAllowed = false;
       movePending = false;
+      pendingMoveGameId = null;
       promotionPending = false;
       historyEntries = [];
       historyLength = 0;
@@ -555,12 +1174,348 @@ class _ChessHomePageState extends State<ChessHomePage>
 
       connectionStatus = 'Переключение партии...';
       errorMessage = '';
+      refreshBoardCells();
     });
 
     sendMessage({
       'type': 'select_game',
       'gameId': gameId,
     });
+  }
+
+  void scrollGameChatToBottom() {
+    if (!gameChatScrollController.hasClients) return;
+    gameChatScrollController.animateTo(
+      gameChatScrollController.position.maxScrollExtent,
+      duration: const Duration(milliseconds: 220),
+      curve: Curves.easeOut,
+    );
+  }
+
+  Future<void> openGameChat() async {
+    final gameId = currentGameId;
+    if (gameId == null || !currentGameChatAllowed) return;
+    final opponentNickname = playerColor == 'white'
+        ? currentGameBlackNickname
+        : currentGameWhiteNickname;
+    final chatTitle = 'Чат с ${opponentNickname?.trim().isNotEmpty == true ? opponentNickname : 'Соперником'}';
+
+    gameChatDialogOpen = true;
+    sendMessage({'type': 'get_game_chat', 'gameId': gameId});
+
+    await Navigator.of(context).push<void>(
+      MaterialPageRoute(
+        builder: (chatContext) => StatefulBuilder(
+          builder: (context, updateChat) {
+            gameChatDialogSetState = updateChat;
+            return Scaffold(
+              backgroundColor: const Color(0xFF10151D),
+              appBar: AppBar(
+                backgroundColor: const Color(0xFF171F29),
+                title: Text(chatTitle),
+                leading: IconButton(
+                  tooltip: 'Закрыть чат',
+                  onPressed: () => Navigator.pop(chatContext),
+                  icon: const Icon(Icons.close),
+                ),
+              ),
+              body: SafeArea(
+                child: Column(
+                  children: [
+                    Expanded(
+                      child: gameChatMessages.isEmpty
+                          ? const Center(
+                              child: Text(
+                                'Сообщений пока нет.',
+                                style: TextStyle(color: Colors.white60),
+                              ),
+                            )
+                          : ListView.builder(
+                              controller: gameChatScrollController,
+                              padding: const EdgeInsets.all(12),
+                              itemCount: gameChatMessages.length,
+                              itemBuilder: (context, index) {
+                                final item = gameChatMessages[index];
+                                final mine = item['authorId'] == currentUserId;
+                                final time = DateTime.tryParse(
+                                  item['createdAt']?.toString() ?? '',
+                                )?.toLocal();
+                                return Align(
+                                  alignment: mine
+                                      ? Alignment.centerRight
+                                      : Alignment.centerLeft,
+                                  child: Container(
+                                    constraints: const BoxConstraints(maxWidth: 520),
+                                    margin: const EdgeInsets.symmetric(vertical: 4),
+                                    padding: const EdgeInsets.all(10),
+                                    decoration: BoxDecoration(
+                                      color: mine
+                                          ? const Color(0xFF285D52)
+                                          : const Color(0xFF293541),
+                                      borderRadius: BorderRadius.circular(9),
+                                    ),
+                                    child: Column(
+                                      crossAxisAlignment: CrossAxisAlignment.start,
+                                      children: [
+                                        Text(
+                                          mine ? 'Вы' : (item['authorNickname']?.toString() ?? 'Игрок'),
+                                          style: const TextStyle(
+                                            fontSize: 11,
+                                            color: Color(0xFF55C6A9),
+                                            fontWeight: FontWeight.bold,
+                                          ),
+                                        ),
+                                        const SizedBox(height: 3),
+                                        Text(item['text']?.toString() ?? ''),
+                                        if (time != null)
+                                          Align(
+                                            alignment: Alignment.bottomRight,
+                                            child: Text(
+                                              '${time.hour.toString().padLeft(2, '0')}:${time.minute.toString().padLeft(2, '0')}',
+                                              style: const TextStyle(
+                                                fontSize: 10,
+                                                color: Colors.white54,
+                                              ),
+                                            ),
+                                          ),
+                                      ],
+                                    ),
+                                  ),
+                                );
+                              },
+                            ),
+                    ),
+                    Container(
+                      padding: EdgeInsets.fromLTRB(
+                        12, 8, 12, 8 + MediaQuery.viewInsetsOf(context).bottom,
+                      ),
+                      color: const Color(0xFF171F29),
+                      child: Row(
+                        children: [
+                          Expanded(
+                            child: TextField(
+                              controller: gameChatController,
+                              maxLength: 1000,
+                              minLines: 1,
+                              maxLines: 4,
+                              decoration: const InputDecoration(
+                                hintText: 'Сообщение...',
+                                counterText: '',
+                                border: OutlineInputBorder(),
+                              ),
+                              onSubmitted: (_) {
+                                final text = gameChatController.text.trim();
+                                if (text.isEmpty || currentGameId != gameId) return;
+                                sendMessage({
+                                  'type': 'send_game_chat',
+                                  'gameId': gameId,
+                                  'text': text,
+                                });
+                                gameChatController.clear();
+                                updateChat(() {});
+                              },
+                            ),
+                          ),
+                          const SizedBox(width: 8),
+                          IconButton(
+                            constraints: const BoxConstraints.tightFor(
+                              width: 56, height: 56,
+                            ),
+                            tooltip: 'Отправить',
+                            onPressed: () {
+                              final text = gameChatController.text.trim();
+                              if (text.isEmpty || currentGameId != gameId) return;
+                              sendMessage({
+                                'type': 'send_game_chat',
+                                'gameId': gameId,
+                                'text': text,
+                              });
+                              gameChatController.clear();
+                              updateChat(() {});
+                            },
+                            icon: const Icon(
+                              Icons.send,
+                              size: 28,
+                              color: Color(0xFF55C6A9),
+                            ),
+                          ),
+                        ],
+                      ),
+                    ),
+                  ],
+                ),
+              ),
+            );
+          },
+        ),
+      ),
+    );
+    gameChatDialogOpen = false;
+    gameChatDialogSetState = null;
+  }
+
+  void scrollGlobalChatToBottom() {
+    if (!globalChatScrollController.hasClients) return;
+    globalChatScrollController.animateTo(
+      globalChatScrollController.position.maxScrollExtent,
+      duration: const Duration(milliseconds: 220),
+      curve: Curves.easeOut,
+    );
+  }
+
+  Future<void> openGlobalChat() async {
+    globalChatDialogOpen = true;
+    sendMessage({'type': 'get_global_chat'});
+
+    await Navigator.of(context).push<void>(
+      MaterialPageRoute(
+        builder: (chatContext) => StatefulBuilder(
+          builder: (context, updateChat) {
+            globalChatDialogSetState = updateChat;
+            return Scaffold(
+              backgroundColor: const Color(0xFF10151D),
+              appBar: AppBar(
+                backgroundColor: const Color(0xFF171F29),
+                title: const Text('Общий чат'),
+                leading: IconButton(
+                  tooltip: 'Закрыть чат',
+                  onPressed: () => Navigator.pop(chatContext),
+                  icon: const Icon(Icons.close, size: 32),
+                ),
+              ),
+              body: SafeArea(
+                child: Column(
+                  children: [
+                    Expanded(
+                      child: globalChatMessages.isEmpty
+                          ? const Center(
+                              child: Text(
+                                'Сообщений пока нет.',
+                                style: TextStyle(color: Colors.white60),
+                              ),
+                            )
+                          : ListView.builder(
+                              controller: globalChatScrollController,
+                              padding: const EdgeInsets.all(12),
+                              itemCount: globalChatMessages.length,
+                              itemBuilder: (context, index) {
+                                final item = globalChatMessages[index];
+                                final mine = item['authorId'] == currentUserId;
+                                final time = DateTime.tryParse(
+                                  item['createdAt']?.toString() ?? '',
+                                )?.toLocal();
+                                return Align(
+                                  alignment: mine
+                                      ? Alignment.centerRight
+                                      : Alignment.centerLeft,
+                                  child: Container(
+                                    constraints: const BoxConstraints(maxWidth: 520),
+                                    margin: const EdgeInsets.symmetric(vertical: 4),
+                                    padding: const EdgeInsets.all(10),
+                                    decoration: BoxDecoration(
+                                      color: mine
+                                          ? const Color(0xFF285D52)
+                                          : const Color(0xFF293541),
+                                      borderRadius: BorderRadius.circular(9),
+                                    ),
+                                    child: Column(
+                                      crossAxisAlignment: CrossAxisAlignment.start,
+                                      children: [
+                                        Text(
+                                          mine
+                                              ? 'Вы'
+                                              : (item['authorNickname']?.toString() ?? 'Игрок'),
+                                          style: const TextStyle(
+                                            fontSize: 11,
+                                            color: Color(0xFF55C6A9),
+                                            fontWeight: FontWeight.bold,
+                                          ),
+                                        ),
+                                        const SizedBox(height: 3),
+                                        Text(item['text']?.toString() ?? ''),
+                                        if (time != null)
+                                          Align(
+                                            alignment: Alignment.bottomRight,
+                                            child: Text(
+                                              '${time.hour.toString().padLeft(2, '0')}:${time.minute.toString().padLeft(2, '0')}',
+                                              style: const TextStyle(
+                                                fontSize: 10,
+                                                color: Colors.white54,
+                                              ),
+                                            ),
+                                          ),
+                                      ],
+                                    ),
+                                  ),
+                                );
+                              },
+                            ),
+                    ),
+                    Container(
+                      padding: EdgeInsets.fromLTRB(
+                        12, 8, 12, 8 + MediaQuery.viewInsetsOf(context).bottom,
+                      ),
+                      color: const Color(0xFF171F29),
+                      child: Row(
+                        children: [
+                          Expanded(
+                            child: TextField(
+                              controller: globalChatController,
+                              maxLength: 1000,
+                              minLines: 1,
+                              maxLines: 4,
+                              decoration: const InputDecoration(
+                                hintText: 'Сообщение...',
+                                counterText: '',
+                                border: OutlineInputBorder(),
+                              ),
+                              onSubmitted: (_) {
+                                final text = globalChatController.text.trim();
+                                if (text.isEmpty) return;
+                                sendMessage({
+                                  'type': 'send_global_chat',
+                                  'text': text,
+                                });
+                                globalChatController.clear();
+                                updateChat(() {});
+                              },
+                            ),
+                          ),
+                          const SizedBox(width: 8),
+                          IconButton(
+                            constraints: const BoxConstraints.tightFor(
+                              width: 56, height: 56,
+                            ),
+                            tooltip: 'Отправить',
+                            onPressed: () {
+                              final text = globalChatController.text.trim();
+                              if (text.isEmpty) return;
+                              sendMessage({
+                                'type': 'send_global_chat',
+                                'text': text,
+                              });
+                              globalChatController.clear();
+                              updateChat(() {});
+                            },
+                            icon: const Icon(
+                              Icons.send,
+                              size: 28,
+                              color: Color(0xFF55C6A9),
+                            ),
+                          ),
+                        ],
+                      ),
+                    ),
+                  ],
+                ),
+              ),
+            );
+          },
+        ),
+      ),
+    );
+    globalChatDialogOpen = false;
+    globalChatDialogSetState = null;
   }
 
   void handleMessage(dynamic rawData) {
@@ -580,11 +1535,91 @@ class _ChessHomePageState extends State<ChessHomePage>
         return;
       }
 
+
+      // Чаты и список онлайн-игроков обновляют собственные диалоги.
+      // Не перестраиваем из-за этих сообщений всю страницу с шахматной доской.
+      if (message['type'] == 'global_chat') {
+        final rawGlobalMessages = message['messages'];
+        globalChatMessages = rawGlobalMessages is List
+            ? rawGlobalMessages
+                .whereType<Map>()
+                .map((item) => Map<String, dynamic>.from(item))
+                .toList()
+            : [];
+        WidgetsBinding.instance.addPostFrameCallback((_) {
+          if (mounted && globalChatDialogOpen) {
+            globalChatDialogSetState?.call(() {});
+            scrollGlobalChatToBottom();
+          }
+        });
+        return;
+      }
+
+      if (message['type'] == 'game_chat') {
+        final chatGameId = message['gameId']?.toString();
+        if (chatGameId == null) return;
+        final unread = (message['unreadCount'] as num?)?.toInt() ?? 0;
+        gameChatUnreadByGame[chatGameId] = unread;
+        if (chatGameId == currentGameId) {
+          gameChatUnreadCount = unread;
+          final rawMessages = message['messages'];
+          gameChatMessages = rawMessages is List
+              ? rawMessages
+                  .whereType<Map>()
+                  .map((item) => Map<String, dynamic>.from(item))
+                  .toList()
+              : [];
+          if (gameChatDialogOpen && unread > 0) {
+            WidgetsBinding.instance.addPostFrameCallback((_) {
+              if (mounted && gameChatDialogOpen && currentGameId == chatGameId) {
+                sendMessage({
+                  'type': 'get_game_chat',
+                  'gameId': chatGameId,
+                });
+              }
+            });
+          }
+          WidgetsBinding.instance.addPostFrameCallback((_) {
+            if (mounted && gameChatDialogOpen) {
+              gameChatDialogSetState?.call(() {});
+              scrollGameChatToBottom();
+            }
+          });
+        }
+        return;
+      }
+
+      if (message['type'] == 'online_players') {
+        final players = message['players'];
+        onlinePlayers = players is List
+            ? players
+                .whereType<Map>()
+                .map((player) => Map<String, dynamic>.from(player))
+                .toList()
+            : [];
+        isLoadingOnlinePlayers = false;
+        onlinePlayersDialogSetState?.call(() {});
+        return;
+      }
+
       bool shouldRequestHistory = false;
 
-      setState(() {
+      // Эти данные используются только в лобби и на странице рейтинга.
+      // Пока открыта игровая доска, их получение не должно запускать
+      // повторное построение всего игрового экрана и 64 клеток доски.
+      final messageType = message['type']?.toString();
+      final isGameplayScreenVisible = currentGameId != null &&
+          !showLeaderboardPage &&
+          !showHistoryPage;
+      final isBackgroundLobbyUpdate = isGameplayScreenVisible &&
+          (messageType == 'leaderboard' ||
+              messageType == 'invitations' ||
+              messageType == 'public_requests');
+
+      void processMessage() {
         switch (message['type']) {
           case 'auth_required':
+            serverVersion = (message['serverVersion'] as num?)?.toInt();
             break;
 
           case 'auth_success':
@@ -593,13 +1628,42 @@ class _ChessHomePageState extends State<ChessHomePage>
             authSubmitting = false;
             reconnectAttempts = 0;
             currentUserId = message['userId']?.toString();
+            final authProfile = message['profile'];
+            if (authProfile is Map) {
+              currentUserNickname = authProfile['nickname']?.toString();
+              currentUserAvatar = authProfile['avatar']?.toString();
+            }
             connectionStatus = 'Аккаунт подтверждён';
             errorMessage = '';
+            sendMessage({'type': 'get_game_tables'});
             break;
 
           case 'lobby':
             connectionStatus =
                 message['message']?.toString() ?? 'Вы в сети.';
+            break;
+
+          case 'game_tables':
+            final receivedMine = message['myGames'];
+            final receivedAll = message['allGames'];
+            myGames = receivedMine is List
+                ? receivedMine.whereType<Map>()
+                    .map((item) => Map<String, dynamic>.from(item)).toList()
+                : [];
+            allGames = receivedAll is List
+                ? receivedAll.whereType<Map>()
+                    .map((item) => Map<String, dynamic>.from(item)).toList()
+                : [];
+            activeGameCount =
+                (message['activeGameCount'] as num?)?.toInt() ?? 0;
+            gameChatUnreadByGame
+              ..clear()
+              ..addEntries(myGames.map((game) {
+                final gameId = game['gameId']?.toString();
+                final unread =
+                    (game['chatUnreadCount'] as num?)?.toInt() ?? 0;
+                return MapEntry(gameId ?? '', unread);
+              }).where((entry) => entry.key.isNotEmpty));
             break;
 
           case 'my_games':
@@ -612,6 +1676,11 @@ class _ChessHomePageState extends State<ChessHomePage>
           .map((item) => Map<String, dynamic>.from(item))
           .toList()
       : [];
+  activeGameCount =
+      (message['activeGameCount'] as num?)?.toInt() ?? activeGameCount;
+
+  // Обновляем обе таблицы после серверных изменений партий.
+  sendMessage({'type': 'get_game_tables'});
 
   // Не сбрасываем выбранную партию автоматически.
   // Это позволяет оставить финальную доску на экране.
@@ -619,28 +1688,32 @@ class _ChessHomePageState extends State<ChessHomePage>
 
   break;
 
-          case 'game_cancelled':
-            final cancelledGameId = message['gameId']?.toString();
+          case 'game_discarded':
+            final discardedGameId = message['gameId']?.toString();
 
-            if (cancelledGameId == null || cancelledGameId.isEmpty) {
+            if (discardedGameId == null || discardedGameId.isEmpty) {
               break;
             }
 
-            // Удаляем отменённую черновую партию из локального списка.
+            // Удаляем несостоявшуюся партию из локального списка.
             myGames.removeWhere(
-              (game) => game['gameId']?.toString() == cancelledGameId,
+              (game) => game['gameId']?.toString() == discardedGameId,
             );
 
             // Если эта партия была открыта, возвращаем игрока в лобби.
-            if (currentGameId == cancelledGameId) {
+            if (currentGameId == discardedGameId) {
               currentGameId = null;
               playerColor = null;
               currentTurn = 'white';
               winner = null;
               gameCompleted = false;
               gameIsActive = false;
+              currentGameMode = null;
+              currentGameReadOnly = false;
+              currentGameChatAllowed = false;
               completionReason = null;
               drawOfferBy = null;
+              plannedPremove = null;
               opponentConnectionStatus = null;
               whiteTimeRemainingMs = 0;
               blackTimeRemainingMs = 0;
@@ -652,6 +1725,7 @@ class _ChessHomePageState extends State<ChessHomePage>
               shownWinner = null;
               historyLength = 0;
               movePending = false;
+              pendingMoveGameId = null;
               historyEntries = [];
               selectedPly = 0;
               isReviewing = false;
@@ -674,14 +1748,103 @@ class _ChessHomePageState extends State<ChessHomePage>
             }
 
             errorMessage = message['message']?.toString() ??
-                'Черновая партия отменена.';
-            connectionStatus = 'Партия отменена';
+                'Партия не состоялась.';
+            connectionStatus = 'Партия удалена';
+            break;
+
+          case 'premove_set':
+            if (message['gameId']?.toString() == currentGameId) {
+              setState(() {
+                // Сохраняем подсказки, которые были доступны до планирования.
+                // Во время хода соперника сервер может не присылать их повторно.
+                final savedMoves = plannedPremove?['moves'];
+                plannedPremove = {
+                  'from': Map<String, dynamic>.from(message['from'] as Map),
+                  'to': Map<String, dynamic>.from(message['to'] as Map),
+                  'piece': Map<String, dynamic>.from(message['piece'] as Map),
+                  'moves': savedMoves is Set<String>
+                      ? Set<String>.from(savedMoves)
+                      : <String>{},
+                };
+                selectedRow = null;
+                selectedCol = null;
+                highlightedSquares.clear();
+                errorMessage = '';
+              });
+            }
+            break;
+
+          case 'premove_cancelled':
+            if (message['gameId']?.toString() == currentGameId) {
+              setState(() {
+                plannedPremove = null;
+                errorMessage = message['reason']?.toString() ?? 'План хода отменён.';
+              });
+            }
+            break;
+
+          case 'premove_executed':
+            if (message['gameId']?.toString() == currentGameId) {
+              setState(() {
+                plannedPremove = null;
+                errorMessage = 'Запланированный ход выполнен.';
+              });
+            }
+            break;
+
+          case 'rematch_available':
+            final offerId = message['offerId']?.toString();
+            if (offerId != null &&
+                offerId.isNotEmpty &&
+                !pendingRematchOffers.any(
+                  (offer) => offer['offerId']?.toString() == offerId,
+                )) {
+              pendingRematchOffers.add(Map<String, dynamic>.from(message));
+            }
+            if (!rematchDialogOpen && pendingRematchOffers.isNotEmpty) {
+              WidgetsBinding.instance.addPostFrameCallback((_) {
+                if (mounted) showNextRematchDialog();
+              });
+            }
+            break;
+
+          case 'possible_moves':
+            final movesGameId = message['gameId']?.toString();
+            if (movesGameId == null || movesGameId != currentGameId) break;
+            final movesColor = message['color']?.toString();
+            if (movesColor != playerColor) break;
+            final rawMoves = message['moves'];
+            if (rawMoves is! Map) break;
+
+            final updatedMoves = <String, Set<String>>{};
+            for (final entry in rawMoves.entries) {
+              final destinations = entry.value;
+              if (destinations is! List) continue;
+
+              final destinationSquares = <String>{};
+              for (final position in destinations) {
+                if (position is! Map) continue;
+                destinationSquares.add(
+                  '${position['row']},${position['col']}',
+                );
+              }
+              updatedMoves[entry.key.toString()] = destinationSquares;
+            }
+
+            possibleMovesBySquare = updatedMoves;
+            if (selectedRow != null && selectedCol != null) {
+              highlightedSquares = getServerPossibleMoves(
+                selectedRow!,
+                selectedCol!,
+              );
+            }
             break;
 
           case 'game_state':
             final previousGameId = currentGameId;
             final previousHistoryLength = historyLength;
-            final previousBoard = copyBoard(liveBoard);
+            final previousDrawOfferBy = drawOfferBy;
+            final hadOptimisticMove = movePending;
             final incomingGameId = message['gameId']?.toString();
 
             // Сервер может прислать обновление другой партии.
@@ -699,15 +1862,41 @@ class _ChessHomePageState extends State<ChessHomePage>
 
             if (incomingGameId != currentGameId) break;
 
+            // liveBoard не изменяется до присваивания nextBoard ниже.
+            // Поэтому для сравнения и анимации достаточно ссылки на текущую
+            // доску — копировать все 64 клетки при каждом сообщении не нужно.
+            final previousBoard = liveBoard;
+
+            if (previousGameId != incomingGameId) {
+              plannedPremove = null;
+            }
+
             playerColor = message['color']?.toString();
+            currentGameWhiteNickname =
+                message['whiteNickname']?.toString() ?? currentGameWhiteNickname;
+            currentGameBlackNickname =
+                message['blackNickname']?.toString() ?? currentGameBlackNickname;
+            currentGameWhiteAvatar = message['whiteAvatar']?.toString();
+            currentGameBlackAvatar = message['blackAvatar']?.toString();
+            currentGameMode = message['mode']?.toString() ?? currentGameMode;
             currentTurn = message['currentTurn']?.toString() ?? 'white';
             winner = message['winner']?.toString();
             gameCompleted = message['completedAt'] != null;
             gameIsActive = message['isActive'] == true;
+            currentGameReadOnly = message['readOnly'] == true;
+            currentGameChatAllowed = message['chatAllowed'] == true;
             completionReason = message['completionReason']?.toString();
             drawOfferBy = message['drawOfferBy']?.toString();
+            if (previousDrawOfferBy != drawOfferBy &&
+                (errorMessage == 'Соперник отклонил предложение ничьей.' ||
+                    errorMessage == 'Предложение ничьей истекло после хода соперника.')) {
+              errorMessage = '';
+            }
             historyLength = (message['historyLength'] as num?)?.toInt() ?? 0;
-            movePending = false;
+            if (pendingMoveGameId == incomingGameId) {
+              movePending = false;
+              pendingMoveGameId = null;
+            }
             promotionPending = false;
             applyClock(message['clock']);
 
@@ -722,10 +1911,15 @@ class _ChessHomePageState extends State<ChessHomePage>
               (row) => List<dynamic>.from(rawBoard[row] as List),
             );
 
-            liveVisible = List.generate(
-              8,
-              (row) => List<bool>.from(rawVisible[row] as List),
-            );
+            // После завершения партии туман снимается для обоих игроков.
+            // Серверная/историческая матрица видимости может содержать
+            // старые скрытые клетки, поэтому здесь раскрываем всю доску.
+            liveVisible = gameCompleted
+                ? List.generate(8, (_) => List<bool>.filled(8, true))
+                : List.generate(
+                    8,
+                    (row) => List<bool>.from(rawVisible[row] as List),
+                  );
             castlingMoves = rawCastlingMoves is List
                 ? rawCastlingMoves.map((move) => move.toString()).toSet()
                 : <String>{};
@@ -740,26 +1934,42 @@ class _ChessHomePageState extends State<ChessHomePage>
             }
 
             if (!isReviewing &&
+                !hadOptimisticMove &&
                 previousGameId == incomingGameId &&
                 historyLength == previousHistoryLength + 1) {
               moveAnimation = findMoveAnimation(previousBoard, nextBoard);
             } else {
+              // Наш ход уже был показан локально — не проигрываем его второй раз.
               moveAnimation = null;
             }
 
             liveBoard = nextBoard;
 
             if (!isReviewing) {
-              board = copyBoard(liveBoard);
-              visible = copyVisibility(liveVisible);
+              // liveBoard/liveVisible далее заменяются целиком, а не
+              // изменяются через board/visible. Можно безопасно использовать
+              // те же матрицы и не копировать 64 клетки при каждом обновлении.
+              board = liveBoard;
+              visible = liveVisible;
               shownTurn = currentTurn;
               shownWinner = winner;
               selectedPly = historyLength > 0 ? historyLength - 1 : 0;
             }
 
-            selectedRow = null;
-            selectedCol = null;
-            highlightedSquares.clear();
+            final samePosition =
+                previousGameId == incomingGameId &&
+                boardsEqual(previousBoard, nextBoard);
+
+            if (!samePosition || hadOptimisticMove) {
+              selectedRow = null;
+              selectedCol = null;
+              highlightedSquares.clear();
+            } else if (selectedRow != null && selectedCol != null) {
+              // Повторная отправка того же состояния не должна снимать
+              // выделение фигуры и подсказки возможных ходов.
+              highlightedSquares =
+                  getServerPossibleMoves(selectedRow!, selectedCol!);
+            }
             errorMessage = '';
             connectionStatus = gameCompleted ? 'Партия завершена' : 'Партия активна';
 
@@ -784,7 +1994,28 @@ class _ChessHomePageState extends State<ChessHomePage>
             if (entries is List) {
               historyEntries = entries
                   .whereType<Map>()
-                  .map((entry) => Map<String, dynamic>.from(entry))
+                  .map((entry) {
+                    final preparedEntry = Map<String, dynamic>.from(entry);
+                    final rawBoard = preparedEntry['board'];
+                    final rawVisible = preparedEntry['visible'];
+
+                    // Подготавливаем матрицы один раз при получении истории,
+                    // чтобы не копировать их при каждом переходе между ходами.
+                    if (rawBoard is List) {
+                      preparedEntry['board'] = rawBoard
+                          .whereType<List>()
+                          .map((row) => List<dynamic>.from(row))
+                          .toList();
+                    }
+                    if (rawVisible is List) {
+                      preparedEntry['visible'] = rawVisible
+                          .whereType<List>()
+                          .map((row) => List<bool>.from(row))
+                          .toList();
+                    }
+
+                    return preparedEntry;
+                  })
                   .toList();
 
               if (historyEntries.isNotEmpty) {
@@ -812,20 +2043,6 @@ class _ChessHomePageState extends State<ChessHomePage>
             isLoadingLeaderboard = false;
             break;
 
-          case 'online_players':
-            final players = message['players'];
-
-            onlinePlayers = players is List
-                ? players
-                    .whereType<Map>()
-                    .map((player) => Map<String, dynamic>.from(player))
-                    .toList()
-                : [];
-
-            isLoadingOnlinePlayers = false;
-            onlinePlayersDialogSetState?.call(() {});
-            break;
-
           case 'invitations':
             final receivedInvitations = message['invitations'];
             invitations = receivedInvitations is List
@@ -845,6 +2062,7 @@ class _ChessHomePageState extends State<ChessHomePage>
                     .map((item) => Map<String, dynamic>.from(item))
                     .toList()
                 : [];
+            syncRequestCountdownTimer();
             myPublicRequests = receivedMyRequests is List
                 ? receivedMyRequests
                     .whereType<Map>()
@@ -862,6 +2080,8 @@ class _ChessHomePageState extends State<ChessHomePage>
             if (publicProfileUserId == currentUserId) {
               currentUserNickname =
                   receivedProfile['nickname']?.toString();
+              currentUserAvatar =
+                  receivedProfile['avatar']?.toString();
             }
             if (openProfileAfterResponse) {
               openProfileAfterResponse = false;
@@ -873,6 +2093,41 @@ class _ChessHomePageState extends State<ChessHomePage>
 
           case 'profile_updated':
             errorMessage = '';
+            if (message['profile'] is Map && publicProfile != null) {
+              publicProfile = {
+                ...publicProfile!,
+                'profile': Map<String, dynamic>.from(message['profile']),
+              };
+            }
+            if (mounted) setState(() {});
+            break;
+
+          case 'avatar_updated':
+            errorMessage = '';
+            if (message['profile'] is Map) {
+              final updatedProfile =
+                  Map<String, dynamic>.from(message['profile']);
+              if (updatedProfile['userId']?.toString() == currentUserId) {
+                currentUserAvatar = updatedProfile['avatar']?.toString();
+                if (playerColor == 'white') {
+                  currentGameWhiteAvatar = currentUserAvatar;
+                } else if (playerColor == 'black') {
+                  currentGameBlackAvatar = currentUserAvatar;
+                }
+              }
+              if (publicProfile != null) {
+                publicProfile = {
+                  ...publicProfile!,
+                  'profile': updatedProfile,
+                };
+              }
+            }
+            final refreshedUserId = publicProfileUserId;
+            if (refreshedUserId != null && refreshedUserId == currentUserId) {
+              Navigator.of(context).maybePop();
+              requestPublicProfile(refreshedUserId);
+            }
+            if (mounted) setState(() {});
             break;
 
           case 'opponent_connection':
@@ -885,25 +2140,65 @@ class _ChessHomePageState extends State<ChessHomePage>
             break;
 
           case 'draw_offer_declined':
-            errorMessage = 'Соперник отклонил предложение ничьей.';
+            if (message['gameId']?.toString() == currentGameId) {
+              errorMessage = 'Соперник отклонил предложение ничьей.';
+            }
             break;
 
           case 'draw_offer_expired':
-            errorMessage = 'Предложение ничьей истекло после хода соперника.';
+            if (message['gameId']?.toString() == currentGameId) {
+              errorMessage = 'Предложение ничьей истекло после хода соперника.';
+            }
+            break;
+
+          case 'password_changed':
+            ScaffoldMessenger.of(context).showSnackBar(
+              const SnackBar(content: Text('Пароль успешно изменён.')),
+            );
+            errorMessage = '';
             break;
 
           case 'error':
-            errorMessage =
-                message['message']?.toString() ?? 'Ошибка сервера';
             if (message['action'] == 'move') {
+              final rejectedGameId = message['gameId']?.toString();
+              if (rejectedGameId == null ||
+                  rejectedGameId != pendingMoveGameId ||
+                  rejectedGameId != currentGameId) {
+                break;
+              }
               movePending = false;
+              pendingMoveGameId = null;
               promotionPending = false;
+              // Сервер отклонил ход: возвращаем последнюю подтверждённую позицию.
+              board = copyBoard(liveBoard);
+              visible = copyVisibility(liveVisible);
+              shownTurn = currentTurn;
+              shownWinner = winner;
+              moveAnimation = null;
+              errorMessage =
+                  message['message']?.toString() ?? 'Сервер отклонил ход.';
+            } else {
+              errorMessage =
+                  message['message']?.toString() ?? 'Ошибка сервера';
             }
             authSubmitting = false;
             if (!isAuthenticated) authReady = true;
             break;
         }
-      });
+      }
+
+      final shouldRefreshBoard =
+          boardRefreshingMessageTypes.contains(messageType) ||
+          (messageType == 'error' && message['action'] == 'move');
+
+      if (isBackgroundLobbyUpdate) {
+        processMessage();
+      } else {
+        setState(() {
+          processMessage();
+          if (shouldRefreshBoard) refreshBoardCells();
+        });
+      }
 
       if (message['type'] == 'my_games' && currentGameId != null) {
         final selectedStillExists = myGames.any(
@@ -917,7 +2212,7 @@ class _ChessHomePageState extends State<ChessHomePage>
             'gameId': currentGameId,
           });
         } else {
-          // Черновая партия могла быть отменена сервером при отключении.
+          // Партия могла быть удалена сервером до восстановления соединения.
           setState(() {
             currentGameId = null;
             playerColor = null;
@@ -938,6 +2233,7 @@ class _ChessHomePageState extends State<ChessHomePage>
             selectedRow = null;
             selectedCol = null;
             highlightedSquares.clear();
+            refreshBoardCells();
           });
         }
       }
@@ -1005,6 +2301,92 @@ class _ChessHomePageState extends State<ChessHomePage>
     }).toList();
   }
 
+  bool boardsEqual(List<List<dynamic>> first, List<List<dynamic>> second) {
+    if (identical(first, second)) return true;
+    if (first.length != second.length) return false;
+
+    for (var row = 0; row < first.length; row++) {
+      if (first[row].length != second[row].length) return false;
+
+      for (var col = 0; col < first[row].length; col++) {
+        final firstPiece = first[row][col];
+        final secondPiece = second[row][col];
+
+        if (identical(firstPiece, secondPiece)) continue;
+        if (firstPiece == null || secondPiece == null) return false;
+
+        if (firstPiece is Map && secondPiece is Map) {
+          if (firstPiece.length != secondPiece.length) return false;
+          for (final entry in firstPiece.entries) {
+            if (!secondPiece.containsKey(entry.key) ||
+                secondPiece[entry.key] != entry.value) {
+              return false;
+            }
+          }
+        } else if (firstPiece != secondPiece) {
+          return false;
+        }
+      }
+    }
+
+    return true;
+  }
+
+  List<List<dynamic>>? buildOptimisticMoveBoard(
+    List<List<dynamic>> source,
+    int fromRow,
+    int fromCol,
+    int toRow,
+    int toCol, {
+    String? promotion,
+  }) {
+    if (fromRow < 0 || fromRow > 7 || fromCol < 0 || fromCol > 7 ||
+        toRow < 0 || toRow > 7 || toCol < 0 || toCol > 7) {
+      return null;
+    }
+
+    final movingPiece = source[fromRow][fromCol];
+    if (movingPiece is! Map) return null;
+
+    final next = copyBoard(source);
+    final piece = Map<String, dynamic>.from(movingPiece);
+    final pieceType = piece['type']?.toString();
+    final pieceColor = piece['color']?.toString();
+
+    // Взятие на проходе: убираем пешку, оказавшуюся рядом с целевой клеткой.
+    if (pieceType == 'pawn' &&
+        fromCol != toCol &&
+        next[toRow][toCol] == null) {
+      final adjacentPiece = next[fromRow][toCol];
+      if (adjacentPiece is Map &&
+          adjacentPiece['type'] == 'pawn' &&
+          adjacentPiece['color'] != pieceColor) {
+        next[fromRow][toCol] = null;
+      }
+    }
+
+    next[fromRow][fromCol] = null;
+    if (promotion != null && pieceType == 'pawn') {
+      piece['type'] = promotion;
+    }
+    next[toRow][toCol] = piece;
+
+    // При рокировке одновременно перемещаем ладью.
+    if (pieceType == 'king' && fromRow == toRow &&
+        (toCol - fromCol).abs() == 2) {
+      final rookFromCol = toCol > fromCol ? 7 : 0;
+      final rookToCol = toCol > fromCol ? toCol - 1 : toCol + 1;
+      final rook = next[fromRow][rookFromCol];
+      if (rook is Map && rook['type'] == 'rook' &&
+          rook['color'] == pieceColor) {
+        next[fromRow][rookFromCol] = null;
+        next[fromRow][rookToCol] = Map<String, dynamic>.from(rook);
+      }
+    }
+
+    return next;
+  }
+
   List<List<bool>> copyVisibility(List<List<bool>> source) {
     return source.map((row) => List<bool>.from(row)).toList();
   }
@@ -1066,15 +2448,13 @@ class _ChessHomePageState extends State<ChessHomePage>
     final safePly = ply.clamp(0, historyEntries.length - 1);
     final entry = historyEntries[safePly];
 
-    board = List.generate(
-      8,
-      (row) => List<dynamic>.from(entry['board'][row]),
-    );
-
-    visible = List.generate(
-      8,
-      (row) => List<bool>.from(entry['visible'][row]),
-    );
+    // Матрицы уже подготовлены при получении истории и дальше не меняются.
+    board = entry['board'] as List<List<dynamic>>;
+    // Финальная позиция завершённой партии всегда показывается без тумана.
+    // При просмотре предыдущих ходов сохраняем историческую видимость.
+    visible = gameCompleted && safePly == historyEntries.length - 1
+        ? List.generate(8, (_) => List<bool>.filled(8, true))
+        : entry['visible'] as List<List<bool>>;
 
     shownTurn = entry['currentTurn']?.toString() ?? 'white';
     shownWinner = entry['winner']?.toString();
@@ -1085,6 +2465,7 @@ class _ChessHomePageState extends State<ChessHomePage>
     selectedRow = null;
     selectedCol = null;
     highlightedSquares.clear();
+    refreshBoardCells();
   }
 
   void goToStart() {
@@ -1109,14 +2490,16 @@ class _ChessHomePageState extends State<ChessHomePage>
     setState(() {
       isReviewing = false;
       selectedPly = latestPly;
-      board = copyBoard(liveBoard);
-      visible = copyVisibility(liveVisible);
+      // Возвращаемся к подтверждённым матрицам без лишнего копирования.
+      board = liveBoard;
+      visible = liveVisible;
       shownTurn = currentTurn;
       shownWinner = winner;
       selectedRow = null;
       selectedCol = null;
       highlightedSquares.clear();
       errorMessage = '';
+      refreshBoardCells();
     });
   }
 
@@ -1144,6 +2527,132 @@ class _ChessHomePageState extends State<ChessHomePage>
     }
 
     requestPublicProfile(userId);
+  }
+
+  Future<void> showChangePasswordDialog() async {
+    final currentPasswordController = TextEditingController();
+    final newPasswordController = TextEditingController();
+    final confirmPasswordController = TextEditingController();
+    String dialogError = '';
+    bool submitting = false;
+
+    await showDialog<void>(
+      context: context,
+      builder: (dialogContext) {
+        return StatefulBuilder(
+          builder: (context, updateDialog) {
+            void submit() {
+              final currentPassword = currentPasswordController.text;
+              final newPassword = newPasswordController.text;
+              final confirmPassword = confirmPasswordController.text;
+
+              if (currentPassword.isEmpty ||
+                  newPassword.isEmpty ||
+                  confirmPassword.isEmpty) {
+                updateDialog(() {
+                  dialogError = 'Заполните все поля.';
+                });
+                return;
+              }
+              if (newPassword.length < 8) {
+                updateDialog(() {
+                  dialogError = 'Новый пароль должен содержать не менее 8 символов.';
+                });
+                return;
+              }
+              if (newPassword != confirmPassword) {
+                updateDialog(() {
+                  dialogError = 'Новые пароли не совпадают.';
+                });
+                return;
+              }
+              if (currentPassword == newPassword) {
+                updateDialog(() {
+                  dialogError = 'Новый пароль должен отличаться от текущего.';
+                });
+                return;
+              }
+
+              updateDialog(() {
+                submitting = true;
+                dialogError = '';
+              });
+              sendMessage({
+                'type': 'change_password',
+                'currentPassword': currentPassword,
+                'newPassword': newPassword,
+              });
+              Navigator.pop(dialogContext);
+            }
+
+            return AlertDialog(
+              backgroundColor: const Color(0xFF1B242E),
+              title: const Text('Смена пароля'),
+              content: SizedBox(
+                width: 360,
+                child: Column(
+                  mainAxisSize: MainAxisSize.min,
+                  children: [
+                    TextField(
+                      controller: currentPasswordController,
+                      obscureText: true,
+                      autofocus: true,
+                      decoration: const InputDecoration(
+                        labelText: 'Текущий пароль',
+                        border: OutlineInputBorder(),
+                      ),
+                    ),
+                    const SizedBox(height: 12),
+                    TextField(
+                      controller: newPasswordController,
+                      obscureText: true,
+                      decoration: const InputDecoration(
+                        labelText: 'Новый пароль',
+                        hintText: 'Не менее 8 символов',
+                        border: OutlineInputBorder(),
+                      ),
+                    ),
+                    const SizedBox(height: 12),
+                    TextField(
+                      controller: confirmPasswordController,
+                      obscureText: true,
+                      onSubmitted: (_) => submit(),
+                      decoration: const InputDecoration(
+                        labelText: 'Повторите новый пароль',
+                        border: OutlineInputBorder(),
+                      ),
+                    ),
+                    if (dialogError.isNotEmpty) ...[
+                      const SizedBox(height: 10),
+                      Text(
+                        dialogError,
+                        style: const TextStyle(color: Colors.orangeAccent),
+                      ),
+                    ],
+                  ],
+                ),
+              ),
+              actions: [
+                TextButton(
+                  onPressed: submitting
+                      ? null
+                      : () => Navigator.pop(dialogContext),
+                  child: const Text('Отмена'),
+                ),
+                ElevatedButton(
+                  onPressed: submitting ? null : submit,
+                  child: const Text('Изменить пароль'),
+                ),
+              ],
+            );
+          },
+        );
+      },
+    );
+
+    currentPasswordController.dispose();
+    newPasswordController.dispose();
+    confirmPasswordController.dispose();
   }
 
   void showPublicProfile() {
@@ -1174,6 +2683,42 @@ class _ChessHomePageState extends State<ChessHomePage>
       return '${local.day.toString().padLeft(2, '0')}.'
           '${local.month.toString().padLeft(2, '0')}.'
           '${local.year}';
+    }
+
+    String formatTime(dynamic value) {
+      if (value == null) return 'Не указано';
+
+      final date = DateTime.tryParse(value.toString());
+      if (date == null) return 'Не указано';
+
+      final local = date.toLocal();
+      return '${local.hour.toString().padLeft(2, '0')}:'
+          '${local.minute.toString().padLeft(2, '0')}';
+    }
+
+    String opponentForGame(String gameId) {
+      final rawGames = publicProfile?['games'];
+      if (rawGames is! List) return '—';
+
+      for (final item in rawGames) {
+        if (item is! Map || item['id']?.toString() != gameId) {
+          continue;
+        }
+
+        final viewedUserId = publicProfileUserId;
+        if (viewedUserId != null &&
+            item['whitePlayerId']?.toString() == viewedUserId) {
+          return item['blackNickname']?.toString() ?? '—';
+        }
+        if (viewedUserId != null &&
+            item['blackPlayerId']?.toString() == viewedUserId) {
+          return item['whiteNickname']?.toString() ?? '—';
+        }
+
+        return '—';
+      }
+
+      return '—';
     }
 
     Widget buildModeStats(String title, String mode) {
@@ -1214,38 +2759,53 @@ class _ChessHomePageState extends State<ChessHomePage>
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
-              Text(
-                title,
-                style: const TextStyle(
-                  fontSize: 16,
-                  fontWeight: FontWeight.bold,
-                ),
-              ),
-              const SizedBox(height: 12),
-              Text(
-                'Рейтинг: ${stats['rating'] ?? 1200}',
-                style: const TextStyle(
-                  fontSize: 23,
-                  fontWeight: FontWeight.bold,
-                  color: Color(0xFF55C6A9),
-                ),
-              ),
-              const SizedBox(height: 14),
               Row(
-                mainAxisAlignment: MainAxisAlignment.spaceAround,
+                crossAxisAlignment: CrossAxisAlignment.center,
                 children: [
-                  statistic('Сыграно', stats['played']),
-                  statistic('Победы', stats['wins']),
-                  statistic('Поражения', stats['losses']),
-                  statistic('Ничьи', stats['draws']),
+                  Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    mainAxisSize: MainAxisSize.min,
+                    children: [
+                      Row(
+                        mainAxisSize: MainAxisSize.min,
+                        children: [
+                          buildGameModeIcon(mode, iconSize: 20),
+                          const SizedBox(width: 8),
+                          Text(
+                            title,
+                            style: const TextStyle(
+                              fontSize: 16,
+                              fontWeight: FontWeight.bold,
+                            ),
+                          ),
+                        ],
+                      ),
+                      const SizedBox(height: 2),
+                      Text(
+                        '${stats['rating'] ?? 1200}',
+                        style: const TextStyle(
+                          fontSize: 30,
+                          fontWeight: FontWeight.bold,
+                          color: Color(0xFF55C6A9),
+                        ),
+                      ),
+                    ],
+                  ),
+                  const SizedBox(width: 12),
+                  Expanded(
+                    child: Row(
+                      mainAxisAlignment: MainAxisAlignment.spaceAround,
+                      children: [
+                        statistic('Сыграно', stats['played']),
+                        statistic('Победы', stats['wins']),
+                        statistic('Поражения', stats['losses']),
+                        statistic('Ничьи', stats['draws']),
+                      ],
+                    ),
+                  ),
                 ],
               ),
-              const SizedBox(height: 18),
-              const Text(
-                'История рейтинга',
-                style: TextStyle(fontWeight: FontWeight.bold),
-              ),
-              const SizedBox(height: 10),
+              const SizedBox(height: 14),
               if (history.isEmpty)
                 const Text(
                   'Завершённых партий пока нет.',
@@ -1270,35 +2830,40 @@ class _ChessHomePageState extends State<ChessHomePage>
                             : Colors.grey;
 
                     final height = change == 0
-                        ? 8.0
-                        : change.abs().toDouble().clamp(8.0, 70.0);
+                        ? 16.0
+                        : (change.abs().toDouble().clamp(8.0, 70.0) * 2)
+                            .toDouble();
+
+                    final gameId = record['gameId']?.toString() ?? '';
+                    final playedAt = record['playedAt'];
 
                     return Tooltip(
                       message:
-                          '${change > 0 ? '+' : ''}$change · '
-                          '${formatDate(record['playedAt'])}',
-                      child: Container(
-                        width: 13,
-                        height: height,
-                        decoration: BoxDecoration(
-                          color: color,
-                          borderRadius: BorderRadius.circular(3),
+                          '${change > 0 ? '+' : ''}$change очков\n'
+                          'Дата: ${formatDate(playedAt)}\n'
+                          'Время: ${formatTime(playedAt)}\n'
+                          'Противник: ${opponentForGame(gameId)}',
+                      child: InkWell(
+                        onTap: gameId.isEmpty
+                            ? null
+                            : () {
+                                Navigator.of(context).pop();
+                                selectGame(gameId);
+                              },
+                        borderRadius: BorderRadius.circular(3),
+                        child: Container(
+                          width: 13,
+                          height: height,
+                          decoration: BoxDecoration(
+                            color: color,
+                            borderRadius: BorderRadius.circular(3),
+                          ),
                         ),
                       ),
                     );
                   }).toList(),
                 ),
-              if (history.isNotEmpty)
-                const Padding(
-                  padding: EdgeInsets.only(top: 8),
-                  child: Text(
-                    'Зелёный — победа · Красный — поражение · Серый — ничья',
-                    style: TextStyle(
-                      fontSize: 11,
-                      color: Colors.white60,
-                    ),
-                  ),
-                ),
+
             ],
           ),
         ),
@@ -1312,48 +2877,127 @@ class _ChessHomePageState extends State<ChessHomePage>
           length: 2,
           child: AlertDialog(
             backgroundColor: const Color(0xFF1B242E),
-            title: Row(
-              children: [
-                CircleAvatar(
-                  backgroundImage: profile['avatar'] != null
-                      ? NetworkImage(profile['avatar'].toString())
-                      : null,
-                  child: profile['avatar'] == null
-                      ? const Icon(Icons.person)
-                      : null,
-                ),
-                const SizedBox(width: 12),
-                Expanded(
-  child: Text(
-    profile['nickname']?.toString() ?? 'Игрок',
-  ),
-),
-if (publicProfileUserId != currentUserId)
-  IconButton(
-    tooltip: 'Пригласить в партию',
-    icon: const Icon(
-      Icons.sports_esports,
-      color: Color(0xFF55C6A9),
-    ),
-    onPressed: () {
-      Navigator.pop(dialogContext);
-      showInvitationDialog();
-    },
-  ),
-              ],
+            insetPadding: EdgeInsets.zero,
+            titlePadding: const EdgeInsets.fromLTRB(12, 12, 8, 0),
+            contentPadding: const EdgeInsets.fromLTRB(12, 0, 12, 12),
+            constraints: BoxConstraints.tight(
+              MediaQuery.sizeOf(dialogContext),
+            ),
+            title: Builder(
+              builder: (titleContext) {
+                final tabController =
+                    DefaultTabController.of(titleContext);
+                return AnimatedBuilder(
+                  animation: tabController,
+                  builder: (context, child) {
+                    return Row(
+                      children: [
+                        InkWell(
+                          onTap: publicProfileUserId == currentUserId
+                              ? showAvatarPicker
+                              : null,
+                          customBorder: const CircleBorder(),
+                          child: CircleAvatar(
+                            radius: 24,
+                            backgroundColor: const Color(0xFF285D52),
+                            backgroundImage: avatarImageProvider(
+                              profile['avatar']?.toString(),
+                            ),
+                            child: avatarImageProvider(
+                                      profile['avatar']?.toString(),
+                                    ) ==
+                                    null
+                                ? Icon(
+                                    avatarPresetIcon(
+                                      profile['avatar']?.toString(),
+                                    ),
+                                    color: Colors.white,
+                                  )
+                                : null,
+                          ),
+                        ),
+                        const SizedBox(width: 12),
+                        Expanded(
+                          child: Text(
+                            profile['nickname']?.toString() ?? 'Игрок',
+                            maxLines: 1,
+                            overflow: TextOverflow.ellipsis,
+                          ),
+                        ),
+                        IconButton(
+                          constraints: const BoxConstraints.tightFor(
+                            width: 48,
+                            height: 48,
+                          ),
+                          padding: EdgeInsets.zero,
+                          tooltip: 'Статистика',
+                          onPressed: () => tabController.animateTo(0),
+                          icon: Icon(
+                            Icons.bar_chart,
+                            size: 25,
+                            color: tabController.index == 0
+                                ? const Color(0xFF55C6A9)
+                                : Colors.white70,
+                          ),
+                        ),
+                        IconButton(
+                          constraints: const BoxConstraints.tightFor(
+                            width: 48,
+                            height: 48,
+                          ),
+                          padding: EdgeInsets.zero,
+                          tooltip: 'Дополнительно',
+                          onPressed: () => tabController.animateTo(1),
+                          icon: Icon(
+                            Icons.settings,
+                            size: 24,
+                            color: tabController.index == 1
+                                ? const Color(0xFF55C6A9)
+                                : Colors.white70,
+                          ),
+                        ),
+                        IconButton(
+                          constraints: const BoxConstraints.tightFor(
+                            width: 48,
+                            height: 48,
+                          ),
+                          padding: EdgeInsets.zero,
+                          tooltip: 'Закрыть профиль',
+                          onPressed: () => Navigator.pop(dialogContext),
+                          icon: const Icon(
+                            Icons.close,
+                            size: 25,
+                            color: Colors.white70,
+                          ),
+                        ),
+                        if (publicProfileUserId != currentUserId)
+                          IconButton(
+                            constraints: const BoxConstraints.tightFor(
+                              width: 48,
+                              height: 48,
+                            ),
+                            padding: EdgeInsets.zero,
+                            tooltip: 'Пригласить в партию',
+                            icon: const Icon(
+                              Icons.sports_esports,
+                              color: Color(0xFF55C6A9),
+                            ),
+                            onPressed: () {
+                              Navigator.pop(dialogContext);
+                              showInvitationDialog();
+                            },
+                          ),
+                      ],
+                    );
+                  },
+                );
+              },
             ),
             content: SizedBox(
-              width: 460,
-              height: 480,
+              width: MediaQuery.sizeOf(dialogContext).width - 48,
+              height: MediaQuery.sizeOf(dialogContext).height - 120,
               child: Column(
                 children: [
-                  const TabBar(
-                    tabs: [
-                      Tab(text: 'Статистика'),
-                      Tab(text: 'Дополнительно'),
-                    ],
-                  ),
-                  const SizedBox(height: 12),
                   Expanded(
                     child: TabBarView(
                       children: [
@@ -1362,7 +3006,7 @@ if (publicProfileUserId != currentUserId)
                             children: [
                               buildModeStats('Блиц', 'blitz'),
                               buildModeStats(
-                                'Заочные партии',
+                                'Заочные',
                                 'correspondence',
                               ),
                             ],
@@ -1389,6 +3033,22 @@ if (publicProfileUserId != currentUserId)
                                 'Дата регистрации: '
                                 '${formatDate(profile['createdAt'])}',
                               ),
+                              if (publicProfileUserId == currentUserId) ...[
+                                const SizedBox(height: 22),
+                                SizedBox(
+                                  width: double.infinity,
+                                  child: ElevatedButton.icon(
+                                    onPressed: showChangePasswordDialog,
+                                    icon: const Icon(Icons.lock_reset),
+                                    label: const Text('Сменить пароль'),
+                                    style: ElevatedButton.styleFrom(
+                                      backgroundColor: const Color(0xFF285D52),
+                                      foregroundColor: Colors.white,
+                                      padding: const EdgeInsets.symmetric(vertical: 13),
+                                    ),
+                                  ),
+                                ),
+                              ],
                               const SizedBox(height: 22),
                               const Text(
                                 'История смены никнейма',
@@ -1428,13 +3088,7 @@ if (publicProfileUserId != currentUserId)
                 ],
               ),
             ),
-            actions: [
-              TextButton(
-                onPressed: () => Navigator.pop(dialogContext),
-                child: const Text('Закрыть'),
-              ),
-            ],
-          ),
+         ),
         );
       },
     );
@@ -1451,35 +3105,119 @@ if (publicProfileUserId != currentUserId)
       incomingInvitations.length + publicRequests.length;
 
   String describeRequest(Map<String, dynamic> request) {
-    final mode = request['mode']?.toString() == 'blitz'
-        ? 'Блиц'
-        : 'Заочная партия';
     final duration = request['duration']?.toString() ?? '?';
     return request['mode']?.toString() == 'blitz'
-        ? '$mode · $duration мин каждому'
-        : '$mode · $duration дн. на ход';
+        ? '$duration мин каждому'
+        : '$duration дн. на ход';
   }
 
-  void respondToIncomingInvitation(
+  Widget buildRequestModeDescription(
+    Map<String, dynamic> request, {
+    Color textColor = Colors.white70,
+  }) {
+    return Row(
+      mainAxisSize: MainAxisSize.min,
+      children: [
+        buildGameModeIcon(request['mode']?.toString(), iconSize: 16),
+        const SizedBox(width: 6),
+        Text(
+          describeRequest(request),
+          style: TextStyle(color: textColor, fontSize: 12),
+        ),
+      ],
+    );
+  }
+
+  Future<bool> ensureGameCreationAllowed() async {
+    if (activeGameCount < 3) return true;
+    if (!mounted) return false;
+
+    final shouldWatchAd = await showDialog<bool>(
+      context: context,
+      builder: (dialogContext) => AlertDialog(
+        backgroundColor: const Color(0xFF1B242E),
+        title: const Text('Ещё одна партия'),
+        content: const Text(
+          'У вас уже 3 активные партии. Чтобы добавить следующую, '
+          'посмотрите короткую рекламу.',
+        ),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.pop(dialogContext, false),
+            child: const Text('Не сейчас'),
+          ),
+          ElevatedButton(
+            onPressed: () => Navigator.pop(dialogContext, true),
+            style: ElevatedButton.styleFrom(
+              backgroundColor: const Color(0xFF285D52),
+              foregroundColor: Colors.white,
+            ),
+            child: const Text('Посмотреть'),
+          ),
+        ],
+      ),
+    );
+
+    if (!mounted || shouldWatchAd != true) return false;
+
+    if (!adService.isEnabled) {
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(
+          content: Text('Реклама сейчас недоступна. Попробуйте позже.'),
+        ),
+      );
+      return false;
+    }
+
+    bool rewarded = false;
+    try {
+      rewarded = await adService.showRewardedAd();
+    } catch (_) {
+      rewarded = false;
+    }
+
+    if (!mounted) return false;
+
+    if (!rewarded) {
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(
+          content: Text(
+            'Реклама не была просмотрена до конца. Новая игра не создана.',
+          ),
+        ),
+      );
+      return false;
+    }
+
+    return true;
+  }
+
+  Future<void> respondToIncomingInvitation(
     Map<String, dynamic> invitation,
     bool accept,
-  ) {
+  ) async {
     final invitationId = invitation['id']?.toString();
     if (invitationId == null || invitationId.isEmpty) return;
+
+    if (accept && !await ensureGameCreationAllowed()) return;
 
     sendMessage({
       'type': 'respond_invitation',
       'invitationId': invitationId,
       'accept': accept,
+      'adRewarded': accept && activeGameCount >= 3,
     });
   }
 
-  void joinOpenRequest(Map<String, dynamic> request) {
+  Future<void> joinOpenRequest(Map<String, dynamic> request) async {
     final requestId = request['id']?.toString();
     if (requestId == null || requestId.isEmpty) return;
+    if (!await ensureGameCreationAllowed()) return;
+
     sendMessage({
       'type': 'join_public_request',
       'requestId': requestId,
+      'adRewarded': activeGameCount >= 3,
     });
   }
 
@@ -1500,6 +3238,8 @@ if (publicProfileUserId != currentUserId)
 
     showDialog(
       context: context,
+      useSafeArea: false,
+      barrierDismissible: false,
       builder: (dialogContext) {
         return StatefulBuilder(
           builder: (context, updateDialog) {
@@ -1507,84 +3247,214 @@ if (publicProfileUserId != currentUserId)
                 ? [5, 10, 15]
                 : [1, 3, 5, 10, 15, 30];
 
-            return AlertDialog(
-              backgroundColor: const Color(0xFF1B242E),
-              title: const Text('Создать открытую заявку'),
-              content: Column(
-                mainAxisSize: MainAxisSize.min,
-                children: [
-                  const Align(
-                    alignment: Alignment.centerLeft,
-                    child: Text('Режим партии'),
-                  ),
-                  const SizedBox(height: 8),
-                  Wrap(
-                    spacing: 8,
-                    runSpacing: 8,
-                    children: [
-                      ChoiceChip(
-                        label: const Text('Блиц'),
-                        selected: selectedMode == 'blitz',
-                        selectedColor: const Color(0xFF285D52),
-                        onSelected: (_) => updateDialog(() {
-                          selectedMode = 'blitz';
-                          selectedDuration = 5;
-                        }),
+            return Scaffold(
+              backgroundColor: const Color(0xFF10151D),
+              body: SafeArea(
+                child: Column(
+                  children: [
+                    Container(
+                      width: double.infinity,
+                      padding: const EdgeInsets.symmetric(
+                        horizontal: 12,
+                        vertical: 8,
                       ),
-                      ChoiceChip(
-                        label: const Text('Заочная партия'),
-                        selected: selectedMode == 'correspondence',
-                        selectedColor: const Color(0xFF285D52),
-                        onSelected: (_) => updateDialog(() {
-                          selectedMode = 'correspondence';
-                          selectedDuration = 1;
-                        }),
-                      ),
-                    ],
-                  ),
-                  const SizedBox(height: 14),
-                  Align(
-                    alignment: Alignment.centerLeft,
-                    child: Text(
-                      selectedMode == 'blitz'
-                          ? 'Минут на партию каждому'
-                          : 'Дней на каждый ход',
-                    ),
-                  ),
-                  const SizedBox(height: 8),
-                  Wrap(
-                    spacing: 8,
-                    runSpacing: 8,
-                    children: durations.map((duration) {
-                      return ChoiceChip(
-                        label: Text('$duration'),
-                        selected: selectedDuration == duration,
-                        selectedColor: const Color(0xFF285D52),
-                        onSelected: (_) => updateDialog(
-                          () => selectedDuration = duration,
+                      decoration: const BoxDecoration(
+                        color: Color(0xFF1B242E),
+                        border: Border(
+                          bottom: BorderSide(color: Color(0xFF344650)),
                         ),
-                      );
-                    }).toList(),
-                  ),
-                ],
+                      ),
+                      child: Row(
+                        children: [
+                          const Expanded(
+                            child: Text(
+                              'Новая заявка',
+                              style: TextStyle(
+                                fontSize: 20,
+                                fontWeight: FontWeight.bold,
+                              ),
+                            ),
+                          ),
+                          IconButton(
+                            tooltip: 'Закрыть',
+                            onPressed: () => Navigator.pop(dialogContext),
+                            icon: const Icon(Icons.close, size: 28),
+                          ),
+                        ],
+                      ),
+                    ),
+                    Expanded(
+                      child: SingleChildScrollView(
+                        padding: const EdgeInsets.fromLTRB(20, 24, 20, 28),
+                        child: Center(
+                          child: ConstrainedBox(
+                            constraints: const BoxConstraints(maxWidth: 560),
+                            child: Column(
+                              crossAxisAlignment: CrossAxisAlignment.stretch,
+                              children: [
+                                const Text(
+                                  'Режим партии',
+                                  style: TextStyle(
+                                    fontSize: 17,
+                                    fontWeight: FontWeight.w600,
+                                  ),
+                                ),
+                                const SizedBox(height: 12),
+                                LayoutBuilder(
+                                  builder: (context, constraints) {
+                                    final buttonWidth =
+                                        (constraints.maxWidth - 12) / 2;
+                                    return Wrap(
+                                      spacing: 12,
+                                      runSpacing: 12,
+                                      children: [
+                                        SizedBox(
+                                          width: buttonWidth,
+                                          height: 72,
+                                          child: OutlinedButton.icon(
+                                            onPressed: () => updateDialog(() {
+                                              selectedMode = 'blitz';
+                                              selectedDuration = 5;
+                                            }),
+                                            icon: buildGameModeIcon(
+                                              'blitz',
+                                              iconSize: 30,
+                                            ),
+                                            label: const Text('Блиц'),
+                                            style: OutlinedButton.styleFrom(
+                                              backgroundColor:
+                                                  selectedMode == 'blitz'
+                                                      ? const Color(0xFF285D52)
+                                                      : Colors.transparent,
+                                              foregroundColor: Colors.white,
+                                              side: const BorderSide(
+                                                color: Color(0xFF55C6A9),
+                                              ),
+                                            ),
+                                          ),
+                                        ),
+                                        SizedBox(
+                                          width: buttonWidth,
+                                          height: 72,
+                                          child: OutlinedButton.icon(
+                                            onPressed: () => updateDialog(() {
+                                              selectedMode = 'correspondence';
+                                              selectedDuration = 1;
+                                            }),
+                                            icon: buildGameModeIcon(
+                                              'correspondence',
+                                              iconSize: 30,
+                                            ),
+                                            label: const Text('Заочные'),
+                                            style: OutlinedButton.styleFrom(
+                                              backgroundColor:
+                                                  selectedMode == 'correspondence'
+                                                      ? const Color(0xFF285D52)
+                                                      : Colors.transparent,
+                                              foregroundColor: Colors.white,
+                                              side: const BorderSide(
+                                                color: Color(0xFF55C6A9),
+                                              ),
+                                            ),
+                                          ),
+                                        ),
+                                      ],
+                                    );
+                                  },
+                                ),
+                                const SizedBox(height: 32),
+                                Text(
+                                  selectedMode == 'blitz'
+                                      ? 'Минут на партию каждому'
+                                      : 'Дней на каждый ход',
+                                  style: const TextStyle(
+                                    fontSize: 17,
+                                    fontWeight: FontWeight.w600,
+                                  ),
+                                ),
+                                const SizedBox(height: 12),
+                                Wrap(
+                                  spacing: 12,
+                                  runSpacing: 12,
+                                  children: durations.map((duration) {
+                                    final isSelected =
+                                        selectedDuration == duration;
+                                    return SizedBox(
+                                      width: 76,
+                                      height: 72,
+                                      child: OutlinedButton(
+                                        onPressed: () => updateDialog(
+                                          () => selectedDuration = duration,
+                                        ),
+                                        style: OutlinedButton.styleFrom(
+                                          backgroundColor: isSelected
+                                              ? const Color(0xFF285D52)
+                                              : Colors.transparent,
+                                          foregroundColor: Colors.white,
+                                          side: const BorderSide(
+                                            color: Color(0xFF55C6A9),
+                                          ),
+                                          textStyle: const TextStyle(
+                                            fontSize: 20,
+                                            fontWeight: FontWeight.bold,
+                                          ),
+                                        ),
+                                        child: Text('$duration'),
+                                      ),
+                                    );
+                                  }).toList(),
+                                ),
+                              ],
+                            ),
+                          ),
+                        ),
+                      ),
+                    ),
+                    Container(
+                      width: double.infinity,
+                      padding: const EdgeInsets.fromLTRB(20, 12, 20, 16),
+                      decoration: const BoxDecoration(
+                        color: Color(0xFF1B242E),
+                        border: Border(
+                          top: BorderSide(color: Color(0xFF344650)),
+                        ),
+                      ),
+                      child: Center(
+                        child: ConstrainedBox(
+                          constraints: const BoxConstraints(maxWidth: 560),
+                          child: SizedBox(
+                            width: double.infinity,
+                            height: 64,
+                            child: ElevatedButton.icon(
+                              onPressed: () async {
+                                if (!await ensureGameCreationAllowed()) return;
+                                sendMessage({
+                                  'type': 'create_public_request',
+                                  'mode': selectedMode,
+                                  'duration': selectedDuration,
+                                  'adRewarded': activeGameCount >= 3,
+                                });
+                                if (dialogContext.mounted) {
+                                  Navigator.pop(dialogContext);
+                                }
+                              },
+                              icon: const Icon(Icons.add, size: 28),
+                              label: const Text(
+                                'Создать заявку',
+                                style: TextStyle(fontSize: 17),
+                              ),
+                              style: ElevatedButton.styleFrom(
+                                backgroundColor: const Color(0xFF285D52),
+                                foregroundColor: Colors.white,
+                              ),
+                            ),
+                          ),
+                        ),
+                      ),
+                    ),
+                  ],
+                ),
               ),
-              actions: [
-                TextButton(
-                  onPressed: () => Navigator.pop(dialogContext),
-                  child: const Text('Отмена'),
-                ),
-                ElevatedButton(
-                  onPressed: () {
-                    sendMessage({
-                      'type': 'create_public_request',
-                      'mode': selectedMode,
-                      'duration': selectedDuration,
-                    });
-                    Navigator.pop(dialogContext);
-                  },
-                  child: const Text('Создать'),
-                ),
-              ],
             );
           },
         );
@@ -1652,14 +3522,24 @@ if (publicProfileUserId != currentUserId)
             heading('ЛИЧНЫЕ ПРИГЛАШЕНИЯ'),
             ...incoming.map((invitation) {
               return Card(
-                color: const Color(0xFF263440),
+                clipBehavior: Clip.antiAlias,
+                margin: const EdgeInsets.symmetric(vertical: 4),
+                shape: RoundedRectangleBorder(
+                  borderRadius: BorderRadius.circular(10),
+                  side: const BorderSide(
+                    color: Color(0xFF55C6A9),
+                    width: 1.4,
+                  ),
+                ),
+                color: const Color(0xFF263B3B),
                 child: ListTile(
                   contentPadding: const EdgeInsets.symmetric(horizontal: 10),
+                  leading: buildAvatar(invitation['fromAvatar']?.toString(), radius: 20),
                   title: Text(
                     invitation['fromNickname']?.toString() ?? 'Игрок',
                     style: const TextStyle(fontWeight: FontWeight.bold),
                   ),
-                  subtitle: Text(describeRequest(invitation)),
+                  subtitle: buildRequestModeDescription(invitation),
                   trailing: Wrap(
                     spacing: 0,
                     children: [
@@ -1692,16 +3572,31 @@ if (publicProfileUserId != currentUserId)
             heading('ОТКРЫТЫЕ ЗАЯВКИ ДРУГИХ ИГРОКОВ'),
             ...publicRequests.map((request) {
               return Card(
+                clipBehavior: Clip.antiAlias,
+                margin: const EdgeInsets.symmetric(vertical: 4),
+                shape: RoundedRectangleBorder(
+                  borderRadius: BorderRadius.circular(10),
+                  side: const BorderSide(color: Color(0xFF526C70)),
+                ),
                 color: const Color(0xFF263440),
                 child: ListTile(
                   contentPadding: const EdgeInsets.symmetric(horizontal: 10),
+                  leading: buildAvatar(request['fromAvatar']?.toString(), radius: 20, backgroundColor: const Color(0xFF344650), iconColor: const Color(0xFFB7C7C4)),
                   title: Text(
                     request['fromNickname']?.toString() ?? 'Игрок',
                     style: const TextStyle(fontWeight: FontWeight.bold),
                   ),
-                  subtitle: Text(describeRequest(request)),
-                  trailing: ElevatedButton(
-                    onPressed: () => joinOpenRequest(request),
+                  subtitle: buildRequestModeDescription(request),
+                  trailing: ValueListenableBuilder<int>(
+                    valueListenable: requestUiTick,
+                    builder: (context, _, child) {
+                      return ElevatedButton(
+                        onPressed: requestRemainingMs(request) > 0
+                            ? () => joinOpenRequest(request)
+                            : null,
+                        child: child,
+                      );
+                    },
                     child: const Text('Играть'),
                   ),
                 ),
@@ -1712,30 +3607,47 @@ if (publicProfileUserId != currentUserId)
             heading('ВАШИ ЗАЯВКИ'),
             ...myPublicRequests.map((request) {
               return Card(
+                margin: const EdgeInsets.symmetric(vertical: 4),
+                shape: RoundedRectangleBorder(
+                  borderRadius: BorderRadius.circular(10),
+                  side: const BorderSide(color: Color(0xFF46515A)),
+                ),
                 color: const Color(0xFF202830),
                 child: ListTile(
                   contentPadding: const EdgeInsets.symmetric(horizontal: 10),
-                  title: const Text(
-                    'Ваша заявка',
-                    style: TextStyle(color: Colors.white54),
+                  leading: buildAvatar(
+                    currentUserAvatar,
+                    radius: 20,
+                    backgroundColor: const Color(0xFF303A43),
+                    iconColor: Colors.white38,
                   ),
-                  subtitle: Text(
-                    describeRequest(request),
-                    style: const TextStyle(color: Colors.white38),
+                  subtitle: buildRequestModeDescription(
+                    request,
+                    textColor: Colors.white38,
                   ),
-                  trailing: TextButton(
+                  trailing: IconButton(
+                    tooltip: 'Отменить заявку',
                     onPressed: () => cancelOwnRequest(request),
-                    child: const Text('Отменить'),
+                    icon: const Icon(Icons.close, color: Colors.white70),
                   ),
                 ),
               );
             }),
           ],
           const SizedBox(height: 8),
-          OutlinedButton.icon(
-            onPressed: showPublicRequestDialog,
-            icon: const Icon(Icons.add),
-            label: const Text('Создать открытую заявку'),
+          SizedBox(
+            height: 64,
+            width: double.infinity,
+            child: OutlinedButton.icon(
+              onPressed: showPublicRequestDialog,
+              icon: const Icon(Icons.add, size: 32),
+              label: const Text('Новая заявка'),
+              style: OutlinedButton.styleFrom(
+                minimumSize: const Size.fromHeight(64),
+                foregroundColor: Colors.white,
+                side: const BorderSide(color: Color(0xFF55C6A9)),
+              ),
+            ),
           ),
         ],
       ),
@@ -1824,14 +3736,18 @@ void showInvitationDialog() {
                 child: const Text('Отмена'),
               ),
               ElevatedButton(
-                onPressed: () {
+                onPressed: () async {
+                  if (!await ensureGameCreationAllowed()) return;
                   sendMessage({
                     'type': 'create_invitation',
                     'userId': publicProfileUserId,
                     'mode': selectedMode,
                     'duration': selectedDuration,
+                    'adRewarded': activeGameCount >= 3,
                   });
-                  Navigator.pop(dialogContext);
+                  if (dialogContext.mounted) {
+                    Navigator.pop(dialogContext);
+                  }
                 },
                 child: const Text('Отправить'),
               ),
@@ -1852,22 +3768,59 @@ void showInvitationDialog() {
   void openLeaderboard() {
     setState(() {
       showLeaderboardPage = true;
+      showHistoryPage = false;
       errorMessage = '';
     });
     requestLeaderboard();
+  }
+
+  void openHistory() {
+    setState(() {
+      showHistoryPage = true;
+      showLeaderboardPage = false;
+      errorMessage = '';
+    });
+    requestMyGames();
   }
 
   String describeLastMove(dynamic value) {
     if (value == null || value.toString().isEmpty) return 'Нет данных';
     final date = DateTime.tryParse(value.toString())?.toLocal();
     if (date == null) return 'Нет данных';
-    final difference = DateTime.now().difference(date);
+    final difference = currentTime.difference(date);
     if (difference.inSeconds < 60) return 'Только что';
     if (difference.inMinutes < 60) return '${difference.inMinutes} мин. назад';
     if (difference.inHours < 24) return '${difference.inHours} ч. назад';
     if (difference.inDays == 1) return 'Вчера';
     if (difference.inDays < 7) return '${difference.inDays} дн. назад';
     return '${date.day.toString().padLeft(2, '0')}.${date.month.toString().padLeft(2, '0')}.${date.year}';
+  }
+
+  IconData gameModeIcon(String? mode) => mode == 'blitz'
+      ? Icons.timer_outlined
+      : Icons.wb_sunny_outlined;
+
+  Widget buildGameModeIcon(String? mode, {double iconSize = 17}) {
+    return Tooltip(
+      message: mode == 'blitz' ? 'Блиц' : 'Заочные',
+      child: Icon(
+        gameModeIcon(mode),
+        size: iconSize,
+        color: const Color(0xFF55C6A9),
+      ),
+    );
+  }
+
+  Widget buildGameModeLabel(String? mode, {double iconSize = 17}) {
+    final isBlitz = mode == 'blitz';
+    return Row(
+      mainAxisSize: MainAxisSize.min,
+      children: [
+        buildGameModeIcon(mode, iconSize: iconSize),
+        const SizedBox(width: 5),
+        Text(isBlitz ? 'Блиц' : 'Заочные'),
+      ],
+    );
   }
 
   Widget buildLeaderboard(double width) {
@@ -1889,11 +3842,6 @@ void showInvitationDialog() {
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
         Row(children: [
-          IconButton(
-            tooltip: 'Назад',
-            onPressed: () => setState(() => showLeaderboardPage = false),
-            icon: const Icon(Icons.arrow_back),
-          ),
           const Expanded(child: Text('РЕЙТИНГ', style: TextStyle(
             fontSize: 18, fontWeight: FontWeight.bold, letterSpacing: 1.2,
           ))),
@@ -1901,13 +3849,49 @@ void showInvitationDialog() {
             icon: const Icon(Icons.refresh)),
         ]),
         const SizedBox(height: 8),
-        SegmentedButton<String>(
-          segments: const [
-            ButtonSegment(value: 'blitz', label: Text('Блиц')),
-            ButtonSegment(value: 'correspondence', label: Text('Заочные')),
+        Row(
+          children: [
+            Expanded(
+              child: SizedBox(
+                height: 64,
+                child: OutlinedButton.icon(
+                  onPressed: () => setState(() => leaderboardMode = 'blitz'),
+                  icon: buildGameModeIcon('blitz', iconSize: 32),
+                  label: const Text('Блиц'),
+                  style: OutlinedButton.styleFrom(
+                    minimumSize: const Size.fromHeight(64),
+                    backgroundColor: leaderboardMode == 'blitz'
+                        ? const Color(0xFF285D52)
+                        : Colors.transparent,
+                    foregroundColor: Colors.white,
+                    side: const BorderSide(color: Color(0xFF55C6A9)),
+                    padding: const EdgeInsets.symmetric(vertical: 12),
+                  ),
+                ),
+              ),
+            ),
+            const SizedBox(width: 8),
+            Expanded(
+              child: SizedBox(
+                height: 64,
+                child: OutlinedButton.icon(
+                  onPressed: () =>
+                      setState(() => leaderboardMode = 'correspondence'),
+                  icon: buildGameModeIcon('correspondence', iconSize: 32),
+                  label: const Text('Заочные'),
+                  style: OutlinedButton.styleFrom(
+                    minimumSize: const Size.fromHeight(64),
+                    backgroundColor: leaderboardMode == 'correspondence'
+                        ? const Color(0xFF285D52)
+                        : Colors.transparent,
+                    foregroundColor: Colors.white,
+                    side: const BorderSide(color: Color(0xFF55C6A9)),
+                    padding: const EdgeInsets.symmetric(vertical: 12),
+                  ),
+                ),
+              ),
+            ),
           ],
-          selected: {leaderboardMode},
-          onSelectionChanged: (value) => setState(() => leaderboardMode = value.first),
         ),
         const SizedBox(height: 8),
         SwitchListTile(
@@ -1962,8 +3946,10 @@ void showInvitationDialog() {
                   SizedBox(width: 30, child: Text('$originalIndex.',
                     style: const TextStyle(color: Colors.white54, fontWeight: FontWeight.bold))),
                   CircleAvatar(
-                    backgroundImage: avatar != null && avatar.startsWith('http') ? NetworkImage(avatar) : null,
-                    child: avatar == null || !avatar.startsWith('http') ? const Icon(Icons.person) : null,
+                    backgroundImage: avatarImageProvider(avatar),
+                    child: avatarImageProvider(avatar) == null
+                        ? Icon(avatarPresetIcon(avatar))
+                        : null,
                   ),
                 ]),
                 title: Text(nickname, maxLines: 1, overflow: TextOverflow.ellipsis,
@@ -1974,8 +3960,22 @@ void showInvitationDialog() {
                   Text('Последний ход: ${describeLastMove(player['lastMoveAt'])}',
                     style: const TextStyle(fontSize: 11, color: Colors.white54)),
                 ]),
-                trailing: Text('$rating', style: const TextStyle(
-                  color: Color(0xFF55C6A9), fontSize: 17, fontWeight: FontWeight.bold)),
+                trailing: Row(
+                  mainAxisSize: MainAxisSize.min,
+                  children: [
+                    Icon(
+                      gameModeIcon(leaderboardMode),
+                      color: const Color(0xFF55C6A9),
+                      size: 18,
+                    ),
+                    const SizedBox(width: 7),
+                    Text('$rating', style: const TextStyle(
+                      color: Color(0xFF55C6A9),
+                      fontSize: 17,
+                      fontWeight: FontWeight.bold,
+                    )),
+                  ],
+                ),
               ),
             );
           }),
@@ -2029,7 +4029,12 @@ void showInvitationDialog() {
                 ],
               ),
               content: SizedBox(
-                width: 420,
+                width: (MediaQuery.sizeOf(context).width - 64)
+                    .clamp(0.0, 420.0)
+                    .toDouble(),
+                height: (MediaQuery.sizeOf(context).height * 0.55)
+                    .clamp(180.0, 420.0)
+                    .toDouble(),
                 child: isLoadingOnlinePlayers && onlinePlayers.isEmpty
                     ? const Center(
                         child: CircularProgressIndicator(),
@@ -2063,18 +4068,22 @@ void showInvitationDialog() {
                                     requestPublicProfile(userId);
                                   }
                                 },
-                                leading: const CircleAvatar(
-                                  child: Icon(Icons.person),
-                                ),
+                                leading: buildAvatar(player['avatar']?.toString(), radius: 20),
                                 title: Text(
                                   player['nickname']?.toString() ??
                                       player['login']?.toString() ??
                                       'Игрок',
                                 ),
-                                subtitle: Text(
-                                  'Блиц: ${player['blitzRating'] ?? 1200} · '
-                                  'Заочные: '
-                                  '${player['correspondenceRating'] ?? 1200}',
+                                subtitle: Row(
+                                  children: [
+                                    buildGameModeIcon('blitz', iconSize: 14),
+                                    const SizedBox(width: 4),
+                                    Text('${player['blitzRating'] ?? 1200}'),
+                                    const SizedBox(width: 12),
+                                    buildGameModeIcon('correspondence', iconSize: 14),
+                                    const SizedBox(width: 4),
+                                    Text('${player['correspondenceRating'] ?? 1200}'),
+                                  ],
                                 ),
                               );
                             },
@@ -2112,6 +4121,8 @@ void showInvitationDialog() {
         backgroundColor: const Color(0xFF171F29),
         title: const Text(
           'ШАХМАТЫ ВТЕМНУЮ',
+          maxLines: 1,
+          overflow: TextOverflow.ellipsis,
           style: TextStyle(
             fontSize: 16,
             fontWeight: FontWeight.bold,
@@ -2159,17 +4170,6 @@ void showInvitationDialog() {
                           : connectionStatus,
                       textAlign: TextAlign.center,
                       style: const TextStyle(color: Colors.white70),
-                    ),
-                    const SizedBox(height: 8),
-                    Text(
-                      sessionStatus,
-                      textAlign: TextAlign.center,
-                      style: TextStyle(
-                        color: sessionStatus.startsWith('ОШИБКА')
-                            ? Colors.orangeAccent
-                            : Colors.white54,
-                        fontSize: 11,
-                      ),
                     ),
                     const SizedBox(height: 22),
                     TextField(
@@ -2255,23 +4255,65 @@ void showInvitationDialog() {
     );
   }
 
-  void sendMove(
+  void cancelPlannedMove({bool restoreSelection = false}) {
+    final premove = plannedPremove;
+    if (premove == null || currentGameId == null) return;
+
+    final from = premove['from'];
+    final fromRow = from is Map ? (from['row'] as num?)?.toInt() : null;
+    final fromCol = from is Map ? (from['col'] as num?)?.toInt() : null;
+
+    sendMessage({
+      'type': 'cancel_premove',
+      'gameId': currentGameId,
+    });
+
+    setState(() {
+      plannedPremove = null;
+
+      // При отмене кнопкой возвращаем выделение исходной фигуры
+      // и её варианты ходов. При отмене касанием доски этого не делаем,
+      // чтобы не мешать выбору другой фигуры или нового назначения.
+      if (restoreSelection &&
+          fromRow != null &&
+          fromCol != null &&
+          fromRow >= 0 &&
+          fromRow < 8 &&
+          fromCol >= 0 &&
+          fromCol < 8 &&
+          board[fromRow][fromCol] != null &&
+          board[fromRow][fromCol]['color'] == playerColor) {
+        selectedRow = fromRow;
+        selectedCol = fromCol;
+        final savedMoves = premove['moves'];
+        highlightedSquares = savedMoves is Set<String>
+            ? Set<String>.from(savedMoves)
+            : getServerPossibleMoves(fromRow, fromCol);
+      }
+      refreshBoardCells();
+    });
+  }
+
+  Future<void> sendMove(
     int fromRow,
     int fromCol,
     int toRow,
     int toCol, {
     String? promotion,
-  }) {
+  }) async {
     if (
       channel == null ||
       playerColor == null ||
       currentGameId == null ||
-      gameCompleted
+      gameCompleted ||
+      currentGameReadOnly
     ) {
       return;
     }
 
     if (movePending || promotionPending) return;
+
+    if (plannedPremove != null) cancelPlannedMove();
 
     if (isReviewing) {
       setState(() {
@@ -2288,15 +4330,48 @@ void showInvitationDialog() {
       return;
     }
 
+    final optimisticBoard = buildOptimisticMoveBoard(
+      board,
+      fromRow,
+      fromCol,
+      toRow,
+      toCol,
+      promotion: promotion,
+    );
+
+    if (optimisticBoard == null) {
+      setState(() {
+        errorMessage = 'Не удалось подготовить локальное перемещение фигуры.';
+      });
+      return;
+    }
+
+    final moveGameId = currentGameId!;
+
     setState(() {
       movePending = true;
+      pendingMoveGameId = moveGameId;
       selectedRow = null;
       selectedCol = null;
       highlightedSquares.clear();
       errorMessage = '';
+      // Сначала показываем локальный результат хода.
+      // liveBoard остаётся последней подтверждённой сервером позицией.
+      board = optimisticBoard;
+      moveAnimation = null;
+      refreshBoardCells();
     });
 
     try {
+      // Даём Flutter завершить кадр с уже перемещённой фигурой
+      // до отправки хода и ожидания ответа сервера.
+      await WidgetsBinding.instance.endOfFrame;
+      if (!mounted ||
+          currentGameId != moveGameId ||
+          pendingMoveGameId != moveGameId) {
+        return;
+      }
+
       sendMessage({
         'type': 'move',
         'from': {
@@ -2310,10 +4385,20 @@ void showInvitationDialog() {
         'promotion': ?promotion,
       });
     } catch (error) {
-      if (!mounted) return;
+      if (!mounted || currentGameId != moveGameId ||
+          pendingMoveGameId != moveGameId) {
+        return;
+      }
       setState(() {
         movePending = false;
+        pendingMoveGameId = null;
+        board = copyBoard(liveBoard);
+        visible = copyVisibility(liveVisible);
+        shownTurn = currentTurn;
+        shownWinner = winner;
+        moveAnimation = null;
         errorMessage = 'Не удалось отправить ход: $error';
+        refreshBoardCells();
       });
     }
   }
@@ -2338,7 +4423,7 @@ void showInvitationDialog() {
             spacing: 8,
             runSpacing: 8,
             children: choices.entries.map((entry) {
-              final symbol = symbols['${color}_${entry.key}'] ?? '';
+              final pieceImage = buildPieceImage(color, entry.key, size: 48);
 
               return SizedBox(
                 width: 112,
@@ -2349,10 +4434,7 @@ void showInvitationDialog() {
                   child: Column(
                     mainAxisSize: MainAxisSize.min,
                     children: [
-                      Text(
-                        symbol,
-                        style: const TextStyle(fontSize: 34),
-                      ),
+                      pieceImage,
                       Text(entry.value),
                     ],
                   ),
@@ -2366,7 +4448,14 @@ void showInvitationDialog() {
   }
 
   Future<void> onSquareTap(int row, int col) async {
-    if (promotionPending) return;
+    if (promotionPending || currentGameReadOnly) return;
+
+    if (plannedPremove != null) {
+      cancelPlannedMove();
+      selectedRow = null;
+      selectedCol = null;
+      highlightedSquares.clear();
+    }
 
     if (playerColor == null ||
         gameCompleted ||
@@ -2386,8 +4475,9 @@ void showInvitationDialog() {
       setState(() {
         selectedRow = row;
         selectedCol = col;
-        highlightedSquares = calculatePossibleMoves(row, col);
+        highlightedSquares = getServerPossibleMoves(row, col);
         errorMessage = '';
+        refreshBoardCells();
       });
       return;
     }
@@ -2396,14 +4486,56 @@ void showInvitationDialog() {
       setState(() {
         selectedRow = row;
         selectedCol = col;
-        highlightedSquares = calculatePossibleMoves(row, col);
+        highlightedSquares = getServerPossibleMoves(row, col);
         errorMessage = '';
+        refreshBoardCells();
       });
       return;
     }
 
     final fromRow = selectedRow!;
     final fromCol = selectedCol!;
+
+    if (currentTurn != playerColor) {
+      final plannedPiece = board[fromRow][fromCol];
+      if (plannedPiece == null) return;
+
+      String? plannedPromotion;
+      if (plannedPiece['type'] == 'pawn') {
+        final promotionRow = playerColor == 'white' ? 0 : 7;
+        if (row == promotionRow) {
+          setState(() => promotionPending = true);
+          plannedPromotion = await choosePromotion(playerColor!);
+          if (!mounted) return;
+          setState(() => promotionPending = false);
+          if (plannedPromotion == null) return;
+        }
+      }
+
+      final savedMoves = Set<String>.from(highlightedSquares);
+      final plannedPieceData = Map<String, dynamic>.from(plannedPiece);
+      setState(() {
+        plannedPremove = {
+          'from': {'row': fromRow, 'col': fromCol},
+          'to': {'row': row, 'col': col},
+          'piece': plannedPieceData,
+          'moves': savedMoves,
+        };
+        selectedRow = null;
+        selectedCol = null;
+        highlightedSquares.clear();
+        refreshBoardCells();
+      });
+      sendMessage({
+        'type': 'set_premove',
+        'gameId': currentGameId,
+        'from': {'row': fromRow, 'col': fromCol},
+        'to': {'row': row, 'col': col},
+        'promotion': ?plannedPromotion,
+      });
+      return;
+    }
+
     final movingPiece = board[fromRow][fromCol];
 
     String? promotion;
@@ -2424,6 +4556,7 @@ void showInvitationDialog() {
             selectedRow = null;
             selectedCol = null;
             highlightedSquares.clear();
+            refreshBoardCells();
           }
         });
         if (promotion == null) return;
@@ -2439,159 +4572,8 @@ void showInvitationDialog() {
     );
   }
 
-  Set<String> calculatePossibleMoves(int fromRow, int fromCol) {
-    final result = <String>{};
-
-    if (fromRow < 0 ||
-        fromRow > 7 ||
-        fromCol < 0 ||
-        fromCol > 7) {
-      return result;
-    }
-
-    final piece = board[fromRow][fromCol];
-
-    if (piece == null || piece['color'] != playerColor) {
-      return result;
-    }
-
-    final color = piece['color'] as String;
-    final type = piece['type'] as String;
-
-    bool inside(int row, int col) {
-      return row >= 0 && row < 8 && col >= 0 && col < 8;
-    }
-
-    bool addIfAvailable(int row, int col) {
-      if (!inside(row, col) || !visible[row][col]) return false;
-
-      final target = board[row][col];
-
-      if (target != null && target['color'] == color) {
-        return false;
-      }
-
-      result.add('$row,$col');
-      return target == null;
-    }
-
-    void addRay(int rowStep, int colStep) {
-      var row = fromRow + rowStep;
-      var col = fromCol + colStep;
-
-      while (inside(row, col) && visible[row][col]) {
-        final target = board[row][col];
-
-        if (target == null) {
-          result.add('$row,$col');
-        } else {
-          if (target['color'] != color) {
-            result.add('$row,$col');
-          }
-          break;
-        }
-
-        row += rowStep;
-        col += colStep;
-      }
-    }
-
-    switch (type) {
-      case 'pawn':
-        final direction = color == 'white' ? -1 : 1;
-        final oneRow = fromRow + direction;
-
-        if (inside(oneRow, fromCol) &&
-            visible[oneRow][fromCol] &&
-            board[oneRow][fromCol] == null) {
-          result.add('$oneRow,$fromCol');
-
-          final startRow = color == 'white' ? 6 : 1;
-          final twoRow = fromRow + direction * 2;
-
-          if (fromRow == startRow &&
-              inside(twoRow, fromCol) &&
-              visible[twoRow][fromCol] &&
-              board[twoRow][fromCol] == null) {
-            result.add('$twoRow,$fromCol');
-          }
-        }
-
-        for (final dc in [-1, 1]) {
-          final row = fromRow + direction;
-          final col = fromCol + dc;
-
-          if (inside(row, col) && visible[row][col]) {
-            final target = board[row][col];
-
-            if (target != null && target['color'] != color) {
-              result.add('$row,$col');
-            }
-          }
-        }
-        break;
-
-      case 'knight':
-        for (final delta in [
-          [-2, -1],
-          [-2, 1],
-          [-1, -2],
-          [-1, 2],
-          [1, -2],
-          [1, 2],
-          [2, -1],
-          [2, 1],
-        ]) {
-          addIfAvailable(
-            fromRow + delta[0],
-            fromCol + delta[1],
-          );
-        }
-        break;
-
-      case 'bishop':
-        addRay(-1, -1);
-        addRay(-1, 1);
-        addRay(1, -1);
-        addRay(1, 1);
-        break;
-
-      case 'rook':
-        addRay(-1, 0);
-        addRay(1, 0);
-        addRay(0, -1);
-        addRay(0, 1);
-        break;
-
-      case 'queen':
-        addRay(-1, -1);
-        addRay(-1, 1);
-        addRay(1, -1);
-        addRay(1, 1);
-        addRay(-1, 0);
-        addRay(1, 0);
-        addRay(0, -1);
-        addRay(0, 1);
-        break;
-
-      case 'king':
-        for (var dr = -1; dr <= 1; dr++) {
-          for (var dc = -1; dc <= 1; dc++) {
-            if (dr != 0 || dc != 0) {
-              addIfAvailable(
-                fromRow + dr,
-                fromCol + dc,
-              );
-            }
-          }
-        }
-        if (fromCol == 4 && fromRow == (color == 'white' ? 7 : 0)) {
-          result.addAll(castlingMoves);
-        }
-        break;
-    }
-
-    return result;
+  Set<String> getServerPossibleMoves(int fromRow, int fromCol) {
+    return possibleMovesBySquare['$fromRow,$fromCol'] ?? <String>{};
   }
 
   String getPlayerName(String? color) {
@@ -2616,41 +4598,109 @@ void showInvitationDialog() {
 
   Widget buildPlayer(String name, String color) {
     final isWhite = color == 'white';
+    final isCurrentTurn = !gameCompleted &&
+        shownWinner == null &&
+        !isReviewing &&
+        shownTurn == color;
 
-    return Row(
-      children: [
-        CircleAvatar(
-          radius: 16,
-          backgroundColor: isWhite
-              ? const Color(0xFF55C6A9)
-              : const Color(0xFF526C70),
-          child: Icon(
-            Icons.person,
-            color: isWhite
-                ? const Color(0xFF102019)
-                : Colors.white,
-            size: 20,
+    return AnimatedContainer(
+      duration: const Duration(milliseconds: 180),
+      padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 5),
+      decoration: BoxDecoration(
+        color: isWhite
+            ? const Color(0xFF4F754F)
+            : const Color(0xFFC1D9B4),
+        borderRadius: BorderRadius.circular(9),
+        border: Border.all(
+          color: isCurrentTurn
+              ? const Color(0xFF35D07F)
+              : isWhite
+                  ? const Color(0xFF355535)
+                  : const Color(0xFFA4C398),
+          width: isCurrentTurn ? 2 : 1,
+        ),
+        boxShadow: isCurrentTurn
+            ? [
+                BoxShadow(
+                  color: const Color(0xFF35D07F).withValues(alpha: 0.16),
+                  blurRadius: 8,
+                  spreadRadius: 1,
+                ),
+              ]
+            : const [],
+      ),
+      child: Row(
+        children: [
+          buildAvatar(
+            color == 'white' ? currentGameWhiteAvatar : currentGameBlackAvatar,
+            radius: 16,
+            backgroundColor: isWhite ? const Color(0xFF55C6A9) : const Color(0xFF526C70),
+            iconColor: isWhite ? const Color(0xFF102019) : Colors.white,
           ),
-        ),
-        const SizedBox(width: 9),
-        Text(
-          name,
-          style: const TextStyle(fontWeight: FontWeight.w600),
-        ),
-        const Spacer(),
-        buildClock(color),
-        Text(
-          isWhite ? 'Белые' : 'Чёрные',
-          style: const TextStyle(
-            color: Colors.white54,
-            fontSize: 12,
+          const SizedBox(width: 9),
+          Container(
+            width: 10,
+            height: 10,
+            decoration: BoxDecoration(
+              color: isWhite
+                  ? const Color(0xFFF4F1E8)
+                  : const Color(0xFF171B20),
+              shape: BoxShape.circle,
+              border: Border.all(
+                color: isWhite
+                    ? const Color(0xFF8A9693)
+                    : const Color(0xFF87939B),
+                width: 1,
+              ),
+            ),
           ),
-        ),
-      ],
+          const SizedBox(width: 8),
+          Expanded(
+            child: Text(
+              name,
+              maxLines: 1,
+              overflow: TextOverflow.ellipsis,
+              style: TextStyle(
+                fontWeight: isCurrentTurn ? FontWeight.w800 : FontWeight.w600,
+                color: isWhite ? Colors.white : const Color(0xFF203126),
+              ),
+            ),
+          ),
+          buildClock(color),
+        ],
+      ),
     );
   }
 
+  void refreshBoardCells() {
+    final planned = plannedPremove;
+    final rawFrom = planned?['from'];
+    final rawTo = planned?['to'];
+    final from = rawFrom is Map ? rawFrom : null;
+    final to = rawTo is Map ? rawTo : null;
+
+    boardPremoveFromRow = (from?['row'] as num?)?.toInt();
+    boardPremoveFromCol = (from?['col'] as num?)?.toInt();
+    boardPremoveToRow = (to?['row'] as num?)?.toInt();
+    boardPremoveToCol = (to?['col'] as num?)?.toInt();
+
+    final animation = moveAnimation;
+    boardAnimationToRow = (animation?['toRow'] as num?)?.toInt();
+    boardAnimationToCol = (animation?['toCol'] as num?)?.toInt();
+
+    for (final revision in boardCellRevisions) {
+      revision.value++;
+    }
+  }
+
   Widget buildSquare(int row, int col) {
+    final premoveFromRow = boardPremoveFromRow;
+    final premoveFromCol = boardPremoveFromCol;
+    final premoveToRow = boardPremoveToRow;
+    final premoveToCol = boardPremoveToCol;
+    final animationToRow = boardAnimationToRow;
+    final animationToCol = boardAnimationToCol;
+
     final isLight = (row + col) % 2 == 0;
     final isVisible = visible[row][col];
     final piece = board[row][col];
@@ -2658,37 +4708,59 @@ void showInvitationDialog() {
     final isSelected = selectedRow == row && selectedCol == col;
 
     final background = !isVisible
-        ? const Color(0xFF111820)
+        ? Colors.black
         : isLight
-            ? const Color(0xFFB7C7C4)
-            : const Color(0xFF526C70);
+            ? const Color(0xFFC1D9B4)
+            : const Color(0xFF4F754F);
 
-    String symbol = '';
+    final pieceType = piece?['type']?.toString() ?? '';
+    final pieceColor = piece?['color']?.toString() ?? '';
+    final isPremoveSquare = isVisible &&
+        ((premoveFromRow == row && premoveFromCol == col) ||
+            (premoveToRow == row && premoveToCol == col));
 
-    final isAnimatingDestination = moveAnimation != null &&
-        moveAnimation!['toRow'] == row &&
-        moveAnimation!['toCol'] == col;
+    final isAnimatingDestination =
+        animationToRow == row && animationToCol == col;
 
-    if (isVisible && piece != null && !isAnimatingDestination) {
-      symbol = symbols['${piece['color']}_${piece['type']}'] ?? '';
-    }
 
-    final isWhitePiece =
-        piece != null && piece['color'] == 'white';
 
-    final canDrag = isVisible &&
-        piece != null &&
-        piece['color'] == playerColor &&
-        currentTurn == playerColor &&
+    // Перетаскивание своих фигур доступно и во время хода соперника:
+    // в этом случае отпускание фигуры задаёт заранее запланированный ход.
+    final canReceiveDrop = !currentGameReadOnly &&
+        isVisible &&
         !isReviewing &&
         !movePending &&
         !gameCompleted &&
         shownWinner == null &&
         currentGameId != null;
 
-    final square = GestureDetector(
-      onTap: () => onSquareTap(row, col),
-      child: Container(
+    final canDrag = canReceiveDrop &&
+        piece != null &&
+        piece['color'] == playerColor;
+
+    final square = Listener(
+      // Сырой pointer event приходит сразу при нажатии и не ждёт
+      // разрешения gesture arena (tap/drag recognizers).
+      behavior: HitTestBehavior.opaque,
+      onPointerDown: (_) {
+        // Любое касание доски отменяет ожидающий premove, включая
+        // пустые/чужие клетки и начало перетаскивания.
+        if (plannedPremove != null) {
+          cancelPlannedMove();
+        }
+        if (piece != null && piece['color'] == playerColor) {
+          onSquareTap(row, col);
+        }
+      },
+      child: GestureDetector(
+        // Клетки назначения обрабатываем после подтверждённого tap.
+        onTap: () {
+          if (piece == null || piece['color'] != playerColor) {
+            onSquareTap(row, col);
+          }
+        },
+        child: Container(
+        key: Key('board-square-$row-$col'),
         decoration: BoxDecoration(
           color: background,
           border: isSelected
@@ -2700,7 +4772,7 @@ void showInvitationDialog() {
         ),
         child: Stack(
           children: [
-            if (col == (playerColor == 'black' ? 7 : 0))
+            if (isVisible && col == (playerColor == 'black' ? 7 : 0))
               Positioned(
                 left: playerColor == 'black' ? null : 3,
                 right: playerColor == 'black' ? 3 : null,
@@ -2717,7 +4789,7 @@ void showInvitationDialog() {
                   ),
                 ),
               ),
-            if (row == (playerColor == 'black' ? 0 : 7))
+            if (isVisible && row == (playerColor == 'black' ? 0 : 7))
               Positioned(
                 right: 3,
                 bottom: 1,
@@ -2769,58 +4841,55 @@ void showInvitationDialog() {
                   ),
                 ),
               ),
-            AnimatedSwitcher(
-              duration: const Duration(milliseconds: 180),
-              switchInCurve: Curves.easeOutCubic,
-              switchOutCurve: Curves.easeInCubic,
-              transitionBuilder: (child, animation) {
-                return FadeTransition(
-                  opacity: animation,
-                  child: ScaleTransition(
-                    scale: Tween<double>(begin: 0.94, end: 1.0)
-                        .animate(animation),
-                    child: child,
-                  ),
-                );
-              },
-              child: symbol.isNotEmpty
-                  ? Center(
-                      key: ValueKey(symbol),
-                      child: FittedBox(
-                        child: Text(
-                          symbol,
-                          style: TextStyle(
-                            fontSize: 39,
-                            color: isWhitePiece
-                                ? const Color(0xFFF9F7EC)
-                                : const Color(0xFF171B20),
-                            shadows: const [
-                              Shadow(
-                                color: Colors.black54,
-                                blurRadius: 2,
-                                offset: Offset(1, 2),
-                              ),
-                            ],
+            if (isPremoveSquare)
+              Positioned.fill(
+                child: IgnorePointer(
+                  child: AnimatedBuilder(
+                    animation: moveHintController,
+                    builder: (context, child) {
+                      final opacity = 0.30 + moveHintController.value * 0.70;
+                      return DecoratedBox(
+                        decoration: BoxDecoration(
+                          border: Border.all(
+                            color: const Color(0xFFFFD54F)
+                                .withValues(alpha: opacity),
+                            width: 3,
                           ),
+                          color: const Color(0xFFFFD54F)
+                              .withValues(alpha: 0.16 * opacity),
                         ),
+                      );
+                    },
+                  ),
+                ),
+              ),
+            if (isVisible && piece != null && !isAnimatingDestination)
+              Positioned.fill(
+                child: Padding(
+                  // Небольшой внутренний отступ не даёт краям PNG
+                  // упираться в границы клетки и визуально обрезаться.
+                  padding: const EdgeInsets.all(3),
+                  child: Center(
+                    child: FittedBox(
+                      fit: BoxFit.contain,
+                      child: buildPieceImage(
+                        pieceColor,
+                        pieceType,
+                        size: 256,
                       ),
-                    )
-                  : const SizedBox.shrink(
-                      key: ValueKey('empty-piece'),
                     ),
-            ),
-            if (!isVisible)
-              const Center(
-                child: Icon(
-                  Icons.visibility_off,
-                  color: Colors.white10,
-                  size: 15,
+                  ),
                 ),
               ),
           ],
         ),
       ),
+      ),
     );
+
+    // В истории, на скрытых клетках и когда ходить нельзя,
+    // клетке не нужен DragTarget: она всё равно не примет перенос.
+    if (!canReceiveDrop) return square;
 
     return DragTarget<int>(
       onWillAcceptWithDetails: (details) {
@@ -2830,11 +4899,12 @@ void showInvitationDialog() {
         return isVisible &&
             !isReviewing &&
             !movePending &&
-            currentTurn == playerColor &&
             !gameCompleted &&
             shownWinner == null &&
             currentGameId != null &&
-            (sourceRow != row || sourceCol != col);
+            (sourceRow != row || sourceCol != col) &&
+            // Не принимаем перенос на другую свою фигуру.
+            (piece == null || piece['color'] != playerColor);
       },
       onAcceptWithDetails: (details) {
         final sourceRow = details.data ~/ 8;
@@ -2857,19 +4927,9 @@ void showInvitationDialog() {
           feedback: Material(
             color: Colors.transparent,
             child: SizedBox(
-              width: 52,
-              height: 52,
-              child: Center(
-                child: Text(
-                  symbol,
-                  style: TextStyle(
-                    fontSize: 44,
-                    color: isWhitePiece
-                        ? const Color(0xFFF9F7EC)
-                        : const Color(0xFF171B20),
-                  ),
-                ),
-              ),
+              width: 68,
+              height: 68,
+              child: buildPieceImage(pieceColor, pieceType, size: 64),
             ),
           ),
           childWhenDragging: Opacity(
@@ -2881,8 +4941,9 @@ void showInvitationDialog() {
               selectedRow = row;
               selectedCol = col;
               highlightedSquares =
-                  calculatePossibleMoves(row, col);
+                  getServerPossibleMoves(row, col);
               errorMessage = '';
+              refreshBoardCells();
             });
           },
           onDraggableCanceled: (velocity, offset) {
@@ -2892,6 +4953,7 @@ void showInvitationDialog() {
               selectedRow = null;
               selectedCol = null;
               highlightedSquares.clear();
+              refreshBoardCells();
             });
           },
           onDragEnd: (details) {
@@ -2901,6 +4963,7 @@ void showInvitationDialog() {
               selectedRow = null;
               selectedCol = null;
               highlightedSquares.clear();
+              refreshBoardCells();
             });
           },
           child: square,
@@ -2926,6 +4989,7 @@ void showInvitationDialog() {
           final cellWidth = constraints.maxWidth / 8;
           final cellHeight = constraints.maxHeight / 8;
           final animation = moveAnimation;
+          // Клетки читают актуальное состояние из State при уведомлении.
 
           final fromRow = animation == null
               ? 0
@@ -2950,40 +5014,16 @@ void showInvitationDialog() {
               playerColor == 'black' ? 7 - toCol : toCol;
 
           final piece = animation?['piece'] as Map?;
-          final animatedSymbol = piece == null
-              ? ''
-              : symbols['${piece['color']}_${piece['type']}'] ?? '';
-          final isWhiteAnimatedPiece = piece?['color'] == 'white';
+          final animatedColor = piece?['color']?.toString() ?? '';
+          final animatedType = piece?['type']?.toString() ?? '';
 
           return Stack(
             clipBehavior: Clip.hardEdge,
             children: [
               Positioned.fill(
-                child: GridView.builder(
-                  physics: const NeverScrollableScrollPhysics(),
-                  padding: EdgeInsets.zero,
-                  itemCount: 64,
-                  gridDelegate:
-                      const SliverGridDelegateWithFixedCrossAxisCount(
-                    crossAxisCount: 8,
-                  ),
-                  itemBuilder: (context, index) {
-                    final displayRow = index ~/ 8;
-                    final displayCol = index % 8;
-
-                    final row = playerColor == 'black'
-                        ? 7 - displayRow
-                        : displayRow;
-
-                    final col = playerColor == 'black'
-                        ? 7 - displayCol
-                        : displayCol;
-
-                    return buildSquare(row, col);
-                  },
-                ),
+                child: boardGrid,
               ),
-              if (animation != null && animatedSymbol.isNotEmpty)
+              if (animation != null && animatedType.isNotEmpty)
                 TweenAnimationBuilder<Offset>(
                   key: ValueKey(animation['id']),
                   tween: Tween<Offset>(
@@ -2996,14 +5036,17 @@ void showInvitationDialog() {
                       displayToRow * cellHeight,
                     ),
                   ),
-                  duration: const Duration(milliseconds: 260),
-                  curve: Curves.easeInOutCubic,
+                  duration: Duration.zero,
+                  curve: Curves.linear,
                   onEnd: () {
                     if (!mounted ||
                         moveAnimation?['id'] != animation['id']) {
                       return;
                     }
-                    setState(() => moveAnimation = null);
+                    setState(() {
+                      moveAnimation = null;
+                      refreshBoardCells();
+                    });
                   },
                   builder: (context, offset, child) {
                     return Transform.translate(
@@ -3017,21 +5060,10 @@ void showInvitationDialog() {
                     child: IgnorePointer(
                       child: Center(
                         child: FittedBox(
-                          child: Text(
-                            animatedSymbol,
-                            style: TextStyle(
-                              fontSize: 39,
-                              color: isWhiteAnimatedPiece
-                                  ? const Color(0xFFF9F7EC)
-                                  : const Color(0xFF171B20),
-                              shadows: const [
-                                Shadow(
-                                  color: Colors.black54,
-                                  blurRadius: 2,
-                                  offset: Offset(1, 2),
-                                ),
-                              ],
-                            ),
+                          child: buildPieceImage(
+                            animatedColor,
+                            animatedType,
+                            size: 256,
                           ),
                         ),
                       ),
@@ -3091,75 +5123,65 @@ void showInvitationDialog() {
     final groups = getCapturedGroups(capturerColor);
     final capturedColor = capturerColor == 'white' ? 'black' : 'white';
 
-    return Container(
-      width: width,
-      height: height,
-      padding: const EdgeInsets.symmetric(horizontal: 2, vertical: 6),
-      decoration: BoxDecoration(
-        color: const Color(0xFF59636F),
-        borderRadius: BorderRadius.circular(7),
-        border: Border.all(color: const Color(0xFF344650)),
-      ),
-      child: groups.isEmpty
-          ? const SizedBox.shrink()
-          : SingleChildScrollView(
-              child: Column(
-                mainAxisSize: MainAxisSize.min,
-                children: [
-                  for (final group in groups) ...[
-                    Builder(
-                      builder: (context) {
-                        final symbol =
-                            symbols['${capturedColor}_${group.key}'] ?? '';
-                        const pieceHeight = 24.0;
-                        const overlap = 16.8; // Перекрытие 30% высоты фигуры.
-                        final stackHeight =
-                            pieceHeight + (group.value - 1) * overlap;
-
-                        return SizedBox(
-                          width: width - 6,
-                          height: stackHeight,
-                          child: Stack(
-                            clipBehavior: Clip.none,
-                            children: [
-                              for (var i = 0; i < group.value; i++)
-                                Positioned(
-                                  left: 0,
-                                  top: i * overlap,
-                                  child: SizedBox(
-                                    width: width - 8,
-                                    height: pieceHeight,
-                                    child: Align(
-                                      alignment: Alignment.center,
-                                      child: Text(
-                                        symbol,
-                                        style: TextStyle(
-                                          fontSize: 21,
-                                          color: capturedColor == 'white'
-                                              ? const Color(0xFFF9F7EC)
-                                              : const Color(0xFF171B20),
-                                          shadows: const [
-                                            Shadow(
-                                              color: Colors.black87,
-                                              blurRadius: 2,
-                                              offset: Offset(0, 1),
-                                            ),
-                                          ],
-                                        ),
-                                      ),
+    return Center(
+      child: Container(
+        width: width,
+        height: height * 0.7,
+        padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 3),
+        decoration: BoxDecoration(
+          color: capturedColor == 'white'
+              ? const Color(0xFF4F754F)
+              : const Color(0xFFC1D9B4),
+          borderRadius: BorderRadius.circular(6),
+          border: Border.all(
+            color: capturedColor == 'white'
+                ? const Color(0xFF355535)
+                : const Color(0xFFA4C398),
+          ),
+        ),
+        alignment: Alignment.center,
+        child: groups.isEmpty
+            ? const SizedBox.shrink()
+            : SingleChildScrollView(
+                scrollDirection: Axis.horizontal,
+                physics: const BouncingScrollPhysics(),
+                child: Center(
+                  child: Row(
+                    mainAxisSize: MainAxisSize.min,
+                    children: [
+                    for (final group in groups) ...[
+                      SizedBox(
+                        width: 20 + (group.value - 1) * 11.0,
+                        height: 25,
+                        child: Stack(
+                          clipBehavior: Clip.none,
+                          children: [
+                            for (var i = 0; i < group.value; i++)
+                              Positioned(
+                                left: i * 11.0,
+                                top: 1,
+                                child: SizedBox(
+                                  width: 20,
+                                  height: 22,
+                                  child: Center(
+                                    child: buildPieceImage(
+                                      capturedColor,
+                                      group.key,
+                                      size: 18,
                                     ),
                                   ),
                                 ),
-                            ],
-                          ),
-                        );
-                      },
-                    ),
-                    const SizedBox(height: 9),
-                  ],
-                ],
+                              ),
+                          ],
+                        ),
+                      ),
+                      const SizedBox(width: 8),
+                    ],
+                    ],
+                  ),
+                ),
               ),
-            ),
+      ),
     );
   }
 
@@ -3169,98 +5191,82 @@ void showInvitationDialog() {
     final canGoForward =
         historyEntries.isNotEmpty && selectedPly < maxPly;
 
+    Widget historyControl({
+      required String tooltip,
+      required IconData icon,
+      required VoidCallback? onPressed,
+    }) {
+      return IconButton(
+        tooltip: tooltip,
+        onPressed: onPressed,
+        icon: Icon(icon, size: 23),
+        style: IconButton.styleFrom(
+          fixedSize: const Size(42, 42),
+          minimumSize: const Size(42, 42),
+          maximumSize: const Size(42, 42),
+          padding: EdgeInsets.zero,
+          shape: const CircleBorder(),
+          backgroundColor: const Color(0xFF285D52),
+          foregroundColor: Colors.white,
+          disabledBackgroundColor: const Color(0xFF26333A),
+          disabledForegroundColor: Colors.white24,
+          side: const BorderSide(color: Color(0xFF55C6A9), width: 1.2),
+        ),
+      );
+    }
+
     return Container(
       width: width,
-      padding: const EdgeInsets.all(14),
+      padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 6),
       decoration: BoxDecoration(
         color: const Color(0xFF1B242E),
         borderRadius: BorderRadius.circular(12),
-        border: Border.all(
-          color: const Color(0xFF344650),
-        ),
+        border: Border.all(color: const Color(0xFF344650)),
       ),
-      child: Column(
-        children: [
-          const Text(
-            'ИСТОРИЯ ПАРТИИ',
-            style: TextStyle(
-              fontSize: 12,
-              letterSpacing: 1.5,
-              color: Colors.white54,
-              fontWeight: FontWeight.bold,
+      child: SingleChildScrollView(
+        scrollDirection: Axis.horizontal,
+        child: Row(
+          mainAxisAlignment: MainAxisAlignment.center,
+          children: [
+            historyControl(
+              tooltip: 'В начало',
+              onPressed: canGoBack ? goToStart : null,
+              icon: Icons.first_page,
             ),
-          ),
-          const SizedBox(height: 12),
-          Row(
-            mainAxisAlignment: MainAxisAlignment.center,
-            children: [
-              IconButton(
-                tooltip: 'В начало',
-                onPressed: canGoBack ? goToStart : null,
-                icon: const Icon(Icons.first_page),
-              ),
-              IconButton(
-                tooltip: 'Предыдущая позиция',
-                onPressed: canGoBack ? goPrevious : null,
-                icon: const Icon(Icons.chevron_left),
-              ),
-              Container(
-                constraints: const BoxConstraints(minWidth: 105),
-                padding: const EdgeInsets.symmetric(
-                  horizontal: 12,
-                  vertical: 8,
-                ),
-                decoration: BoxDecoration(
-                  color: const Color(0xFF101820),
-                  borderRadius: BorderRadius.circular(8),
-                ),
-                child: Text(
-                  '${historyEntries.isEmpty ? 0 : selectedPly} / $maxPly',
-                  textAlign: TextAlign.center,
-                  style: const TextStyle(
-                    fontWeight: FontWeight.bold,
-                    fontSize: 15,
-                  ),
-                ),
-              ),
-              IconButton(
-                tooltip: 'Следующая позиция',
-                onPressed: canGoForward ? goNext : null,
-                icon: const Icon(Icons.chevron_right),
-              ),
-              IconButton(
-                tooltip: 'В конец',
-                onPressed: canGoForward ? goToLive : null,
-                icon: const Icon(Icons.last_page),
-              ),
-            ],
-          ),
-          const SizedBox(height: 6),
-          Text(
-            historyEntries.isEmpty
-                ? 'Загрузка истории партии...'
-                : getPositionName(selectedPly),
-            style: const TextStyle(
-              color: Colors.white70,
-              fontSize: 13,
+            const SizedBox(width: 6),
+            historyControl(
+              tooltip: 'Предыдущая позиция',
+              onPressed: canGoBack ? goPrevious : null,
+              icon: Icons.chevron_left,
             ),
-          ),
-          const SizedBox(height: 12),
-          SizedBox(
-            width: double.infinity,
-            child: ElevatedButton.icon(
-              onPressed: isReviewing ? goToLive : null,
-              icon: const Icon(Icons.play_arrow),
-              label: const Text('К текущей позиции'),
-              style: ElevatedButton.styleFrom(
-                backgroundColor: const Color(0xFF285D52),
-                foregroundColor: Colors.white,
-                disabledBackgroundColor: const Color(0xFF26333A),
-                disabledForegroundColor: Colors.white38,
+            const SizedBox(width: 10),
+            Container(
+              constraints: const BoxConstraints(minWidth: 105),
+              padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
+              decoration: BoxDecoration(
+                color: const Color(0xFF101820),
+                borderRadius: BorderRadius.circular(8),
+              ),
+              child: Text(
+                '${historyEntries.isEmpty ? 0 : selectedPly} / $maxPly',
+                textAlign: TextAlign.center,
+                style: const TextStyle(fontWeight: FontWeight.bold, fontSize: 15),
               ),
             ),
-          ),
-        ],
+            const SizedBox(width: 10),
+            historyControl(
+              tooltip: 'Следующая позиция',
+              onPressed: canGoForward ? goNext : null,
+              icon: Icons.chevron_right,
+            ),
+            const SizedBox(width: 6),
+            historyControl(
+              tooltip: 'В конец',
+              onPressed: canGoForward ? goToLive : null,
+              icon: Icons.last_page,
+            ),
+          ],
+        ),
       ),
     );
   }
@@ -3277,11 +5283,28 @@ void showInvitationDialog() {
         game['winner'] != null || game['completedAt'] != null;
     final isSelected = gameId == currentGameId;
 
-    final status = isFinished
-        ? 'Партия завершена'
-        : yourTurn
-            ? 'Ваш ход'
-            : 'Ход соперника';
+    final rawClock = game['clock'];
+    final clock = rawClock is Map ? rawClock : null;
+    final playerColor = game['color']?.toString() ?? '';
+    final correspondence = game['mode']?.toString() == 'correspondence';
+
+    int? remainingTimeMs() {
+      if (clock == null || (playerColor != 'white' && playerColor != 'black')) {
+        return null;
+      }
+      final key = playerColor == 'white'
+          ? 'whiteTimeRemainingMs'
+          : 'blackTimeRemainingMs';
+      final remaining = (clock[key] as num?)?.toInt();
+      if (remaining == null) return null;
+      final serverTime = DateTime.tryParse(clock['serverTime']?.toString() ?? '');
+      final isRunning = clock['isRunning'] == true &&
+          clock['currentTurn']?.toString() == playerColor;
+      final elapsed = isRunning && serverTime != null
+          ? DateTime.now().difference(serverTime).inMilliseconds.clamp(0, 1 << 30)
+          : 0;
+      return (remaining - elapsed).clamp(0, 1 << 30);
+    }
 
     return Card(
       color: isSelected
@@ -3300,135 +5323,484 @@ void showInvitationDialog() {
         onTap: gameId.isEmpty || isSelected
             ? null
             : () => selectGame(gameId),
-        leading: Icon(
-          isFinished
-              ? Icons.emoji_events_outlined
-              : yourTurn
-                  ? Icons.play_circle_outline
-                  : Icons.hourglass_empty,
-          color: isFinished
-              ? Colors.amber
-              : yourTurn
-                  ? const Color(0xFF55C6A9)
-                  : Colors.white54,
+        leading: Row(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            buildAvatar(game['opponentAvatar']?.toString(), radius: 18),
+            const SizedBox(width: 8),
+            Icon(
+              isFinished
+                  ? Icons.emoji_events_outlined
+                  : yourTurn
+                      ? Icons.play_circle_outline
+                      : Icons.hourglass_empty,
+              color: isFinished
+                  ? Colors.amber
+                  : yourTurn
+                      ? const Color(0xFF55C6A9)
+                      : Colors.white54,
+            ),
+          ],
         ),
         title: Text(
           opponent,
           style: const TextStyle(fontWeight: FontWeight.bold),
         ),
-        subtitle: Text(
-          '$status · ${game['mode'] == 'blitz' ? 'Блиц' : 'Заочная'}',
-          style: TextStyle(
-            color: isFinished
-                ? Colors.white54
-                : yourTurn
-                    ? const Color(0xFF55C6A9)
-                    : Colors.white70,
-          ),
+        subtitle: buildGameModeLabel(game['mode']?.toString(), iconSize: 14),
+        trailing: Row(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            if (!isFinished)
+              ValueListenableBuilder<int>(
+                valueListenable: clockUiTick,
+                builder: (context, _, _) {
+                  final remaining = remainingTimeMs();
+                  if (remaining == null) return const SizedBox.shrink();
+                  return Padding(
+                    padding: const EdgeInsets.only(right: 10),
+                    child: Text(
+                      formatClock(remaining, correspondence: correspondence),
+                      style: TextStyle(
+                        color: remaining <= 60000 && !correspondence
+                            ? Colors.orangeAccent
+                            : Colors.white70,
+                        fontWeight: FontWeight.w600,
+                        fontFeatures: const [FontFeature.tabularFigures()],
+                      ),
+                    ),
+                  );
+                },
+              ),
+            if ((gameChatUnreadByGame[gameId] ?? 0) > 0)
+              Container(
+                margin: const EdgeInsets.only(right: 8),
+                padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 3),
+                decoration: BoxDecoration(
+                  color: Colors.red,
+                  borderRadius: BorderRadius.circular(10),
+                ),
+                child: Text(
+                  (gameChatUnreadByGame[gameId] ?? 0) > 9
+                      ? '9+'
+                      : '${gameChatUnreadByGame[gameId]}',
+                  style: const TextStyle(
+                    color: Colors.white,
+                    fontSize: 10,
+                    fontWeight: FontWeight.bold,
+                  ),
+                ),
+              ),
+            if (isSelected)
+              const Icon(Icons.check_circle, color: Color(0xFF55C6A9))
+            else if (compact)
+              const Icon(Icons.chevron_right)
+            else
+              const Icon(Icons.open_in_new),
+          ],
         ),
-        trailing: isSelected
-            ? const Icon(
-                Icons.check_circle,
-                color: Color(0xFF55C6A9),
-              )
-            : compact
-                ? const Icon(Icons.chevron_right)
-                : const Icon(Icons.open_in_new),
       ),
     );
   }
 
-  Widget buildMyGamesList({
-    required double width,
-    required bool onlyMyTurn,
-  }) {
-    final games = onlyMyTurn
-        ? gamesWhereMyTurn
-        : myGames.where((game) {
-            return game['completedAt'] == null &&
-                game['winner'] == null;
-          }).toList();
+  String gameDateLabel(dynamic value) {
+    final date = DateTime.tryParse(value?.toString() ?? '')?.toLocal();
+    if (date == null) return '—';
+    return '${date.day.toString().padLeft(2, '0')}.${date.month.toString().padLeft(2, '0')}.${date.year} '
+        '${date.hour.toString().padLeft(2, '0')}:${date.minute.toString().padLeft(2, '0')}';
+  }
 
+  String gameDurationLabel(dynamic value) {
+    final ms = (value as num?)?.toInt() ?? 0;
+    if (ms <= 0) return '—';
+    final seconds = ms ~/ 1000;
+    if (seconds >= 86400) return '${seconds ~/ 86400} д';
+    if (seconds >= 3600) return '${seconds ~/ 3600} ч';
+    if (seconds >= 60) return '${seconds ~/ 60} мин';
+    return '$seconds с';
+  }
+
+  Widget buildGamesTable(double width) {
+    final games = gamesTableTab == 'my' ? myGames : allGames;
     if (games.isEmpty) {
-      if (onlyMyTurn) return const SizedBox.shrink();
-
       return Container(
         width: width,
         padding: const EdgeInsets.all(18),
         decoration: BoxDecoration(
           color: const Color(0xFF1B242E),
           borderRadius: BorderRadius.circular(12),
-          border: Border.all(
-            color: const Color(0xFF344650),
-          ),
+          border: Border.all(color: const Color(0xFF344650)),
         ),
-        child: const Column(
-          children: [
-            Icon(
-              Icons.sports_esports_outlined,
-              size: 35,
-              color: Colors.white38,
-            ),
-            SizedBox(height: 10),
-            Text(
-              'У вас пока нет активных партий.',
-              textAlign: TextAlign.center,
-              style: TextStyle(color: Colors.white70),
-            ),
-            SizedBox(height: 5),
-            Text(
-              'Когда вы примете приглашение или начнёте партию, '
-              'она появится здесь.',
-              textAlign: TextAlign.center,
-              style: TextStyle(
-                color: Colors.white38,
-                fontSize: 12,
-              ),
-            ),
-          ],
+        child: const Text(
+          'Пока нет партий для отображения.',
+          textAlign: TextAlign.center,
+          style: TextStyle(color: Colors.white70),
         ),
       );
     }
 
     return Container(
       width: width,
+      padding: const EdgeInsets.all(8),
+      decoration: BoxDecoration(
+        color: const Color(0xFF1B242E),
+        borderRadius: BorderRadius.circular(12),
+        border: Border.all(color: const Color(0xFF344650)),
+      ),
+      child: SingleChildScrollView(
+        scrollDirection: Axis.horizontal,
+        child: DataTable(
+          columnSpacing: 18,
+          headingRowHeight: 42,
+          dataRowMinHeight: 48,
+          dataRowMaxHeight: 58,
+          columns: [
+            const DataColumn(label: Text('Цвет')),
+            const DataColumn(label: Text('Дата / время')),
+            DataColumn(label: Text(gamesTableTab == 'my' ? 'Противник' : 'Игроки')),
+            const DataColumn(label: Text('Режим')),
+            const DataColumn(label: Text('Результат')),
+            const DataColumn(label: Text('Победитель')),
+            const DataColumn(label: Text('Длительность')),
+            const DataColumn(label: Text('Статус')),
+          ],
+          rows: games.map((game) {
+            final gameId = game['gameId']?.toString() ?? '';
+            final color = game['color']?.toString();
+            final isSelected = gameId == currentGameId;
+            final isFinished = game['completedAt'] != null ||
+                game['winner'] != null;
+            final canOpen = !isFinished &&
+                game['color'] == null
+                ? false
+                : true;
+            final players = gamesTableTab == 'my'
+                ? (color == 'white'
+                    ? game['blackNickname']?.toString() ?? 'Игрок'
+                    : color == 'black'
+                        ? game['whiteNickname']?.toString() ?? 'Игрок'
+                        : '—')
+                : '${game['whiteNickname'] ?? 'Игрок'} — '
+                    '${game['blackNickname'] ?? 'Игрок'}';
+            final duration = gameDurationLabel(game['elapsedMs']);
+            final result = game['result']?.toString() ?? '—';
+            final winnerName = game['winnerNickname']?.toString() ?? '—';
+            final status = game['status']?.toString() ?? '—';
+
+            final VoidCallback? rowTap =
+                canOpen && gameId.isNotEmpty && !isSelected
+                    ? () => selectGame(gameId)
+                    : null;
+
+            return DataRow(
+              selected: isSelected,
+              cells: [
+                DataCell(
+                  Center(
+                    child: color == 'white' || color == 'black'
+                        ? Container(
+                            width: 15,
+                            height: 15,
+                            decoration: BoxDecoration(
+                              color: color == 'white'
+                                  ? const Color(0xFF4F754F)
+                                  : const Color(0xFFC1D9B4),
+                              shape: BoxShape.circle,
+                              border: Border.all(
+                                color: color == 'white'
+                                    ? const Color(0xFF355535)
+                                    : const Color(0xFFA4C398),
+                                width: 1,
+                              ),
+                            ),
+                          )
+                        : const Text('—'),
+                  ),
+                  onTap: rowTap,
+                ),
+                DataCell(
+                  Text(gameDateLabel(game['createdAt'])),
+                  onTap: rowTap,
+                ),
+                DataCell(
+                  Row(
+                    mainAxisSize: MainAxisSize.min,
+                    children: [
+                      if (gamesTableTab == 'my')
+                        buildAvatar(game['opponentAvatar']?.toString(), radius: 13)
+                      else ...[
+                        buildAvatar(game['whiteAvatar']?.toString(), radius: 13),
+                        const SizedBox(width: 3),
+                        buildAvatar(game['blackAvatar']?.toString(), radius: 13),
+                      ],
+                      const SizedBox(width: 7),
+                      Flexible(
+                        child: Text(
+                          players,
+                          maxLines: 1,
+                          overflow: TextOverflow.ellipsis,
+                        ),
+                      ),
+                    ],
+                  ),
+                  onTap: rowTap,
+                ),
+                DataCell(
+                  Center(
+                    child: buildGameModeIcon(
+                      game['mode']?.toString(),
+                      iconSize: 18,
+                    ),
+                  ),
+                  onTap: rowTap,
+                ),
+                DataCell(Text(result), onTap: rowTap),
+                DataCell(Text(winnerName), onTap: rowTap),
+                DataCell(Text(duration), onTap: rowTap),
+                DataCell(Text(status), onTap: rowTap),
+              ],
+            );
+          }).toList(),
+        ),
+      ),
+    );
+  }
+
+  Widget buildActiveGamesSection(
+    String title,
+    List<Map<String, dynamic>> games,
+  ) {
+    if (games.isEmpty) return const SizedBox.shrink();
+
+    return Container(
+      width: double.infinity,
       padding: const EdgeInsets.all(12),
       decoration: BoxDecoration(
         color: const Color(0xFF1B242E),
         borderRadius: BorderRadius.circular(12),
-        border: Border.all(
-          color: const Color(0xFF344650),
-        ),
+        border: Border.all(color: const Color(0xFF344650)),
       ),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
-          Text(
-            onlyMyTurn
-                ? 'ВАШ ХОД В ДРУГИХ ПАРТИЯХ'
-                : 'ВАШИ АКТИВНЫЕ ПАРТИИ',
-            style: const TextStyle(
-              fontSize: 12,
-              letterSpacing: 1.3,
-              color: Colors.white54,
-              fontWeight: FontWeight.bold,
-            ),
+          Row(
+            children: [
+              Icon(
+                title == 'ВАШ ХОД' || title == 'ВАШ ХОД В ДРУГИХ ПАРТИЯХ'
+                    ? Icons.play_circle_outline
+                    : Icons.hourglass_empty,
+                size: 16,
+                color: title == 'ВАШ ХОД' || title == 'ВАШ ХОД В ДРУГИХ ПАРТИЯХ'
+                    ? const Color(0xFF55C6A9)
+                    : Colors.white54,
+              ),
+              const SizedBox(width: 7),
+              Text(
+                title,
+                style: const TextStyle(
+                  fontSize: 12,
+                  letterSpacing: 1.3,
+                  color: Colors.white54,
+                  fontWeight: FontWeight.bold,
+                ),
+              ),
+            ],
           ),
           const SizedBox(height: 8),
-          ...games.map((game) {
-            return buildGameCard(
-              game,
-              compact: onlyMyTurn,
-            );
-          }),
+          ...games.map((game) => buildGameCard(game, compact: true)),
         ],
       ),
     );
   }
 
+  Widget buildActiveGames(double width) {
+    final myTurnGames = gamesWhereMyTurn;
+    final opponentTurnGames = gamesWhereOpponentTurn;
+
+    if (myTurnGames.isEmpty && opponentTurnGames.isEmpty) {
+      return Container(
+        width: width,
+        padding: const EdgeInsets.all(18),
+        decoration: BoxDecoration(
+          color: const Color(0xFF1B242E),
+          borderRadius: BorderRadius.circular(12),
+          border: Border.all(color: const Color(0xFF344650)),
+        ),
+        child: const Text(
+          'Активных партий пока нет.',
+          textAlign: TextAlign.center,
+          style: TextStyle(color: Colors.white70),
+        ),
+      );
+    }
+
+    // Фиксируем ту же ширину, что у остальных блоков лобби.
+    // Без SizedBox Column растягивался до ширины внешнего ConstrainedBox.
+    return SizedBox(
+      width: width,
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          buildActiveGamesSection('ВАШ ХОД', myTurnGames),
+          if (myTurnGames.isNotEmpty && opponentTurnGames.isNotEmpty)
+            const SizedBox(height: 10),
+          buildActiveGamesSection('ХОД ПРОТИВНИКА', opponentTurnGames),
+        ],
+      ),
+    );
+  }
+
+  Widget buildHistoryPage(double width) {
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        Row(
+          children: [
+            const Expanded(
+              child: Text(
+                'ИСТОРИЯ ИГР',
+                style: TextStyle(
+                  fontSize: 18,
+                  fontWeight: FontWeight.bold,
+                  letterSpacing: 1.2,
+                ),
+              ),
+            ),
+            IconButton(
+              tooltip: 'Обновить',
+              onPressed: requestMyGames,
+              icon: const Icon(Icons.refresh),
+            ),
+          ],
+        ),
+        const SizedBox(height: 8),
+        Row(
+          children: [
+            Expanded(
+              child: SizedBox(
+                height: 64,
+                child: OutlinedButton.icon(
+                  onPressed: () => setState(() => gamesTableTab = 'my'),
+                  icon: const Icon(Icons.person, size: 23),
+                  label: const Text('Мои'),
+                  style: OutlinedButton.styleFrom(
+                    minimumSize: const Size.fromHeight(64),
+                    backgroundColor: gamesTableTab == 'my'
+                        ? const Color(0xFF285D52)
+                        : Colors.transparent,
+                    foregroundColor: Colors.white,
+                    side: const BorderSide(color: Color(0xFF55C6A9)),
+                    padding: const EdgeInsets.symmetric(vertical: 12),
+                  ),
+                ),
+              ),
+            ),
+            const SizedBox(width: 8),
+            Expanded(
+              child: SizedBox(
+                height: 64,
+                child: OutlinedButton.icon(
+                  onPressed: () {
+                    setState(() => gamesTableTab = 'all');
+                    if (allGames.isEmpty) requestMyGames();
+                  },
+                  icon: const Icon(Icons.groups, size: 23),
+                  label: const Text('Все'),
+                  style: OutlinedButton.styleFrom(
+                    minimumSize: const Size.fromHeight(64),
+                    backgroundColor: gamesTableTab == 'all'
+                        ? const Color(0xFF285D52)
+                        : Colors.transparent,
+                    foregroundColor: Colors.white,
+                    side: const BorderSide(color: Color(0xFF55C6A9)),
+                    padding: const EdgeInsets.symmetric(vertical: 12),
+                  ),
+                ),
+              ),
+            ),
+          ],
+        ),
+        const SizedBox(height: 10),
+        buildGamesTable(width),
+      ],
+    );
+  }
+
+  Future<void> showNextRematchDialog() async {
+    if (!mounted || rematchDialogOpen || pendingRematchOffers.isEmpty) return;
+
+    final offer = pendingRematchOffers.removeAt(0);
+    await showRematchDialog(offer);
+
+    if (mounted && pendingRematchOffers.isNotEmpty) {
+      showNextRematchDialog();
+    }
+  }
+
+  Future<void> showRematchDialog(Map<String, dynamic> invitationData) async {
+    if (!mounted || rematchDialogOpen) return;
+
+    final offerId = invitationData['offerId']?.toString();
+    rematchDialogOpen = true;
+
+    try {
+      final opponentUserId = invitationData['opponentUserId']?.toString();
+      final mode = invitationData['mode']?.toString();
+      final duration = (invitationData['duration'] as num?)?.toInt();
+
+      if (opponentUserId == null ||
+          opponentUserId.isEmpty ||
+          (mode != 'blitz' && mode != 'correspondence') ||
+          duration == null) {
+        return;
+      }
+
+      final accepted = await showDialog<bool>(
+        context: context,
+        barrierDismissible: false,
+        builder: (dialogContext) => AlertDialog(
+          backgroundColor: const Color(0xFF1B242E),
+          title: const Text('Реванш?'),
+          actions: [
+            TextButton(
+              onPressed: () => Navigator.pop(dialogContext, false),
+              child: const Text('Нет'),
+            ),
+            ElevatedButton(
+              style: ElevatedButton.styleFrom(
+                backgroundColor: const Color(0xFF285D52),
+                foregroundColor: Colors.white,
+              ),
+              onPressed: () => Navigator.pop(dialogContext, true),
+              child: const Text('Да'),
+            ),
+          ],
+        ),
+      );
+
+      if (!mounted || accepted != true) return;
+      if (!await ensureGameCreationAllowed()) return;
+
+      sendMessage({
+        'type': 'create_invitation',
+        'userId': opponentUserId,
+        'mode': mode,
+        'duration': duration,
+        'adRewarded': activeGameCount >= 3,
+      });
+    } finally {
+      if (offerId != null && offerId.isNotEmpty) {
+        sendMessage({
+          'type': 'dismiss_rematch_offer',
+          'offerId': offerId,
+        });
+      }
+      rematchDialogOpen = false;
+    }
+  }
+
   Future<void> confirmResign() async {
     final gameId = currentGameId;
-    if (gameId == null || !gameIsActive || gameCompleted) return;
+    if (gameId == null || gameCompleted) return;
 
     final confirmed = await showDialog<bool>(
       context: context,
@@ -3436,8 +5808,9 @@ void showInvitationDialog() {
         backgroundColor: const Color(0xFF1B242E),
         title: const Text('Сдаться?'),
         content: const Text(
-          'Партия будет завершена, а победа присуждена сопернику. '
-          'Изменение рейтинга будет рассчитано автоматически.',
+          'Если каждый игрок ещё не сделал по два хода, партия будет удалена '
+          'без записи в историю. После этого порога результат сохранится, '
+          'а победа будет присуждена сопернику.',
         ),
         actions: [
           TextButton(
@@ -3502,7 +5875,7 @@ void showInvitationDialog() {
             Text(
               winner == null
                   ? 'Ничья'
-                  : 'Победили: ${getPlayerName(winner)}',
+                  : 'Победитель: ${winner == 'white' ? currentGameWhiteNickname ?? 'Белые' : currentGameBlackNickname ?? 'Чёрные'}',
               style: const TextStyle(
                 fontWeight: FontWeight.bold,
                 fontSize: 16,
@@ -3519,13 +5892,37 @@ void showInvitationDialog() {
     }
 
     if (!gameIsActive) {
-      if (errorMessage.isEmpty) return const SizedBox.shrink();
-      return Padding(
-        padding: const EdgeInsets.only(top: 8),
-        child: Text(
-          errorMessage,
-          textAlign: TextAlign.center,
-          style: const TextStyle(color: Colors.orangeAccent, fontSize: 12),
+      return SizedBox(
+        width: width,
+        child: Column(
+          children: [
+            const Text(
+              'Игровые часы начнут отсчёт после первого хода каждого игрока.',
+              textAlign: TextAlign.center,
+              style: TextStyle(color: Colors.white60, fontSize: 12),
+            ),
+            const SizedBox(height: 8),
+            SizedBox(
+              width: double.infinity,
+              child: OutlinedButton.icon(
+                onPressed: confirmResign,
+                icon: const Icon(Icons.flag_outlined),
+                label: const Text('Сдаться'),
+                style: OutlinedButton.styleFrom(
+                  foregroundColor: Colors.redAccent,
+                  side: const BorderSide(color: Colors.redAccent),
+                ),
+              ),
+            ),
+            if (errorMessage.isNotEmpty) ...[
+              const SizedBox(height: 8),
+              Text(
+                errorMessage,
+                textAlign: TextAlign.center,
+                style: const TextStyle(color: Colors.orangeAccent, fontSize: 12),
+              ),
+            ],
+          ],
         ),
       );
     }
@@ -3568,36 +5965,48 @@ void showInvitationDialog() {
                 ),
               ],
             ),
-          ] else if (myDrawOffer) ...[
-            const Text(
-              'Предложение ничьей отправлено',
-              style: TextStyle(color: Colors.white70, fontSize: 12),
-            ),
-            const SizedBox(height: 6),
-            OutlinedButton.icon(
-              onPressed: () => sendDrawAction('withdraw_draw_offer'),
-              icon: const Icon(Icons.undo),
-              label: const Text('Отозвать предложение'),
-            ),
-          ] else
-            OutlinedButton.icon(
-              onPressed: () => sendDrawAction('offer_draw'),
-              icon: const Icon(Icons.handshake_outlined),
-              label: const Text('Предложить ничью'),
-            ),
-          const SizedBox(height: 8),
-          SizedBox(
-            width: double.infinity,
-            child: OutlinedButton.icon(
-              onPressed: confirmResign,
-              icon: const Icon(Icons.flag_outlined),
-              label: const Text('Сдаться'),
-              style: OutlinedButton.styleFrom(
-                foregroundColor: Colors.redAccent,
-                side: const BorderSide(color: Colors.redAccent),
+          ] else ...[
+            if (myDrawOffer) ...[
+              const Text(
+                'Предложение ничьей отправлено',
+                style: TextStyle(color: Colors.white70, fontSize: 12),
               ),
+              const SizedBox(height: 6),
+            ],
+            Row(
+              children: [
+                Expanded(
+                  child: OutlinedButton.icon(
+                    onPressed: () => sendDrawAction(
+                      myDrawOffer ? 'withdraw_draw_offer' : 'offer_draw',
+                    ),
+                    icon: Icon(
+                      myDrawOffer
+                          ? Icons.undo
+                          : Icons.handshake_outlined,
+                      size: 18,
+                    ),
+                    label: Text(
+                      myDrawOffer ? 'Отозвать ничью' : 'Предложить ничью',
+                      textAlign: TextAlign.center,
+                    ),
+                  ),
+                ),
+                const SizedBox(width: 8),
+                Expanded(
+                  child: OutlinedButton.icon(
+                    onPressed: confirmResign,
+                    icon: const Icon(Icons.flag_outlined, size: 18),
+                    label: const Text('Сдаться'),
+                    style: OutlinedButton.styleFrom(
+                      foregroundColor: Colors.redAccent,
+                      side: const BorderSide(color: Colors.redAccent),
+                    ),
+                  ),
+                ),
+              ],
             ),
-          ),
+          ],
           if (errorMessage.isNotEmpty) ...[
             const SizedBox(height: 8),
             Text(
@@ -3614,7 +6023,7 @@ void showInvitationDialog() {
     );
   }
 
-  Widget buildGameScreen(double boardSize) {
+  Widget buildGameScreen(double boardSize, double availableHeight) {
     final isMyTurnNow =
         !gameCompleted &&
         shownWinner == null &&
@@ -3631,10 +6040,21 @@ void showInvitationDialog() {
             'Соперник'
         : 'Соперник';
 
-    final capturedPanelWidth =
-        (boardSize * 0.10).clamp(38.0, 48.0).toDouble();
-    final boardDisplaySize =
-        boardSize - capturedPanelWidth * 2 - 4;
+    // На широком экране браузера доска и её верхние элементы находятся слева,
+    // а история, результат и управление — справа.
+    final isWideWebLayout = kIsWeb && MediaQuery.sizeOf(context).width >= 900;
+    final widthBasedContentWidth =
+        isWideWebLayout ? (boardSize - 24) / 2 : boardSize;
+    // В веб-режиме резервируем место над и под доской:
+    // верхняя панель, часы, панели сбитых фигур и нижние часы.
+    final heightBasedContentWidth =
+        (availableHeight - 254).clamp(0.0, double.infinity).toDouble();
+    final contentWidth = isWideWebLayout &&
+            heightBasedContentWidth < widthBasedContentWidth
+        ? heightBasedContentWidth
+        : widthBasedContentWidth;
+    final boardDisplaySize = contentWidth;
+    final capturedPanelHeight = 51.0;
     final ownCaptureColor = playerColor ?? 'white';
     final opponentCaptureColor =
         ownCaptureColor == 'white' ? 'black' : 'white';
@@ -3642,157 +6062,382 @@ void showInvitationDialog() {
   	  final topPlayerName = opponentName;
 	final bottomPlayerName = 'Вы';
 
-    return Column(
+
+    if (isWideWebLayout) {
+      return Row(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Expanded(
+            child: ConstrainedBox(
+              constraints: BoxConstraints(minHeight: availableHeight),
+              child: Column(
+      mainAxisAlignment: MainAxisAlignment.start,
+      crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
         SizedBox(
-          width: boardSize,
+          width: contentWidth,
           child: Row(
             children: [
               Expanded(
-                child: ElevatedButton.icon(
-                  onPressed: () {
-                    setState(() {
-                      currentGameId = null;
-                      isReviewing = false;
-                      selectedRow = null;
-                      selectedCol = null;
-                      highlightedSquares.clear();
-                      errorMessage = '';
-                    });
-                    requestMyGames();
-                  },
-                  icon: const Icon(Icons.arrow_back),
-                  label: const Text('К списку партий'),
-                  style: ElevatedButton.styleFrom(
-                    backgroundColor: const Color(0xFF285D52),
-                    foregroundColor: Colors.white,
-                    padding: const EdgeInsets.symmetric(vertical: 12),
+                child: SizedBox(
+                  height: 48,
+                  child: IconButton(
+                    tooltip: 'Назад к списку партий',
+                    onPressed: () {
+                      final leavingGameId = currentGameId;
+                      final shouldShowInterstitial = gameCompleted;
+
+                      setState(() {
+                        currentGameId = null;
+                        isReviewing = false;
+                        selectedRow = null;
+                        selectedCol = null;
+                        highlightedSquares.clear();
+                        currentGameReadOnly = false;
+                        errorMessage = '';
+                      });
+                      requestMyGames();
+
+                      // Show only after the player leaves a completed game,
+                      // so the ad never covers the final board/result.
+                      if (shouldShowInterstitial && leavingGameId != null) {
+                        showAfterGameInterstitial(leavingGameId);
+                      }
+                    },
+                    icon: const Icon(Icons.arrow_back, size: 28),
+                    style: IconButton.styleFrom(
+                      backgroundColor: const Color(0xFF285D52),
+                      foregroundColor: Colors.white,
+                      padding: const EdgeInsets.symmetric(vertical: 12),
+                    ),
                   ),
                 ),
               ),
               const SizedBox(width: 8),
-              IconButton(
-                tooltip: 'Обновить список партий',
-                onPressed: requestMyGames,
-                icon: const Icon(Icons.refresh),
+              Expanded(
+                child: SizedBox(
+                  height: 48,
+                  child: OutlinedButton.icon(
+                    onPressed: currentGameChatAllowed ? openGameChat : null,
+                    icon: const Icon(Icons.chat_bubble_outline),
+                    label: const Text('Чат'),
+                  ),
+                ),
+              ),
+              const SizedBox(width: 8),
+              Expanded(
+                child: SizedBox(
+                  height: 48,
+                  child: IconButton(
+                    tooltip: 'Обновить список партий',
+                    onPressed: requestMyGames,
+                    icon: const Icon(Icons.refresh),
+                    style: IconButton.styleFrom(
+                      backgroundColor: const Color(0xFF285D52),
+                      foregroundColor: Colors.white,
+                      padding: const EdgeInsets.symmetric(vertical: 12),
+                    ),
+                  ),
+                ),
               ),
             ],
           ),
         ),
-        if (canCancelCurrentDraftGame) ...[
-          const SizedBox(height: 10),
-          SizedBox(
-            width: boardSize,
-            child: OutlinedButton.icon(
-              onPressed: confirmCancelCurrentGame,
-              icon: const Icon(Icons.delete_outline),
-              label: const Text('Отменить черновую партию'),
-              style: OutlinedButton.styleFrom(
-                foregroundColor: Colors.redAccent,
-                side: const BorderSide(color: Colors.redAccent),
-                padding: const EdgeInsets.symmetric(vertical: 11),
-              ),
-            ),
-          ),
-        ],
-        const SizedBox(height: 16),
-
+        const SizedBox(height: 10),
         // Сверху всегда противник; часы соответствуют его цвету.
         SizedBox(
-          width: boardSize,
+          width: contentWidth,
           child: buildPlayer(
             topPlayerName,
             playerColor == 'white' ? 'black' : 'white',
           ),
         ),
-        const SizedBox(height: 8),
+        const SizedBox(height: 0),
 
-        // Слева показываем взятия текущего игрока, справа — соперника.
-        // Для чёрных сторонки меняются местами вместе с ориентацией доски.
-        Row(
-          mainAxisAlignment: MainAxisAlignment.center,
-          crossAxisAlignment: CrossAxisAlignment.center,
-          children: [
-            buildCapturedPiecesPanel(
-              capturerColor: ownCaptureColor,
-              width: capturedPanelWidth,
-              height: boardDisplaySize,
+        // Сбитые вами фигуры располагаются горизонтально над доской.
+        buildCapturedPiecesPanel(
+          capturerColor: ownCaptureColor,
+          width: boardDisplaySize,
+          height: capturedPanelHeight,
+        ),
+        const SizedBox(height: 3),
+        Container(
+          width: boardDisplaySize,
+          height: boardDisplaySize,
+          padding: const EdgeInsets.all(4),
+          decoration: BoxDecoration(
+            border: Border.all(
+              color: isMyTurnNow
+                  ? const Color(0xFF35D07F)
+                  : const Color(0xFF080D12),
+              width: 5,
             ),
-            const SizedBox(width: 2),
-            Container(
-              width: boardDisplaySize,
-              height: boardDisplaySize,
-              padding: const EdgeInsets.all(4),
-              decoration: BoxDecoration(
-                border: Border.all(
-                  color: isMyTurnNow
-                      ? const Color(0xFF35D07F)
-                      : const Color(0xFF080D12),
-                  width: 5,
-                ),
-                borderRadius: BorderRadius.circular(8),
-                boxShadow: isMyTurnNow
-                    ? [
-                        BoxShadow(
-                          color: const Color(0xFF35D07F)
-                              .withValues(alpha: 0.22),
-                          blurRadius: 9,
-                          spreadRadius: 1,
-                        ),
-                      ]
-                    : const [],
+            borderRadius: BorderRadius.circular(8),
+            boxShadow: isMyTurnNow
+                ? [
+                    BoxShadow(
+                      color: const Color(0xFF35D07F).withValues(alpha: 0.22),
+                      blurRadius: 9,
+                      spreadRadius: 1,
+                    ),
+                  ]
+                : const [],
+          ),
+          child: Stack(
+            alignment: Alignment.center,
+            children: [
+              RepaintBoundary(
+                child: buildBoard(boardDisplaySize - 18),
               ),
-              child: Stack(
-                alignment: Alignment.center,
-                children: [
-                  buildBoard(boardDisplaySize - 8),
-                  if (isReviewing)
-                    IgnorePointer(
-                      child: SizedBox(
-                        width: (boardDisplaySize - 8) / 4,
-                        height: (boardDisplaySize - 8) / 4,
-                        child: Center(
-                          child: Text(
-                            'R',
-                            style: TextStyle(
-                              color: Colors.red,
-                              fontSize: (boardDisplaySize - 8) / 8,
-                              fontWeight: FontWeight.w900,
-                            ),
-                          ),
+              if (isReviewing && !gameCompleted)
+                IgnorePointer(
+                  child: SizedBox(
+                    width: (boardDisplaySize - 18) / 4,
+                    height: (boardDisplaySize - 18) / 4,
+                    child: Center(
+                      child: Text(
+                        'R',
+                        style: TextStyle(
+                          color: Colors.red,
+                          fontSize: (boardDisplaySize - 18) / 8,
+                          fontWeight: FontWeight.w900,
                         ),
                       ),
                     ),
-                ],
-              ),
-            ),
-            const SizedBox(width: 2),
-            buildCapturedPiecesPanel(
-              capturerColor: opponentCaptureColor,
-              width: capturedPanelWidth,
-              height: boardDisplaySize,
-            ),
-          ],
+                  ),
+                ),
+            ],
+          ),
         ),
-        const SizedBox(height: 8),
+        const SizedBox(height: 3),
+        // Сбитые соперником фигуры располагаются горизонтально под доской.
+        buildCapturedPiecesPanel(
+          capturerColor: opponentCaptureColor,
+          width: boardDisplaySize,
+          height: capturedPanelHeight,
+        ),
+        const SizedBox(height: 0),
 
-        // Снизу всегда текущий пользователь; часы его цвета.
+        // Плашка текущего игрока сразу под нижней панелью сбитых фигур.
         SizedBox(
-          width: boardSize,
+          width: contentWidth,
           child: buildPlayer(
             bottomPlayerName,
             playerColor ?? 'white',
           ),
         ),
-        const SizedBox(height: 18),
-        buildHistoryPanel(boardSize),
+
+
+      ],
+              ),
+            ),
+          ),          const SizedBox(width: 24),
+          Expanded(
+            child: Column(
+                mainAxisSize: MainAxisSize.min,
+                mainAxisAlignment: MainAxisAlignment.start,
+                crossAxisAlignment: CrossAxisAlignment.stretch,
+                children: [
+        buildHistoryPanel(contentWidth),
         const SizedBox(height: 14),
-        buildGameActions(boardSize),
+        buildGameActions(contentWidth),
         if (gamesWhereMyTurn.isNotEmpty) ...[
-         const SizedBox(height: 14),
-          buildMyGamesList(
-            width: boardSize,
-            onlyMyTurn: true,
+          const SizedBox(height: 14),
+          SizedBox(
+            width: contentWidth,
+            child: buildActiveGamesSection(
+              'ВАШ ХОД В ДРУГИХ ПАРТИЯХ',
+              gamesWhereMyTurn,
+            ),
+          ),
+        ],
+        const SizedBox(height: 14),
+        Text(
+          'Клиент: ${formatVersion(appVersion)}  ·  Сервер: ${serverVersion == null ? 'не определён' : formatVersion(serverVersion!)}',
+          textAlign: TextAlign.center,
+          style: const TextStyle(
+            color: Color(0xFF91A0B2),
+            fontSize: 11,
+            fontWeight: FontWeight.w600,
+          ),
+        ),
+                ],
+              ),
+            ),
+
+        ],
+      );
+    }
+
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        SizedBox(
+          width: contentWidth,
+          child: Row(
+            children: [
+              Expanded(
+                child: SizedBox(
+                  height: 48,
+                  child: IconButton(
+                    tooltip: 'Назад к списку партий',
+                    onPressed: () {
+                      final leavingGameId = currentGameId;
+                      final shouldShowInterstitial = gameCompleted;
+
+                      setState(() {
+                        currentGameId = null;
+                        isReviewing = false;
+                        selectedRow = null;
+                        selectedCol = null;
+                        highlightedSquares.clear();
+                        currentGameReadOnly = false;
+                        errorMessage = '';
+                      });
+                      requestMyGames();
+
+                      // Show only after the player leaves a completed game,
+                      // so the ad never covers the final board/result.
+                      if (shouldShowInterstitial && leavingGameId != null) {
+                        showAfterGameInterstitial(leavingGameId);
+                      }
+                    },
+                    icon: const Icon(Icons.arrow_back, size: 28),
+                    style: IconButton.styleFrom(
+                      backgroundColor: const Color(0xFF285D52),
+                      foregroundColor: Colors.white,
+                      padding: const EdgeInsets.symmetric(vertical: 12),
+                    ),
+                  ),
+                ),
+              ),
+              const SizedBox(width: 8),
+              Expanded(
+                child: SizedBox(
+                  height: 48,
+                  child: OutlinedButton.icon(
+                    onPressed: currentGameChatAllowed ? openGameChat : null,
+                    icon: const Icon(Icons.chat_bubble_outline),
+                    label: const Text('Чат'),
+                  ),
+                ),
+              ),
+              const SizedBox(width: 8),
+              Expanded(
+                child: SizedBox(
+                  height: 48,
+                  child: IconButton(
+                    tooltip: 'Обновить список партий',
+                    onPressed: requestMyGames,
+                    icon: const Icon(Icons.refresh),
+                    style: IconButton.styleFrom(
+                      backgroundColor: const Color(0xFF285D52),
+                      foregroundColor: Colors.white,
+                      padding: const EdgeInsets.symmetric(vertical: 12),
+                    ),
+                  ),
+                ),
+              ),
+            ],
+          ),
+        ),
+        const SizedBox(height: 10),
+        // Сверху всегда противник; часы соответствуют его цвету.
+        SizedBox(
+          width: contentWidth,
+          child: buildPlayer(
+            topPlayerName,
+            playerColor == 'white' ? 'black' : 'white',
+          ),
+        ),
+        const SizedBox(height: 0),
+
+        // Сбитые вами фигуры располагаются горизонтально над доской.
+        buildCapturedPiecesPanel(
+          capturerColor: ownCaptureColor,
+          width: boardDisplaySize,
+          height: capturedPanelHeight,
+        ),
+        const SizedBox(height: 3),
+        Container(
+          width: boardDisplaySize,
+          height: boardDisplaySize,
+          padding: const EdgeInsets.all(4),
+          decoration: BoxDecoration(
+            border: Border.all(
+              color: isMyTurnNow
+                  ? const Color(0xFF35D07F)
+                  : const Color(0xFF080D12),
+              width: 5,
+            ),
+            borderRadius: BorderRadius.circular(8),
+            boxShadow: isMyTurnNow
+                ? [
+                    BoxShadow(
+                      color: const Color(0xFF35D07F).withValues(alpha: 0.22),
+                      blurRadius: 9,
+                      spreadRadius: 1,
+                    ),
+                  ]
+                : const [],
+          ),
+          child: Stack(
+            alignment: Alignment.center,
+            children: [
+              RepaintBoundary(
+                child: buildBoard(boardDisplaySize - 18),
+              ),
+              if (isReviewing && !gameCompleted)
+                IgnorePointer(
+                  child: SizedBox(
+                    width: (boardDisplaySize - 18) / 4,
+                    height: (boardDisplaySize - 18) / 4,
+                    child: Center(
+                      child: Text(
+                        'R',
+                        style: TextStyle(
+                          color: Colors.red,
+                          fontSize: (boardDisplaySize - 18) / 8,
+                          fontWeight: FontWeight.w900,
+                        ),
+                      ),
+                    ),
+                  ),
+                ),
+            ],
+          ),
+        ),
+        const SizedBox(height: 3),
+        // Сбитые соперником фигуры располагаются горизонтально под доской.
+        buildCapturedPiecesPanel(
+          capturerColor: opponentCaptureColor,
+          width: boardDisplaySize,
+          height: capturedPanelHeight,
+        ),
+        const SizedBox(height: 0),
+
+        // Плашка текущего игрока сразу под нижней панелью сбитых фигур.
+        SizedBox(
+          width: contentWidth,
+          child: buildPlayer(
+            bottomPlayerName,
+            playerColor ?? 'white',
+          ),
+        ),
+        const SizedBox(height: 12),
+
+
+        buildHistoryPanel(contentWidth),
+        const SizedBox(height: 14),
+        buildGameActions(contentWidth),
+        if (gamesWhereMyTurn.isNotEmpty) ...[
+          const SizedBox(height: 14),
+          SizedBox(
+            width: contentWidth,
+            child: buildActiveGamesSection(
+              'ВАШ ХОД В ДРУГИХ ПАРТИЯХ',
+              gamesWhereMyTurn,
+            ),
           ),
         ],
       ],
@@ -3800,27 +6445,133 @@ void showInvitationDialog() {
   }
 
   Widget buildLobby(double boardSize) {
+    final actionButtonGap = 10.0;
+    final actionButtonWidth = (boardSize - actionButtonGap * 2) / 3;
+    const actionButtonHeight = 118.0;
+
+    Widget lobbyActionButton({
+      required VoidCallback onPressed,
+      required IconData icon,
+      required String label,
+      required bool outlined,
+    }) {
+      final shape = RoundedRectangleBorder(
+        borderRadius: BorderRadius.circular(12),
+      );
+      final child = SizedBox(
+        width: actionButtonWidth,
+        height: actionButtonHeight,
+        child: Column(
+          mainAxisAlignment: MainAxisAlignment.center,
+          children: [
+            Icon(icon, size: 34),
+            const SizedBox(height: 7),
+            Padding(
+              padding: const EdgeInsets.symmetric(horizontal: 3),
+              child: Text(
+                label,
+                textAlign: TextAlign.center,
+                maxLines: 2,
+                overflow: TextOverflow.ellipsis,
+                style: const TextStyle(
+                  fontSize: 12,
+                  height: 1.1,
+                  fontWeight: FontWeight.w600,
+                ),
+              ),
+            ),
+          ],
+        ),
+      );
+
+      if (outlined) {
+        return OutlinedButton(
+          onPressed: onPressed,
+          style: OutlinedButton.styleFrom(
+            foregroundColor: Colors.white,
+            side: const BorderSide(color: Color(0xFF55C6A9), width: 1.5),
+            backgroundColor: const Color(0xFF10151D),
+            shape: shape,
+            padding: EdgeInsets.zero,
+            fixedSize: Size(actionButtonWidth, actionButtonHeight),
+            minimumSize: Size(actionButtonWidth, actionButtonHeight),
+            maximumSize: Size(actionButtonWidth, actionButtonHeight),
+            tapTargetSize: MaterialTapTargetSize.shrinkWrap,
+          ),
+          child: child,
+        );
+      }
+
+      return ElevatedButton(
+        onPressed: onPressed,
+        style: ElevatedButton.styleFrom(
+          backgroundColor: const Color(0xFF285D52),
+          foregroundColor: Colors.white,
+          shape: shape,
+          elevation: 0,
+          padding: EdgeInsets.zero,
+          fixedSize: Size(actionButtonWidth, actionButtonHeight),
+          minimumSize: Size(actionButtonWidth, actionButtonHeight),
+          maximumSize: Size(actionButtonWidth, actionButtonHeight),
+          tapTargetSize: MaterialTapTargetSize.shrinkWrap,
+        ),
+        child: child,
+      );
+    }
+
     return Column(
       children: [
         SizedBox(
           width: boardSize,
-          child: ElevatedButton.icon(
-            onPressed: openLeaderboard,
-            icon: const Icon(Icons.emoji_events),
-            label: const Text('Рейтинг игроков'),
-            style: ElevatedButton.styleFrom(
-              backgroundColor: const Color(0xFF285D52),
-              foregroundColor: Colors.white,
-              padding: const EdgeInsets.symmetric(vertical: 14),
-            ),
+          child: Row(
+            children: [
+              lobbyActionButton(
+                onPressed: openLeaderboard,
+                icon: Icons.emoji_events,
+                label: 'Рейтинг',
+                outlined: false,
+              ),
+              SizedBox(width: actionButtonGap),
+              lobbyActionButton(
+                onPressed: openGlobalChat,
+                icon: Icons.chat_bubble_outline,
+                label: 'Общий чат',
+                outlined: true,
+              ),
+              SizedBox(width: actionButtonGap),
+              lobbyActionButton(
+                onPressed: openHistory,
+                icon: Icons.history,
+                label: 'История игр',
+                outlined: false,
+              ),
+            ],
           ),
         ),
+        // Рекламный баннер размещается только в лобби:
+        // во время партии, в истории и на экранах входа рекламы нет.
+        if (adService.isEnabled) ...[
+          const SizedBox(height: 12),
+          SizedBox(
+            width: boardSize,
+            child: adService.buildBanner(
+              placement: AdPlacement.lobbyBanner,
+            ),
+          ),
+        ],
+        const SizedBox(height: 12),
+        buildActiveGames(boardSize),
         const SizedBox(height: 12),
         buildRequestsSection(boardSize),
         const SizedBox(height: 12),
-        buildMyGamesList(
-          width: boardSize,
-          onlyMyTurn: false,
+        Text(
+          'Клиент: ${formatVersion(appVersion)}  ·  Сервер: ${serverVersion == null ? 'не определён' : formatVersion(serverVersion!)}',
+          textAlign: TextAlign.center,
+          style: const TextStyle(
+            color: Color(0xFF91A0B2),
+            fontSize: 11,
+            fontWeight: FontWeight.w600,
+          ),
         ),
         if (errorMessage.isNotEmpty) ...[
           const SizedBox(height: 12),
@@ -3837,24 +6588,71 @@ void showInvitationDialog() {
     );
   }
 
+  Future<void> disposeAdsSafely() async {
+    try {
+      await adService.dispose();
+    } catch (_) {
+      // Освобождение рекламного SDK не должно ломать закрытие экрана.
+    }
+  }
+
   @override
   void dispose() {
     isDisposing = true;
     onlinePlayersRefreshTimer?.cancel();
     clockRefreshTimer?.cancel();
+    activeGamesClockTimer?.cancel();
+    countdownUiTimer?.cancel();
     reconnectTimer?.cancel();
+    requestUiTick.dispose();
     clockUiTick.dispose();
+    for (final revision in boardCellRevisions) {
+      revision.dispose();
+    }
     moveHintController.dispose();
     loginController.dispose();
     passwordController.dispose();
     leaderboardSearchController.dispose();
+    gameChatController.dispose();
+    gameChatScrollController.dispose();
+    globalChatController.dispose();
+    globalChatScrollController.dispose();
+    unawaited(disposeAdsSafely());
     subscription?.cancel();
     channel?.sink.close();
     super.dispose();
   }
 
+  void syncMoveHintAnimation() {
+    final needsAnimation = currentGameId != null &&
+        !isReviewing &&
+        (highlightedSquares.isNotEmpty || plannedPremove != null);
+    if (needsAnimation && !moveHintController.isAnimating) {
+      moveHintController.repeat(reverse: true);
+    } else if (!needsAnimation && moveHintController.isAnimating) {
+      moveHintController.stop();
+    }
+  }
+
   @override
   Widget build(BuildContext context) {
+    syncMoveHintAnimation();
+    final isCompactWidth = MediaQuery.sizeOf(context).width < 420;
+    final isLobbyVisible = isAuthenticated &&
+        !showLeaderboardPage &&
+        !showHistoryPage &&
+        currentGameId == null;
+    final isGameplayVisible = isAuthenticated &&
+        currentGameId != null &&
+        gameIsActive &&
+        !gameCompleted &&
+        !showLeaderboardPage &&
+        !showHistoryPage;
+    syncPlatformVisibility(
+      showLobbyBanner: isLobbyVisible,
+      gameplayActive: isGameplayVisible,
+    );
+
     if (!isAuthenticated) {
       return buildAuthScreen();
     }
@@ -3869,19 +6667,26 @@ void showInvitationDialog() {
               color: Color(0xFF55C6A9),
             ),
             SizedBox(width: 10),
-            Text(
-              'ШАХМАТЫ ВТЕМНУЮ',
-              style: TextStyle(
-                fontSize: 16,
-                fontWeight: FontWeight.bold,
-                letterSpacing: 1.2,
+            Flexible(
+              child: Text(
+                'ШАХМАТЫ ВТЕМНУЮ',
+                maxLines: 1,
+                overflow: TextOverflow.ellipsis,
+                style: TextStyle(
+                  fontSize: 16,
+                  fontWeight: FontWeight.bold,
+                  letterSpacing: 1.2,
+                ),
               ),
             ),
           ],
         ),
-        leading: showLeaderboardPage ? IconButton(
+        leading: (showLeaderboardPage || showHistoryPage) ? IconButton(
           tooltip: 'Назад',
-          onPressed: () => setState(() => showLeaderboardPage = false),
+          onPressed: () => setState(() {
+            showLeaderboardPage = false;
+            showHistoryPage = false;
+          }),
           icon: const Icon(Icons.arrow_back),
         ) : null,
         actions: [
@@ -3890,7 +6695,9 @@ void showInvitationDialog() {
               padding: const EdgeInsets.only(right: 2),
               child: Center(
                 child: ConstrainedBox(
-                  constraints: const BoxConstraints(maxWidth: 130),
+                  constraints: BoxConstraints(
+                    maxWidth: isCompactWidth ? 52 : 130,
+                   ),
                   child: Text(
                     currentUserNickname!,
                     maxLines: 1,
@@ -3906,10 +6713,11 @@ void showInvitationDialog() {
           IconButton(
             tooltip: 'Мой профиль',
             onPressed: openMyProfile,
-            icon: const Icon(
-              Icons.account_circle,
-              color: Color(0xFF55C6A9),
-              size: 28,
+            icon: buildAvatar(
+              currentUserAvatar,
+              radius: 16,
+              backgroundColor: const Color(0xFF285D52),
+              iconColor: const Color(0xFF55C6A9),
             ),
           ),
           const SizedBox(width: 6),
@@ -3918,19 +6726,30 @@ void showInvitationDialog() {
       body: SafeArea(
         child: LayoutBuilder(
           builder: (context, constraints) {
-            final availableWidth = constraints.maxWidth - 24;
-            final boardSize = availableWidth.clamp(250.0, 620.0);
+            final isWideWebGame = kIsWeb &&
+                currentGameId != null &&
+                MediaQuery.sizeOf(context).width >= 900;
+            final availableWidth = (constraints.maxWidth - 24)
+                .clamp(0.0, isWideWebGame ? 1240.0 : 620.0)
+                .toDouble();
+            // Не задаём минимальные 250 px: на узких экранах это
+            // расширяло содержимое за пределы доступной ширины.
+            final boardSize = availableWidth;
 
             return SingleChildScrollView(
               padding: const EdgeInsets.all(12),
               child: Center(
                 child: ConstrainedBox(
-                  constraints: const BoxConstraints(maxWidth: 720),
+                  constraints: BoxConstraints(
+                    maxWidth: isWideWebGame ? 1280 : 720,
+                  ),
                   child: showLeaderboardPage
                       ? buildLeaderboard(boardSize)
-                      : currentGameId == null
-                          ? buildLobby(boardSize)
-                          : buildGameScreen(boardSize),
+                      : showHistoryPage
+                          ? buildHistoryPage(boardSize)
+                          : currentGameId == null
+                              ? buildLobby(boardSize)
+                              : buildGameScreen(boardSize, (constraints.maxHeight - 24).clamp(0.0, double.infinity)),
                 ),
               ),
             );

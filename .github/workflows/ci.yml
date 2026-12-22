@@ -5,6 +5,7 @@ on:
     branches:
       - main
       - feature/lobby-invitation-categories
+      - feature/in-game-chat
   pull_request:
     branches:
       - main
@@ -27,6 +28,8 @@ jobs:
         run: flutter pub get
       - name: Analyze
         run: flutter analyze
+      - name: Run Flutter widget tests
+        run: flutter test
 
   backend:
     name: TypeScript and server tests
@@ -47,12 +50,72 @@ jobs:
         run: npm ci
       - name: Type-check
         run: npx tsc --noEmit
+      - name: Test chess movement and game rules
+        run: |
+          npx tsx test-moves.ts
+          npx tsx test-pawns-king.ts
+          npx tsx test-game-rules.ts
+          npx tsx test-castling.ts
+          npx tsx test-promotion.ts
+      - name: Test fog of war and visibility blockers
+        run: |
+          npx tsx test-fog.ts
+          npx tsx test-fog-move.ts
+          npx tsx test-fog-pawn.ts
+          npx tsx test-all-visibility.ts
+          npx tsx test-blockers.ts
+      - name: Test move history and visibility
+        run: |
+          npx tsx test-history.ts
+          npx tsx test-history-visibility.ts
       - name: Test clock calculations and timeout handling
         run: npx tsx server/src/social/gameManager/test-gameClock.ts
-      - name: Test game manager
+      - name: Test game manager and clock activation thresholds
         run: npx tsx server/src/social/gameManager/test-gameManager.ts
+      - name: Test game connection lifecycle
+        run: npx tsx server/src/social/gameManager/test-gameConnections.ts
+      - name: Test game outcomes
+        run: npx tsx server/src/social/gameManager/test-gameOutcome.ts
+      - name: Test persistent rematch offers
+        run: npx tsx server/src/social/test-rematchOffers.ts
+      - name: Test premove legality
+        run: npx tsx server/src/social/gameManager/test-premove.ts
+      - name: Test private game chat storage
+        run: npx tsx server/src/social/test-gameChat.ts
+      - name: Test game participant access
+        run: npx tsx server/src/social/test-gameAccess.ts
+      - name: Test WebSocket access to completed games and private chat
+        run: npx tsx server/src/social/test-gameAccess-websocket.ts
+      - name: Test draw offer WebSocket flows
+        run: npx tsx server/src/social/test-drawOffers-websocket.ts
+      - name: Test duplicate and replayed WebSocket moves
+        run: npx tsx server/src/social/test-move-replay-websocket.ts
       - name: Test persistent game storage
         run: npx tsx server/src/social/gameManager/test-gameStorage.ts
+      - name: Test completed game archive
+        run: npx tsx server/src/social/test-completedGames.ts
+      - name: Test recovery after interrupted game finalization
+        shell: bash
+        run: |
+          test_dir="$(mktemp -d)"
+          trap 'rm -rf "$test_dir"' EXIT
+          npx tsx server/src/social/test-completedGameRecovery.ts write "$test_dir"
+          npx tsx server/src/social/test-completedGameRecovery.ts read "$test_dir"
+      - name: Test public request expiration
+        run: npx tsx server/src/social/test-publicRequests.ts
+      - name: Test leaderboard activity aggregation
+        run: npx tsx server/src/social/test-leaderboardActivity.ts
+      - name: Test atomic player rating updates
+        run: npx tsx server/src/social/test-statistics-atomic.ts
+      - name: Test player statistics restoration after restart
+        shell: bash
+        run: |
+          test_dir="$(mktemp -d)"
+          trap 'rm -rf "$test_dir"' EXIT
+          npx tsx server/src/social/test-statistics-restart.ts write "$test_dir"
+          npx tsx server/src/social/test-statistics-restart.ts read "$test_dir"
+      - name: Test invitation acceptance rollback
+        run: npx tsx server/src/social/test-invitations.ts
       - name: Test restoration after server restart
         shell: bash
         run: |
@@ -60,3 +123,9 @@ jobs:
           trap 'rm -rf "$test_dir"' EXIT
           npx tsx server/src/social/gameManager/test-gameStorage-restart.ts write "$test_dir"
           npx tsx server/src/social/gameManager/test-gameStorage-restart.ts read "$test_dir"
+      - name: Test reconnect after unexpected disconnect
+        run: npx tsx server/src/auth/test-auth-reconnect.ts
+      - name: Test concurrent authentication
+        run: npx tsx server/src/auth/test-concurrent-auth.ts
+      - name: Test heartbeat disconnects unresponsive clients
+        run: npx tsx server/src/test-heartbeat.ts

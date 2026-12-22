@@ -1,7 +1,8 @@
 
 import { readFile, mkdir } from "node:fs/promises";
-import { join } from "node:path";
 import type { Account } from "../auth/accounts";
+import { dataDirectory, getDataFilePath } from "../storage/dataDirectory";
+
 import {
   withFileLock,
   writeJsonAtomically
@@ -21,8 +22,7 @@ export interface Profile {
   nicknameHistory: NicknameChange[];
 }
 
-const dataDirectory = join(process.cwd(), "data");
-const profilesFile = join(dataDirectory, "profiles.json");
+const profilesFile = getDataFilePath("profiles.json");
 
 let mutationQueue: Promise<void> = Promise.resolve();
 
@@ -196,6 +196,29 @@ export async function changeNickname(
       return {
         success: true,
         message: "Никнейм успешно изменён.",
+        profile
+      };
+    })
+  );
+}
+
+
+export async function changeAvatar(
+  userId: string,
+  avatar: string | null
+): Promise<{ success: boolean; message: string; profile?: Profile }> {
+  return withMutationLock(() =>
+    withFileLock(profilesFile, async () => {
+      const profiles = await loadProfiles();
+      const profile = profiles.find(item => item.userId === userId);
+      if (!profile) {
+        return { success: false, message: "Профиль не найден." };
+      }
+      profile.avatar = avatar;
+      await saveProfiles(profiles);
+      return {
+        success: true,
+        message: "Аватар обновлён.",
         profile
       };
     })
