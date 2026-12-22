@@ -399,6 +399,8 @@ function isPosition(value: unknown): value is Position {
 
 async function sendOnlinePlayers(socket: WebSocket) {
   const users = Array.from(onlineUsers.entries());
+  if (users.length === 0) return;
+
   const statisticsByUserId = await getStatisticsForUsers(
     users.map(([userId]) => userId)
   );
@@ -483,15 +485,24 @@ async function broadcastOnlinePlayers() {
     ] as const)
   );
 
+  const missingRatingUserIds = users
+    .map(([userId]) => userId)
+    .filter(userId => !ratingsByUserId.has(userId));
+  const fallbackStatistics = missingRatingUserIds.length > 0
+    ? await getStatisticsForUsers(missingRatingUserIds)
+    : new Map();
+
   const onlinePlayers = users.map(([userId, user]) => {
     const ratings = ratingsByUserId.get(userId);
+    const statistics = fallbackStatistics.get(userId);
     return {
       userId,
       login: user.login,
       nickname: user.nickname,
       avatar: user.avatar,
-      blitzRating: ratings?.blitzRating ?? 1200,
-      correspondenceRating: ratings?.correspondenceRating ?? 1200
+      blitzRating: ratings?.blitzRating ?? statistics!.blitz.rating,
+      correspondenceRating:
+        ratings?.correspondenceRating ?? statistics!.correspondence.rating
     };
   });
 
