@@ -129,6 +129,21 @@ const avatarDirectory = join(dataDirectory, "avatars");
 
 const httpServer = createServer(async (request, response) => {
   const pathname = new URL(request.url ?? "/", "http://localhost").pathname;
+
+  // Публичная проверка доступности Node.js за обратным прокси.
+  if (request.method === "GET" && pathname === "/health") {
+    response.writeHead(200, {
+      "Content-Type": "application/json; charset=utf-8",
+      "Cache-Control": "no-store",
+      "X-Content-Type-Options": "nosniff"
+    });
+    response.end(JSON.stringify({
+      status: "ok",
+      uptimeSeconds: Math.floor(process.uptime())
+    }));
+    return;
+  }
+
   const match = pathname.match(/^\/avatars\/([A-Za-z0-9_-]+)\.(jpg|png|webp)$/);
 
   if (!match || request.method !== "GET") {
