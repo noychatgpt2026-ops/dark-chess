@@ -374,6 +374,15 @@ async function finalizeCompletedGame(
       `, изменение рейтинга ${whiteChange}/${blackChange}.`
     );
   }
+
+  // Сначала доставляем финальную позицию и обновлённый список партий,
+  // где результат уже доступен из архива, и только затем удаляем запись
+  // из хранилища активных партий и освобождаем игровые соединения.
+  sendGameState(gameId);
+  await broadcastOnlinePlayers();
+
+  await removeManagedGame(gameId);
+  removeGameConnections(gameId);
 }
 
 function isPosition(value: unknown): value is Position {
