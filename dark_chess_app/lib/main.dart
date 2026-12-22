@@ -333,7 +333,7 @@ class _ChessHomePageState extends State<ChessHomePage>
     final pieceSize = size ?? 100;
     final safeType = pieceTypes.contains(type) ? type : 'pawn';
     // Имена PNG соответствуют типам фигур.
-    final assetType = safeType;
+    final assetType = safeType == 'queen' ? 'qween' : safeType;
     final assetPath = 'assets/chess_pieces/${color == 'white' ? 'white' : 'black'}_$assetType.png';
 
     // Все 12 PNG имеют одинаковый прозрачный холст 256×256.
