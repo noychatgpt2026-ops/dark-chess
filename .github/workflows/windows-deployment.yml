@@ -1,0 +1,38 @@
+name: Windows deployment scripts
+
+on:
+  push:
+    branches:
+      - fix/windows-server-supervision
+  pull_request:
+    branches:
+      - feature/in-game-chat
+
+jobs:
+  powershell-parse:
+    name: Validate Windows PowerShell scripts
+    runs-on: windows-latest
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+      - name: Parse deployment scripts
+        shell: powershell
+        run: |
+          $files = @(
+            'scripts/windows/Run-DarkChessSupervisor.ps1',
+            'scripts/windows/Install-DarkChessTask.ps1'
+          )
+          foreach ($file in $files) {
+            $tokens = $null
+            $errors = $null
+            [System.Management.Automation.Language.Parser]::ParseFile(
+              (Join-Path $PWD $file),
+              [ref]$tokens,
+              [ref]$errors
+            ) | Out-Null
+            if ($errors.Count -gt 0) {
+              $errors | ForEach-Object { Write-Error $_.ToString() }
+              throw "PowerShell parse failed: $file"
+            }
+            Write-Host "PASS: $file"
+          }
