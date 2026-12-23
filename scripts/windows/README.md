@@ -57,6 +57,11 @@ not trigger a Caddy restart. This avoids restart loops during external network
 outages. Log files are rotated at 10 MB, retaining the current and one previous
 file for the supervisor and child stdout/stderr logs.
 
+The supervisor log rotates at 10 MB, retaining one previous file. Child stdout/stderr
+logs are checked and rolled aside at process launch if they exceed 10 MB; an active
+child log can grow beyond that threshold until the process is restarted. The next
+launch starts a fresh current log.
+
 The backend data directory remains dark_chess\data.
 
 ## Remove
