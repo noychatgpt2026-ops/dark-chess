@@ -1,0 +1,193 @@
+param(
+    [string]$Root = (Split-Path -Parent (Split-Path -Parent $PSScriptRoot)),
+    [int]$HealthFailureThreshold = 3,
+    [int]$RestartDelaySeconds = 5
+)
+$ErrorActionPreference = 'Stop'
+$Root = [System.IO.Path]::GetFullPath($Root)
+$Backend = Join-Path $Root 'dark_chess'
+$NodeModules = Join-Path $Backend 'node_modules'
+$ServerEntry = Join-Path $Backend 'server.ts'
+$TsxEntry = Join-Path $NodeModules 'tsx\dist\cli.mjs'
+$CaddyExe = Join-Path $Root 'CADDY\caddy.exe'
+$Caddyfile = Join-Path $Root 'CADDY\Caddyfile'
+$ConfigFile = Join-Path $Root 'CADDY\supervisor.json'
+$LogDirectory = Join-Path $Root 'logs'
+$DataDirectory = Join-Path $Backend 'data'
+$NodeHealthUrl = 'http://127.0.0.1:3000/health'
+$CaddyAdminUrl = 'http://127.0.0.1:2019/config/'
+foreach ($required in @($Backend, $NodeModules, $ServerEntry, $TsxEntry, $CaddyExe, $Caddyfile)) {
+    if (-not (Test-Path -LiteralPath $required)) { throw "Required production file or directory is missing: $required" }
+}
+if (-not (Test-Path -LiteralPath $ConfigFile)) { throw "Runtime config is missing: $ConfigFile. Run Install-DarkChessTask.ps1 first." }
+$runtimeConfig = Get-Content -LiteralPath $ConfigFile -Raw | ConvertFrom-Json
+$NodeExe = [string]$runtimeConfig.NodeExe
+if (-not $NodeExe -or -not (Test-Path -LiteralPath $NodeExe)) { throw "Configured node.exe is missing: $NodeExe. Re-run the installer." }
+if ($runtimeConfig.CaddyAppData) { $env:APPDATA = [string]$runtimeConfig.CaddyAppData }
+$env:DARK_CHESS_DATA_DIR = $DataDirectory
+$env:NODE_ENV = 'production'
+[Net.ServicePointManager]::SecurityProtocol = [Net.SecurityProtocolType]::Tls12
+New-Item -ItemType Directory -Force -Path $LogDirectory, $DataDirectory | Out-Null
+
+function Rotate-Log([string]$Path, [long]$MaxBytes = 10MB) {
+    if (Test-Path -LiteralPath $Path) {
+        if ((Get-Item -LiteralPath $Path).Length -ge $MaxBytes) {
+            $old = "$Path.1"
+            Remove-Item -LiteralPath $old -Force -ErrorAction SilentlyContinue
+            Move-Item -LiteralPath $Path -Destination $old -Force
+        }
+    }
+}
+function Write-SupervisorLog([string]$Message) {
+    $path = Join-Path $LogDirectory 'supervisor.log'
+    Rotate-Log $path
+    $line = '{0} {1}' -f (Get-Date -Format 'yyyy-MM-dd HH:mm:ss.fff'), $Message
+    Add-Content -LiteralPath $path -Value $line -Encoding UTF8
+}
+function Start-ManagedProcess([string]$Name, [string]$FilePath, [string[]]$Arguments, [string]$WorkingDirectory) {
+    $stdout = Join-Path $LogDirectory "$Name.out.log"
+    $stderr = Join-Path $LogDirectory "$Name.err.log"
+    Rotate-Log $stdout
+    Rotate-Log $stderr
+    $process = Start-Process -FilePath $FilePath -ArgumentList $Arguments -WorkingDirectory $WorkingDirectory -WindowStyle Hidden -RedirectStandardOutput $stdout -RedirectStandardError $stderr -PassThru
+    Write-SupervisorLog "Started $Name (PID $($process.Id))."
+    return [pscustomobject]@{ Process = $process; Owned = $true }
+}
+function Test-HttpHealth([string]$Url) {
+    try {
+        $response = Invoke-WebRequest -Uri $Url -UseBasicParsing -TimeoutSec 5
+        if ($response.StatusCode -ne 200) { return $false }
+        $body = $response.Content | ConvertFrom-Json
+        return ($body.status -eq 'ok')
+    } catch { return $false }
+}
+function Test-CaddyAdmin {
+    try {
+        $response = Invoke-WebRequest -Uri $CaddyAdminUrl -UseBasicParsing -TimeoutSec 3
+        return ($response.StatusCode -eq 200)
+    } catch { return $false }
+}
+function Find-ExistingNode {
+    $candidate = Get-CimInstance Win32_Process | Where-Object {
+        $_.Name -ieq 'node.exe' -and $_.ExecutablePath -and
+        ([System.IO.Path]::GetFullPath($_.ExecutablePath) -ieq [System.IO.Path]::GetFullPath($NodeExe)) -and
+        $_.CommandLine -match 'tsx[\\/]+dist[\\/]+cli\.mjs' -and $_.CommandLine -match 'server\.ts'
+    } | Select-Object -First 1
+    if ($candidate) {
+        try {
+            $p = Get-Process -Id $candidate.ProcessId -ErrorAction Stop
+            return [pscustomobject]@{ Process = $p; Owned = $false }
+        } catch {}
+    }
+    return $null
+}
+function Find-ExistingCaddy {
+    $expected = [System.IO.Path]::GetFullPath($CaddyExe)
+    $candidate = Get-CimInstance Win32_Process | Where-Object {
+        $_.Name -ieq 'caddy.exe' -and $_.ExecutablePath -and
+        ([System.IO.Path]::GetFullPath($_.ExecutablePath) -ieq $expected)
+    } | Select-Object -First 1
+    if ($candidate) {
+        try {
+            $p = Get-Process -Id $candidate.ProcessId -ErrorAction Stop
+            return [pscustomobject]@{ Process = $p; Owned = $false }
+        } catch {}
+    }
+    return $null
+}
+function Stop-ManagedProcess($Entry, [string]$Name, [switch]$IncludeAdopted) {
+    if ($null -ne $Entry -and ($Entry.Owned -or $IncludeAdopted)) {
+        $process = $Entry.Process
+        try {
+            $process.Refresh()
+            if (-not $process.HasExited) {
+                Write-SupervisorLog "Stopping $Name (PID $($process.Id))."
+                Stop-Process -Id $process.Id -Force -ErrorAction SilentlyContinue
+                $process.WaitForExit(10000) | Out-Null
+            }
+        } catch {}
+    }
+}
+function Start-Node {
+    if (Test-HttpHealth $NodeHealthUrl) {
+        $existing = Find-ExistingNode
+        if ($existing) {
+            Write-SupervisorLog "Adopted healthy existing Node process (PID $($existing.Process.Id)); it will not be stopped on supervisor exit."
+            return $existing
+        }
+        Write-SupervisorLog 'Backend health endpoint responds, but its process could not be identified; not starting a duplicate.'
+        return $null
+    }
+    return Start-ManagedProcess 'node' $NodeExe @($TsxEntry, $ServerEntry) $Backend
+}
+function Start-Caddy {
+    $existing = Find-ExistingCaddy
+    if ($existing) {
+        Write-SupervisorLog "Adopted existing Caddy process (PID $($existing.Process.Id))."
+        return $existing
+    }
+    & $CaddyExe validate --config $Caddyfile --adapter caddyfile 2>&1 | Add-Content -LiteralPath (Join-Path $LogDirectory 'caddy-validate.log') -Encoding UTF8
+    if ($LASTEXITCODE -ne 0) { throw 'Caddyfile validation failed; refusing to start Caddy.' }
+    return Start-ManagedProcess 'caddy' $CaddyExe @('run', '--config', $Caddyfile, '--adapter', 'caddyfile') (Split-Path -Parent $CaddyExe)
+}
+
+Write-SupervisorLog "Supervisor started. Root=$Root"
+$nodeEntry = $null
+$caddyEntry = $null
+$nodeFailures = 0
+$caddyAdminFailures = 0
+try {
+    $nodeEntry = Start-Node
+    $caddyEntry = Start-Caddy
+    while ($true) {
+        Start-Sleep -Seconds 10
+        if ($null -ne $nodeEntry) {
+            $nodeEntry.Process.Refresh()
+            if ($nodeEntry.Process.HasExited) {
+                Write-SupervisorLog "Node exited with code $($nodeEntry.Process.ExitCode)."
+                $nodeEntry = Start-Node
+                Start-Sleep -Seconds $RestartDelaySeconds
+                continue
+            }
+        }
+        if (-not (Test-HttpHealth $NodeHealthUrl)) {
+            $nodeFailures++
+            Write-SupervisorLog "Node health check failed ($nodeFailures/$HealthFailureThreshold)."
+            if ($nodeFailures -ge $HealthFailureThreshold) {
+                Stop-ManagedProcess $nodeEntry 'Node' -IncludeAdopted
+                $nodeEntry = Start-Node
+                $nodeFailures = 0
+                Start-Sleep -Seconds $RestartDelaySeconds
+            }
+        } else { $nodeFailures = 0 }
+
+        if ($null -ne $caddyEntry) {
+            $caddyEntry.Process.Refresh()
+            if ($caddyEntry.Process.HasExited) {
+                Write-SupervisorLog "Caddy exited with code $($caddyEntry.Process.ExitCode)."
+                $caddyEntry = Start-Caddy
+                $caddyAdminFailures = 0
+                continue
+            }
+        }
+        if (Test-CaddyAdmin) {
+            $caddyAdminFailures = 0
+        } else {
+            $caddyAdminFailures++
+            Write-SupervisorLog "Local Caddy admin health check failed ($caddyAdminFailures/$HealthFailureThreshold)."
+            if ($caddyAdminFailures -ge $HealthFailureThreshold -and $null -ne $caddyEntry -and $caddyEntry.Owned) {
+                Stop-ManagedProcess $caddyEntry 'Caddy'
+                $caddyEntry = Start-Caddy
+                $caddyAdminFailures = 0
+                Start-Sleep -Seconds $RestartDelaySeconds
+            }
+        }
+        if (-not (Test-HttpHealth 'https://darkchess.duckdns.org/health')) {
+            Write-SupervisorLog 'Public HTTPS health check failed; local process checks remain authoritative, so no restart is triggered by DNS or Internet failures.'
+        }
+    }
+} finally {
+    Write-SupervisorLog 'Supervisor is stopping; adopted external processes are left running.'
+    Stop-ManagedProcess $caddyEntry 'Caddy'
+    Stop-ManagedProcess $nodeEntry 'Node'
+}
