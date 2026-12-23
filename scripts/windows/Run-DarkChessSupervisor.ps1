@@ -68,18 +68,42 @@ function Test-CaddyAdmin {
     } catch { return $false }
 }
 function Find-ExistingNode {
-    $candidate = Get-CimInstance Win32_Process | Where-Object {
-        $_.Name -ieq 'node.exe' -and $_.ExecutablePath -and
-        ([System.IO.Path]::GetFullPath($_.ExecutablePath) -ieq [System.IO.Path]::GetFullPath($NodeExe)) -and
-        $_.CommandLine -match 'tsx[\\/]+dist[\\/]+cli\.mjs' -and $_.CommandLine -match 'server\.ts'
-    } | Select-Object -First 1
-    if ($candidate) {
-        try {
-            $p = Get-Process -Id $candidate.ProcessId -ErrorAction Stop
-            return [pscustomobject]@{ Process = $p; Owned = $false }
-        } catch {}
+    # Identify the actual Node process owning the backend listener, then walk
+    # its parent chain to the tsx CLI root so the complete process tree is managed.
+    $processes = @(Get-CimInstance Win32_Process)
+    $byId = @{}
+    foreach ($item in $processes) { $byId[[int]$item.ProcessId] = $item }
+
+    $listener = Get-NetTCPConnection -State Listen -LocalPort 3000 -ErrorAction SilentlyContinue |
+        Select-Object -First 1
+    if (-not $listener) { return $null }
+
+    $listenerId = [int]$listener.OwningProcess
+    if (-not $byId.ContainsKey($listenerId)) { return $null }
+    $listenerProcess = $byId[$listenerId]
+    $expectedNode = [System.IO.Path]::GetFullPath($NodeExe)
+    if ($listenerProcess.Name -ine 'node.exe' -or -not $listenerProcess.ExecutablePath -or
+        [System.IO.Path]::GetFullPath($listenerProcess.ExecutablePath) -ine $expectedNode -or
+        $listenerProcess.CommandLine -notmatch 'server\.ts') {
+        Write-SupervisorLog "Port 3000 is owned by an unexpected process (PID $listenerId); refusing to adopt it."
+        return $null
     }
-    return $null
+
+    $root = $listenerProcess
+    $current = $listenerProcess
+    while ($current.ParentProcessId -and $byId.ContainsKey([int]$current.ParentProcessId)) {
+        $parent = $byId[[int]$current.ParentProcessId]
+        if ($parent.Name -ine 'node.exe' -or -not $parent.ExecutablePath -or
+            [System.IO.Path]::GetFullPath($parent.ExecutablePath) -ine $expectedNode) { break }
+        $root = $parent
+        if ($parent.CommandLine -match 'tsx[\\/]+dist[\\/]+cli\.mjs' -and $parent.CommandLine -match 'server\.ts') { break }
+        $current = $parent
+    }
+
+    try {
+        $p = Get-Process -Id ([int]$root.ProcessId) -ErrorAction Stop
+        return [pscustomobject]@{ Process = $p; Owned = $false; ListenerProcessId = $listenerId }
+    } catch { return $null }
 }
 function Find-ExistingCaddy {
     $expected = [System.IO.Path]::GetFullPath($CaddyExe)
@@ -100,7 +124,18 @@ function Stop-ManagedProcess($Entry, [string]$Name, [switch]$IncludeAdopted) {
         $process = $Entry.Process
         try {
             $process.Refresh()
-            if (-not $process.HasExited) {
+            if ($Name -eq 'Node') {
+                # Stop the tsx/Node descendant tree even if its wrapper exited
+                # but the listener child was orphaned.
+                if (-not $process.HasExited) {
+                    Write-SupervisorLog "Stopping Node process tree (root PID $($process.Id))."
+                    & taskkill.exe /PID $process.Id /T /F 2>&1 | Out-Null
+                }
+                if ($Entry.ListenerProcessId -and [int]$Entry.ListenerProcessId -ne [int]$process.Id) {
+                    & taskkill.exe /PID ([int]$Entry.ListenerProcessId) /T /F 2>&1 | Out-Null
+                }
+                $process.WaitForExit(10000) | Out-Null
+            } elseif (-not $process.HasExited) {
                 Write-SupervisorLog "Stopping $Name (PID $($process.Id))."
                 Stop-Process -Id $process.Id -Force -ErrorAction SilentlyContinue
                 $process.WaitForExit(10000) | Out-Null
@@ -109,13 +144,23 @@ function Stop-ManagedProcess($Entry, [string]$Name, [switch]$IncludeAdopted) {
     }
 }
 function Start-Node {
-    if (Test-HttpHealth $NodeHealthUrl) {
-        $existing = Find-ExistingNode
-        if ($existing) {
-            Write-SupervisorLog "Adopted healthy existing Node process (PID $($existing.Process.Id)); it will not be stopped on supervisor exit."
-            return $existing
+    $healthy = Test-HttpHealth $NodeHealthUrl
+    $existing = Find-ExistingNode
+    if ($existing) {
+        if ($healthy) {
+            Write-SupervisorLog "Adopted healthy Node process tree (root PID $($existing.Process.Id), listener PID $($existing.ListenerProcessId))."
+        } else {
+            Write-SupervisorLog "Adopted existing but unhealthy Node process tree (root PID $($existing.Process.Id), listener PID $($existing.ListenerProcessId)); health monitoring will trigger recovery."
         }
-        Write-SupervisorLog 'Backend health endpoint responds, but its process could not be identified; not starting a duplicate.'
+        return $existing
+    }
+    if ($healthy) {
+        Write-SupervisorLog 'Backend health endpoint responds, but its owning Node process could not be identified; not starting a duplicate.'
+        return $null
+    }
+    $listener = Get-NetTCPConnection -State Listen -LocalPort 3000 -ErrorAction SilentlyContinue | Select-Object -First 1
+    if ($listener) {
+        Write-SupervisorLog "Port 3000 is occupied by PID $($listener.OwningProcess), which is not the expected backend; refusing to start a duplicate."
         return $null
     }
     return Start-ManagedProcess 'node' $NodeExe @($TsxEntry, $ServerEntry) $Backend
