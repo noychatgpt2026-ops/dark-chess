@@ -7,10 +7,13 @@ code, the Flutter build, or the existing Caddyfile.
 ## Requirements
 
 - Windows PowerShell 5.1; run installation as Administrator.
-- Node.js 22 LTS available as node.exe in the system PATH.
+- Node.js 22 LTS installed; the installer records the absolute node.exe path so
+  the SYSTEM task does not depend on the interactive user's PATH.
 - Backend dependencies installed in dark_chess\node_modules (npm ci).
 - CADDY\caddy.exe and the production CADDY\Caddyfile present.
-- The Caddyfile routes /health to 127.0.0.1:3000 and the public HTTPS endpoint
+- The Caddy admin API is available on its local default address
+  http://127.0.0.1:2019/config/.
+- The Caddyfile routes /health to 127.0.0.1:3000 and the public endpoint
   https://darkchess.duckdns.org/health returns JSON with status: "ok".
 
 ## Install
@@ -23,18 +26,20 @@ From the repository root in an elevated PowerShell window:
 The installer registers (but does not start) the DarkChess-Production
 scheduled task. It runs as SYSTEM at Windows startup and restarts the task
 if the supervisor itself exits. The installer stores the current account's
-APPDATA path so Caddy can reuse its existing certificate storage.
+APPDATA path so Caddy can reuse its existing certificate storage, and the
+absolute path to node.exe so startup does not depend on SYSTEM's PATH.
 
-Important: Before manually starting the task, stop any Node.js or Caddy
-instances currently running in interactive consoles. The installer deliberately
-does not kill or restart a live production process. After confirming the task
-is registered, a controlled handover can be performed:
+The installer does not stop or replace live production processes. For a
+controlled first handover, stop the interactive Node.js and Caddy processes
+during a planned maintenance window, then start the task:
 
     Start-ScheduledTask -TaskName DarkChess-Production
     Get-ScheduledTaskInfo -TaskName DarkChess-Production
 
-For the first deployment, install the task and activate it during a planned
-handover rather than allowing two copies to compete for ports 3000, 80, or 443.
+The supervisor adopts already-running matching Node.js/Caddy processes rather
+than blindly starting duplicates. Adopted processes are not terminated when
+the supervisor exits. If the supervisor itself is restarted, it can rediscover
+and adopt the existing processes.
 
 ## Monitoring
 
@@ -46,16 +51,15 @@ Supervisor logs are written to C:\dark-chess\logs:
 - caddy-validate.log — validation output before each Caddy start.
 
 The supervisor checks the backend directly every 10 seconds. Three consecutive
-failed backend checks cause Node.js to be restarted. It also checks the public
-HTTPS health endpoint; three failures while the backend itself is healthy cause
-Caddy to be restarted. If either child process exits, it is restarted.
+failed backend checks cause Node.js to be restarted. It monitors the Caddy
+process and its local admin API; public DNS/Internet failures are logged but do
+not trigger a Caddy restart. This avoids restart loops during external network
+outages. Log files are rotated at 10 MB, retaining the current and one previous
+file for the supervisor and child stdout/stderr logs.
 
-The backend data directory is explicitly set to dark_chess\data, preserving
-the current production data location.
+The backend data directory remains dark_chess\data.
 
 ## Remove
-
-To stop and remove the startup task:
 
     Stop-ScheduledTask -TaskName DarkChess-Production -ErrorAction SilentlyContinue
     Unregister-ScheduledTask -TaskName DarkChess-Production -Confirm:$false
