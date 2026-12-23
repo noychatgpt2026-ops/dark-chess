@@ -124,30 +124,43 @@ function Stop-ManagedProcess($Entry, [string]$Name, [switch]$IncludeAdopted) {
         $process = $Entry.Process
         try {
             $process.Refresh()
-            if (-not $process.HasExited) {
-                Write-SupervisorLog "Stopping $Name (PID $($process.Id))."
-                if ($Name -eq 'Node') {
-                    # Stop the tsx/Node descendant tree, not only its wrapper.
+            if ($Name -eq 'Node') {
+                # Stop the tsx/Node descendant tree even if its wrapper exited
+                # but the listener child was orphaned.
+                if (-not $process.HasExited) {
+                    Write-SupervisorLog "Stopping Node process tree (root PID $($process.Id))."
                     & taskkill.exe /PID $process.Id /T /F 2>&1 | Out-Null
-                    if ($Entry.ListenerProcessId -and [int]$Entry.ListenerProcessId -ne [int]$process.Id) {
-                        & taskkill.exe /PID ([int]$Entry.ListenerProcessId) /T /F 2>&1 | Out-Null
-                    }
-                } else {
-                    Stop-Process -Id $process.Id -Force -ErrorAction SilentlyContinue
                 }
+                if ($Entry.ListenerProcessId -and [int]$Entry.ListenerProcessId -ne [int]$process.Id) {
+                    & taskkill.exe /PID ([int]$Entry.ListenerProcessId) /T /F 2>&1 | Out-Null
+                }
+                $process.WaitForExit(10000) | Out-Null
+            } elseif (-not $process.HasExited) {
+                Write-SupervisorLog "Stopping $Name (PID $($process.Id))."
+                Stop-Process -Id $process.Id -Force -ErrorAction SilentlyContinue
                 $process.WaitForExit(10000) | Out-Null
             }
         } catch {}
     }
 }
 function Start-Node {
-    if (Test-HttpHealth $NodeHealthUrl) {
-        $existing = Find-ExistingNode
-        if ($existing) {
-            Write-SupervisorLog "Adopted healthy existing Node process (PID $($existing.Process.Id)); it will not be stopped on supervisor exit."
-            return $existing
+    $healthy = Test-HttpHealth $NodeHealthUrl
+    $existing = Find-ExistingNode
+    if ($existing) {
+        if ($healthy) {
+            Write-SupervisorLog "Adopted healthy Node process tree (root PID $($existing.Process.Id), listener PID $($existing.ListenerProcessId))."
+        } else {
+            Write-SupervisorLog "Adopted existing but unhealthy Node process tree (root PID $($existing.Process.Id), listener PID $($existing.ListenerProcessId)); health monitoring will trigger recovery."
         }
-        Write-SupervisorLog 'Backend health endpoint responds, but its process could not be identified; not starting a duplicate.'
+        return $existing
+    }
+    if ($healthy) {
+        Write-SupervisorLog 'Backend health endpoint responds, but its owning Node process could not be identified; not starting a duplicate.'
+        return $null
+    }
+    $listener = Get-NetTCPConnection -State Listen -LocalPort 3000 -ErrorAction SilentlyContinue | Select-Object -First 1
+    if ($listener) {
+        Write-SupervisorLog "Port 3000 is occupied by PID $($listener.OwningProcess), which is not the expected backend; refusing to start a duplicate."
         return $null
     }
     return Start-ManagedProcess 'node' $NodeExe @($TsxEntry, $ServerEntry) $Backend
