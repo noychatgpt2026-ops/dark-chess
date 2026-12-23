@@ -2,6 +2,7 @@ import { createServer } from "node:http";
 import { readFile as readFileAsync, writeFile, mkdir } from "node:fs/promises";
 import { join } from "node:path";
 import { dataDirectory } from "./server/src/storage/dataDirectory";
+import { registerFatalErrorDiagnostics } from "./server/src/runtime/fatalDiagnostics";
 import { WebSocket, WebSocketServer } from "ws";
 
 import { Color } from "./server/src/engine/board";
@@ -107,6 +108,9 @@ import {
 import { getGameChat, appendGameChatMessage, getGameChatForPlayer, getGameChatUnreadCountsForPlayer, deleteGameChat, getGlobalChat, appendGlobalChatMessage } from "./server/src/social/gameChat";
 import { isGameParticipant } from "./server/src/social/gameAccess";
 import { buildLastMoveAtByUser } from "./server/src/social/leaderboardActivity";
+
+// Записываем необработанные фатальные исключения, не подавляя штатное завершение Node.js.
+registerFatalErrorDiagnostics();
 
 function logTimestamp(): string {
   return new Date().toLocaleTimeString("ru-RU", { hour12: false });

@@ -52,6 +52,8 @@ jobs:
         run: npm ci
       - name: Type-check
         run: npx tsc --noEmit
+      - name: Test fatal Node.js exception diagnostics
+        run: npx tsx server/src/runtime/test-fatalDiagnostics.ts
       - name: Test chess movement and game rules
         run: |
           npx tsx test-moves.ts
