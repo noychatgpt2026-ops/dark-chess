@@ -9,10 +9,15 @@ $ConfigFile = Join-Path $Root 'CADDY\supervisor.json'
 $TaskName = 'DarkChess-Production'
 if (-not (Test-Path -LiteralPath $Supervisor)) { throw "Supervisor script not found: $Supervisor" }
 if (-not (Test-Path -LiteralPath (Join-Path $Backend 'node_modules\tsx\dist\cli.mjs'))) { throw 'Backend dependencies are missing. Run npm ci in dark_chess first.' }
-if (-not (Get-Command 'node.exe' -ErrorAction SilentlyContinue)) { throw 'node.exe was not found in PATH. Install Node.js 22 LTS and ensure it is available in the system PATH.' }
+$nodeCommand = Get-Command 'node.exe' -ErrorAction SilentlyContinue
+if (-not $nodeCommand -or -not (Test-Path -LiteralPath $nodeCommand.Source)) { throw 'node.exe was not found. Install Node.js 22 LTS and ensure node.exe is available.' }
 if (-not (Test-Path -LiteralPath $CaddyExe)) { throw "Caddy executable not found: $CaddyExe" }
 if (-not (Test-Path -LiteralPath $Caddyfile)) { throw "Caddyfile not found: $Caddyfile" }
-$runtimeConfig = [ordered]@{ CaddyAppData = $env:APPDATA; CreatedAt = (Get-Date).ToString('o') }
+$runtimeConfig = [ordered]@{
+    NodeExe = [System.IO.Path]::GetFullPath($nodeCommand.Source)
+    CaddyAppData = $env:APPDATA
+    CreatedAt = (Get-Date).ToString('o')
+}
 $runtimeConfig | ConvertTo-Json | Set-Content -LiteralPath $ConfigFile -Encoding UTF8
 $PowerShell = Join-Path $PSHOME 'powershell.exe'
 $arguments = '-NoLogo -NoProfile -NonInteractive -ExecutionPolicy Bypass -File "' + $Supervisor + '" -Root "' + $Root + '"'
@@ -23,6 +28,7 @@ $settings = New-ScheduledTaskSettingsSet -StartWhenAvailable -RestartCount 999 -
 Register-ScheduledTask -TaskName $TaskName -Action $action -Trigger $trigger -Principal $principal -Settings $settings -Description 'Supervises the Dark Chess Node.js backend and Caddy reverse proxy.' -Force | Out-Null
 Write-Host "Scheduled task '$TaskName' was registered." -ForegroundColor Green
 Write-Host 'It starts at the next Windows startup. It has NOT been started in this session.'
-Write-Host 'Before starting it manually, stop any Node.js or Caddy instances currently running in interactive consoles.'
+Write-Host 'The installer stores the absolute node.exe path and current account APPDATA for Caddy certificate reuse.'
+Write-Host 'Before starting manually, stop interactive Node.js and Caddy instances; the installer never kills live processes.'
 Write-Host "To start: Start-ScheduledTask -TaskName '$TaskName'"
 Write-Host "To inspect: Get-ScheduledTaskInfo -TaskName '$TaskName'"
