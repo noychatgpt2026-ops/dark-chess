@@ -77,50 +77,60 @@ class DarkChessApp extends StatelessWidget {
 }
 
 class _RatingHistoryChartPainter extends CustomPainter {
-  _RatingHistoryChartPainter(this.values);
-  final List<double> values;
+  _RatingHistoryChartPainter(this.changes);
+  final List<double> changes;
 
   @override
   void paint(Canvas canvas, Size size) {
-    if (values.isEmpty || size.width <= 0 || size.height <= 0) return;
-    const left = 48.0, right = 10.0, top = 12.0, bottom = 18.0;
-    final w = (size.width - left - right).clamp(1.0, double.infinity);
-    final h = (size.height - top - bottom).clamp(1.0, double.infinity);
-    final low = values.reduce((a, b) => a < b ? a : b);
-    final high = values.reduce((a, b) => a > b ? a : b);
-    final rawStep = (high - low) / 4;
-    final step = rawStep <= 0 ? 100.0 : (rawStep / 100).ceil() * 100.0;
-    final minY = (low / step).floor() * step;
-    final maxY = (high / step).ceil() * step == minY ? minY + step : (high / step).ceil() * step;
-    final range = maxY - minY;
-    final grid = Paint()..color = const Color(0xFF52616D)..strokeWidth = 0.7;
-    for (var tick = minY; tick <= maxY + 0.001; tick += step) {
-      final y = top + h * (1 - (tick - minY) / range);
-      canvas.drawLine(Offset(left, y), Offset(left + w, y), grid);
-      final label = TextPainter(
-        text: TextSpan(text: tick.round().toString(), style: const TextStyle(color: Colors.white70, fontSize: 10)),
-        textDirection: TextDirection.ltr,
-      )..layout(maxWidth: left - 5);
-      label.paint(canvas, Offset(left - label.width - 6, y - label.height / 2));
-    }
-    final path = Path();
-    for (var i = 0; i < values.length; i++) {
-      final x = left + (values.length == 1 ? w / 2 : w * i / (values.length - 1));
-      final y = top + h * (1 - (values[i] - minY) / range);
-      if (i == 0) { path.moveTo(x, y); } else { path.lineTo(x, y); }
-    }
-    canvas.drawPath(path, Paint()..color = const Color(0xFF55C6A9)..strokeWidth = 2.5..style = PaintingStyle.stroke..strokeCap = StrokeCap.round);
-    final dot = Paint()..color = const Color(0xFF55C6A9);
-    for (var i = 0; i < values.length; i++) {
-      final x = left + (values.length == 1 ? w / 2 : w * i / (values.length - 1));
-      final y = top + h * (1 - (values[i] - minY) / range);
-      canvas.drawCircle(Offset(x, y), 3, dot);
+    if (changes.isEmpty || size.width <= 0 || size.height <= 0) return;
+    const top = 14.0;
+    const bottom = 22.0;
+    const barWidth = 12.0;
+    const gap = 8.0;
+    final chartHeight = (size.height - top - bottom).clamp(1.0, double.infinity);
+    final baseline = top + chartHeight / 2;
+    final maxAbs = changes.fold<double>(
+      0,
+      (maximum, value) => value.abs() > maximum ? value.abs() : maximum,
+    );
+    final scale = maxAbs <= 0 ? 1.0 : (chartHeight / 2 - 8) / maxAbs;
+
+    final axisPaint = Paint()
+      ..color = const Color(0xFF71808B)
+      ..strokeWidth = 1;
+    canvas.drawLine(
+      Offset(0, baseline),
+      Offset(size.width, baseline),
+      axisPaint,
+    );
+
+    for (var i = 0; i < changes.length; i++) {
+      final change = changes[i];
+      final x = i * (barWidth + gap) + gap / 2;
+      final barHeight = change.abs() * scale;
+      final color = change > 0
+          ? const Color(0xFF35C878)
+          : change < 0
+              ? const Color(0xFFE05B5B)
+              : const Color(0xFF9AA4AD);
+      final paint = Paint()..color = color;
+      final rect = change > 0
+          ? Rect.fromLTWH(x, baseline - barHeight, barWidth, barHeight)
+          : change < 0
+              ? Rect.fromLTWH(x, baseline, barWidth, barHeight)
+              : Rect.fromLTWH(x, baseline - 1, barWidth, 2);
+      canvas.drawRRect(
+        RRect.fromRectAndRadius(rect, const Radius.circular(2)),
+        paint,
+      );
     }
   }
 
   @override
   bool shouldRepaint(covariant _RatingHistoryChartPainter old) =>
-      old.values.length != values.length || List.generate(values.length, (i) => old.values[i] != values[i]).any((changed) => changed);
+      old.changes.length != changes.length ||
+      List.generate(changes.length, (i) => old.changes[i] != changes[i])
+          .any((changed) => changed);
 }
 
 class ChessHomePage extends StatefulWidget {
@@ -2872,18 +2882,28 @@ class _ChessHomePageState extends State<ChessHomePage>
                         final db = DateTime.tryParse(b['playedAt']?.toString() ?? '') ?? DateTime.fromMillisecondsSinceEpoch(0);
                         return da.compareTo(db);
                       });
-                    final current = (stats['rating'] as num?)?.toDouble() ?? 1200.0;
-                    final total = ordered.fold<double>(0, (sum, item) => sum + ((item['change'] as num?)?.toDouble() ?? 0));
-                    var rating = current - total;
-                    final values = <double>[rating];
-                    for (final item in ordered) {
-                      rating += (item['change'] as num?)?.toDouble() ?? 0;
-                      values.add(rating);
-                    }
+                    final changes = ordered
+                        .map((item) =>
+                            (item['change'] as num?)?.toDouble() ?? 0.0)
+                        .toList();
+                    const barWidth = 12.0;
+                    const barGap = 8.0;
+                    final chartWidth = (changes.length * (barWidth + barGap) + barGap)
+                        .toDouble()
+                        .clamp(320.0, double.infinity);
                     return SizedBox(
-                      height: 280,
+                      height: 190,
                       width: double.infinity,
-                      child: CustomPaint(painter: _RatingHistoryChartPainter(values)),
+                      child: SingleChildScrollView(
+                        scrollDirection: Axis.horizontal,
+                        child: SizedBox(
+                          width: chartWidth,
+                          height: 190,
+                          child: CustomPaint(
+                            painter: _RatingHistoryChartPainter(changes),
+                          ),
+                        ),
+                      ),
                     );
                   },
                 ),
