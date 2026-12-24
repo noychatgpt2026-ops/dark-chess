@@ -76,6 +76,53 @@ class DarkChessApp extends StatelessWidget {
   }
 }
 
+class _RatingHistoryChartPainter extends CustomPainter {
+  _RatingHistoryChartPainter(this.values);
+  final List<double> values;
+
+  @override
+  void paint(Canvas canvas, Size size) {
+    if (values.isEmpty || size.width <= 0 || size.height <= 0) return;
+    const left = 48.0, right = 10.0, top = 12.0, bottom = 18.0;
+    final w = (size.width - left - right).clamp(1.0, double.infinity);
+    final h = (size.height - top - bottom).clamp(1.0, double.infinity);
+    final low = values.reduce((a, b) => a < b ? a : b);
+    final high = values.reduce((a, b) => a > b ? a : b);
+    final rawStep = (high - low) / 4;
+    final step = rawStep <= 0 ? 100.0 : (rawStep / 100).ceil() * 100.0;
+    final minY = (low / step).floor() * step;
+    final maxY = (high / step).ceil() * step == minY ? minY + step : (high / step).ceil() * step;
+    final range = maxY - minY;
+    final grid = Paint()..color = const Color(0xFF52616D)..strokeWidth = 0.7;
+    for (var tick = minY; tick <= maxY + 0.001; tick += step) {
+      final y = top + h * (1 - (tick - minY) / range);
+      canvas.drawLine(Offset(left, y), Offset(left + w, y), grid);
+      final label = TextPainter(
+        text: TextSpan(text: tick.round().toString(), style: const TextStyle(color: Colors.white70, fontSize: 10)),
+        textDirection: TextDirection.ltr,
+      )..layout(maxWidth: left - 5);
+      label.paint(canvas, Offset(left - label.width - 6, y - label.height / 2));
+    }
+    final path = Path();
+    for (var i = 0; i < values.length; i++) {
+      final x = left + (values.length == 1 ? w / 2 : w * i / (values.length - 1));
+      final y = top + h * (1 - (values[i] - minY) / range);
+      if (i == 0) { path.moveTo(x, y); } else { path.lineTo(x, y); }
+    }
+    canvas.drawPath(path, Paint()..color = const Color(0xFF55C6A9)..strokeWidth = 2.5..style = PaintingStyle.stroke..strokeCap = StrokeCap.round);
+    final dot = Paint()..color = const Color(0xFF55C6A9);
+    for (var i = 0; i < values.length; i++) {
+      final x = left + (values.length == 1 ? w / 2 : w * i / (values.length - 1));
+      final y = top + h * (1 - (values[i] - minY) / range);
+      canvas.drawCircle(Offset(x, y), 3, dot);
+    }
+  }
+
+  @override
+  bool shouldRepaint(covariant _RatingHistoryChartPainter old) =>
+      old.values.length != values.length || List.generate(values.length, (i) => old.values[i] != values[i]).any((changed) => changed);
+}
+
 class ChessHomePage extends StatefulWidget {
   const ChessHomePage({
     super.key,
@@ -2812,56 +2859,30 @@ class _ChessHomePageState extends State<ChessHomePage>
                   style: TextStyle(color: Colors.white60),
                 )
               else
-                Wrap(
-                  alignment: WrapAlignment.start,
-                  crossAxisAlignment: WrapCrossAlignment.end,
-                  spacing: 5,
-                  runSpacing: 8,
-                  children: history.map<Widget>((item) {
-                    final record = Map<String, dynamic>.from(item);
-                    final change =
-                        (record['change'] as num?)?.toInt() ?? 0;
-                    final result = record['result']?.toString();
-
-                    final color = result == 'win'
-                        ? Colors.green
-                        : result == 'loss'
-                            ? Colors.red
-                            : Colors.grey;
-
-                    final height = change == 0
-                        ? 16.0
-                        : (change.abs().toDouble().clamp(8.0, 70.0) * 2)
-                            .toDouble();
-
-                    final gameId = record['gameId']?.toString() ?? '';
-                    final playedAt = record['playedAt'];
-
-                    return Tooltip(
-                      message:
-                          '${change > 0 ? '+' : ''}$change очков\n'
-                          'Дата: ${formatDate(playedAt)}\n'
-                          'Время: ${formatTime(playedAt)}\n'
-                          'Противник: ${opponentForGame(gameId)}',
-                      child: InkWell(
-                        onTap: gameId.isEmpty
-                            ? null
-                            : () {
-                                Navigator.of(context).pop();
-                                selectGame(gameId);
-                              },
-                        borderRadius: BorderRadius.circular(3),
-                        child: Container(
-                          width: 13,
-                          height: height,
-                          decoration: BoxDecoration(
-                            color: color,
-                            borderRadius: BorderRadius.circular(3),
-                          ),
-                        ),
-                      ),
+                Builder(
+                  builder: (context) {
+                    final ordered = history
+                        .map((item) => Map<String, dynamic>.from(item as Map))
+                        .toList()
+                      ..sort((a, b) {
+                        final da = DateTime.tryParse(a['playedAt']?.toString() ?? '') ?? DateTime.fromMillisecondsSinceEpoch(0);
+                        final db = DateTime.tryParse(b['playedAt']?.toString() ?? '') ?? DateTime.fromMillisecondsSinceEpoch(0);
+                        return da.compareTo(db);
+                      });
+                    final current = (stats['rating'] as num?)?.toDouble() ?? 1200.0;
+                    final total = ordered.fold<double>(0, (sum, item) => sum + ((item['change'] as num?)?.toDouble() ?? 0));
+                    var rating = current - total;
+                    final values = <double>[rating];
+                    for (final item in ordered) {
+                      rating += (item['change'] as num?)?.toDouble() ?? 0;
+                      values.add(rating);
+                    }
+                    return SizedBox(
+                      height: 280,
+                      width: double.infinity,
+                      child: CustomPaint(painter: _RatingHistoryChartPainter(values)),
                     );
-                  }).toList(),
+                  },
                 ),
 
             ],
