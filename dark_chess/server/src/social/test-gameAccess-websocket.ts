@@ -290,7 +290,7 @@ async function run(): Promise<void> {
 
     const liveTables = await spectator.waitFor(
       message => message.type === "game_tables" &&
-        spectator.messages.indexOf(message) >= spectatorMessagesBeforeJoin &&
+        spectator!.messages.indexOf(message) >= spectatorMessagesBeforeJoin &&
         Array.isArray(message.allGames),
       "game table refresh for an already connected spectator"
     );
