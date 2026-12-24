@@ -2017,13 +2017,17 @@ if (invitation.status === "accepted") {
 const toPlayer = onlineUsers.get(invitation.toUserId);
 
 if (fromPlayer) {
-  connectPlayerToGame(game.id, "white", fromPlayer.socket);
-  selectedGameBySocket.set(fromPlayer.socket, game.id);
+  for (const playerSocket of getOnlineSockets(invitation.fromUserId)) {
+    connectPlayerToGame(game.id, "white", playerSocket);
+    selectedGameBySocket.set(playerSocket, game.id);
+  }
 }
 
 if (toPlayer) {
-  connectPlayerToGame(game.id, "black", toPlayer.socket);
-  selectedGameBySocket.set(toPlayer.socket, game.id);
+  for (const playerSocket of getOnlineSockets(invitation.toUserId)) {
+    connectPlayerToGame(game.id, "black", playerSocket);
+    selectedGameBySocket.set(playerSocket, game.id);
+  }
 }
 
 currentGameId = game.id;
@@ -2039,8 +2043,8 @@ send(socket, {
 
         const sender = onlineUsers.get(invitation.fromUserId);
 
-        if (sender && sender.socket.readyState === WebSocket.OPEN) {
-          send(sender.socket, {
+        if (sender) {
+          sendToOnlineUser(invitation.fromUserId, {
             type: "invitations",
             invitations: await getUserInvitations(invitation.fromUserId)
           });
@@ -2064,8 +2068,8 @@ send(socket, {
             );
             if (rolledBackInvitation) {
               const sender = onlineUsers.get(rolledBackInvitation.fromUserId);
-              if (sender && sender.socket.readyState === WebSocket.OPEN) {
-                send(sender.socket, {
+              if (sender) {
+                sendToOnlineUser(rolledBackInvitation.fromUserId, {
                   type: "invitations",
                   invitations: await getUserInvitations(rolledBackInvitation.fromUserId)
                 });
@@ -2115,8 +2119,8 @@ send(socket, {
 
         const recipient = onlineUsers.get(invitation.toUserId);
 
-        if (recipient && recipient.socket.readyState === WebSocket.OPEN) {
-          send(recipient.socket, {
+        if (recipient) {
+          sendToOnlineUser(invitation.toUserId, {
             type: "invitations",
             invitations: await getUserInvitations(invitation.toUserId)
           });
@@ -2209,7 +2213,7 @@ if (message.type === "join_public_request") {
 
     const owner = onlineUsers.get(targetRequest.fromUserId);
 
-    if (!owner || owner.socket.readyState !== WebSocket.OPEN) {
+    if (!owner || getOnlineSockets(targetRequest.fromUserId).length === 0) {
       throw new Error("Автор заявки сейчас не в сети.");
     }
 
@@ -2240,10 +2244,11 @@ if (message.type === "join_public_request") {
     // рассылки не должны повторно открывать её для второго игрока.
     claimedRequestId = null;
 
-    connectPlayerToGame(game.id, "white", owner.socket);
+    for (const ownerSocket of getOnlineSockets(targetRequest.fromUserId)) {
+      connectPlayerToGame(game.id, "white", ownerSocket);
+      selectedGameBySocket.set(ownerSocket, game.id);
+    }
     connectPlayerToGame(game.id, "black", socket);
-
-    selectedGameBySocket.set(owner.socket, game.id);
     selectedGameBySocket.set(socket, game.id);
     currentGameId = game.id;
 
@@ -2449,13 +2454,12 @@ if (message.type === "cancel_public_request") {
         const recipientId = recipientColor === "white"
           ? chatGame.whitePlayerId
           : chatGame.blackPlayerId;
-        const recipientSocket = onlineUsers.get(recipientId)?.socket ?? null;
-        if (!recipientSocket) continue;
+        if (getOnlineSockets(recipientId).length === 0) continue;
 
         const recipientChat = recipientId === userId
           ? await getGameChat(chatGame.id, recipientId)
           : await getGameChatForPlayer(chatGame.id, recipientId);
-        send(recipientSocket, {
+        sendToOnlineUser(recipientId, {
           type: "game_chat",
           gameId: chatGame.id,
           messages,
@@ -2591,10 +2595,7 @@ if (message.type === "cancel_public_request") {
                 { color: "white" as const, id: currentManagedGame.whitePlayerId },
                 { color: "black" as const, id: currentManagedGame.blackPlayerId }
               ];
-              const playerConnections = players.map(player => ({
-                ...player,
-                socket: getGameConnection(discardedGameId, player.color)
-              }));
+              const playerConnections = players;
 
               await deleteGameChat(discardedGameId);
               const removed = await removeManagedGame(discardedGameId);
@@ -2613,13 +2614,13 @@ if (message.type === "cancel_public_request") {
               }
 
               for (const player of playerConnections) {
-                if (player.socket) {
-                  send(player.socket, {
+                for (const playerSocket of getOnlineSockets(player.id)) {
+                  send(playerSocket, {
                     type: "game_discarded",
                     gameId: discardedGameId,
                     message: "Партия не засчитана и удалена: каждый игрок не успел сделать по два хода."
                   });
-                  sendMyGames(player.socket, player.id);
+                  sendMyGames(playerSocket, player.id);
                 }
               }
 
