@@ -93,6 +93,8 @@ import {
   registerGameConnections,
   connectPlayerToGame,
   getGameConnection,
+  getGameConnections,
+  hasGameConnection,
   disconnectPlayerFromGame,
   removeGameConnections
 } from "./server/src/social/gameManager/gameConnections";
@@ -188,11 +190,11 @@ wss.on("error", error => {
   logError("Ошибка WebSocket-сервера:", error);
 });
 
-const activeUserIds = new Set<string>();
 const aliveSockets = new WeakSet<WebSocket>();
 
 interface OnlineUser {
   socket: WebSocket;
+  sockets: Set<WebSocket>;
   login: string;
   nickname: string;
   avatar: string | null;
@@ -280,6 +282,25 @@ function send(socket: WebSocket, data: object): void {
     socket.terminate();
   }
 }
+
+function getOnlineSockets(userId: string): WebSocket[] {
+  const user = onlineUsers.get(userId);
+  if (!user) return [];
+  for (const candidate of user.sockets) {
+    if (candidate.readyState !== WebSocket.OPEN) user.sockets.delete(candidate);
+  }
+  if (user.sockets.size === 0) {
+    onlineUsers.delete(userId);
+    return [];
+  }
+  if (!user.sockets.has(user.socket)) user.socket = user.sockets.values().next().value!;
+  return Array.from(user.sockets);
+}
+
+function sendToOnlineUser(userId: string, data: object): void {
+  for (const target of getOnlineSockets(userId)) send(target, data);
+}
+
 
 // --------------------------------------------------
 // Завершение партии: архив и рейтинг Эло (K = 32)
@@ -1307,22 +1328,6 @@ wss.on("connection", (socket) => {
     accountLogin: string,
     existingToken?: string
   ) {
-    if (activeUserIds.has(accountId)) {
-      send(socket, {
-        type: "error",
-        message: "Этот аккаунт уже подключён."
-      });
-
-      socket.close();
-      return;
-    }
-
-    // Резервируем аккаунт до первого await: второе соединение
-    // того же аккаунта уже не сможет пройти проверку параллельно.
-    activeUserIds.add(accountId);
-
-    let joined = false;
-
     try {
       const token = existingToken ?? await createSession(accountId);
 
@@ -1340,14 +1345,23 @@ wss.on("connection", (socket) => {
       }
 
       userId = accountId;
-      joined = true;
 
-      onlineUsers.set(accountId, {
-        socket,
-        login: accountLogin,
-        nickname: profile.nickname,
-        avatar: profile.avatar
-      });
+      const existingOnlineUser = onlineUsers.get(accountId);
+      if (existingOnlineUser) {
+        existingOnlineUser.sockets.add(socket);
+        if (existingOnlineUser.socket.readyState !== WebSocket.OPEN) existingOnlineUser.socket = socket;
+        existingOnlineUser.login = accountLogin;
+        existingOnlineUser.nickname = profile.nickname;
+        existingOnlineUser.avatar = profile.avatar;
+      } else {
+        onlineUsers.set(accountId, {
+          socket,
+          sockets: new Set<WebSocket>([socket]),
+          login: accountLogin,
+          nickname: profile.nickname,
+          avatar: profile.avatar
+        });
+      }
 
       log(`Авторизован пользователь ${accountLogin}`);
 
@@ -1414,12 +1428,6 @@ wss.on("connection", (socket) => {
       }
 
       await broadcastOnlinePlayers();
-    } finally {
-      // Если вход не завершился, освобождаем резервирование.
-      // При успешном входе activeUserIds очищается обработчиком close.
-      if (!joined) {
-        activeUserIds.delete(accountId);
-      }
     }
   }
  
@@ -1457,7 +1465,7 @@ wss.on("connection", (socket) => {
 
       if (
         !color ||
-        (!isCompleted && getGameConnection(gameId, color) !== socket)
+        (!isCompleted && !hasGameConnection(gameId, color, socket))
       ) {
         continue;
       }
@@ -1473,7 +1481,7 @@ wss.on("connection", (socket) => {
     for (const managedGame of getPlayerManagedGames(userId)) {
       const color = getPlayerColor(managedGame, userId);
 
-      if (color && getGameConnection(managedGame.id, color) === socket) {
+      if (color && hasGameConnection(managedGame.id, color, socket)) {
         currentGameId = managedGame.id;
         selectedGameBySocket.set(socket, managedGame.id);
 
@@ -3230,56 +3238,43 @@ if (message.type === "cancel_public_request") {
     }
 
     const currentOnlineUser = onlineUsers.get(userId);
+    if (!currentOnlineUser || !currentOnlineUser.sockets.has(socket)) return;
 
-    // Старое соединение не должно удалить состояние нового соединения
-    // того же аккаунта, если события close пришли не по порядку.
-    if (!currentOnlineUser || currentOnlineUser.socket !== socket) {
-      return;
+    currentOnlineUser.sockets.delete(socket);
+    if (currentOnlineUser.sockets.size > 0 && currentOnlineUser.socket === socket) {
+      currentOnlineUser.socket = currentOnlineUser.sockets.values().next().value!;
     }
 
-    log(`Отключился пользователь ${userId}`);
-
-    onlineUsers.delete(userId);
-
     try {
-      const games = getPlayerManagedGames(userId);
-
-      for (const managedGame of games) {
-        // Незавершённые партии переживают закрытие приложения,
-        // потерю сети и выход из аккаунта. Отключаем только сокет игрока.
+      for (const managedGame of getPlayerManagedGames(userId)) {
         const disconnectedColor = getPlayerColor(managedGame, userId);
         const opponentColor: Color | null = disconnectedColor
           ? (disconnectedColor === "white" ? "black" : "white")
           : null;
-
         disconnectPlayerFromGame(managedGame.id, socket);
-
-        if (opponentColor) {
-          const opponentSocket = getGameConnection(
-            managedGame.id,
-            opponentColor
-          );
-
-          if (opponentSocket) {
-            const disconnectedNickname = disconnectedColor === "white"
-              ? managedGame.whiteNickname
-              : managedGame.blackNickname;
-
+        if (opponentColor && disconnectedColor) {
+          const opponentSockets = getGameConnections(managedGame.id, opponentColor);
+          const stillConnected = getGameConnections(managedGame.id, disconnectedColor).length > 0;
+          const nickname = disconnectedColor === "white"
+            ? managedGame.whiteNickname
+            : managedGame.blackNickname;
+          for (const opponentSocket of opponentSockets) {
             send(opponentSocket, {
               type: "opponent_connection",
               gameId: managedGame.id,
-              status: "disconnected",
+              status: stillConnected ? "connected" : "disconnected",
               playerColor: disconnectedColor,
-              nickname: disconnectedNickname
+              nickname
             });
           }
         }
       }
     } finally {
-      // Не разрешаем повторный вход, пока очистка старого соединения
-      // не завершена: иначе можно удалить партию уже после повторного входа.
-      activeUserIds.delete(userId);
-      await broadcastOnlinePlayers();
+      if (getOnlineSockets(userId).length === 0) {
+        onlineUsers.delete(userId);
+        log(`Пользователь ${userId} полностью вышел из сети`);
+        await broadcastOnlinePlayers();
+      }
     }
     })().catch(error => {
       logError("Необработанная ошибка при очистке WebSocket-соединения:", error);
