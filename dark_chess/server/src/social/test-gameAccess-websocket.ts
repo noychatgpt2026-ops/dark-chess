@@ -258,14 +258,6 @@ async function run(): Promise<void> {
       "Второе устройство подключается к уже активной партии того же аккаунта"
     );
 
-    // Закрываем только второе устройство: первая сессия и её партия остаются онлайн.
-    await closeClient(duplicateWhiteSession);
-    duplicateWhiteSession = null;
-    assert(
-      white.socket.readyState === WebSocket.OPEN,
-      "Отключение второго устройства не разрывает первое соединение аккаунта"
-    );
-
     // Посторонний аккаунт пытается отправить ход в активную партию,
     // указав её gameId напрямую. Сервер не должен доверять этому полю.
     spectator.send({
@@ -324,6 +316,25 @@ async function run(): Promise<void> {
     assert(
       whiteAfterFirstMove.isActive === false,
       "После хода только одного игрока игровые часы ещё не запущены"
+    );
+
+    const secondDeviceAfterMove = await duplicateWhiteSession!.waitFor(
+      message => message.type === "game_state" &&
+        message.gameId === gameId &&
+        message.historyLength >= 2,
+      "second device receives live game state updates"
+    );
+    assert(
+      secondDeviceAfterMove.historyLength === whiteAfterFirstMove.historyLength,
+      "Состояние партии синхронизируется между двумя устройствами аккаунта"
+    );
+
+    // Закрываем только второе устройство: первая сессия и её партия остаются онлайн.
+    await closeClient(duplicateWhiteSession);
+    duplicateWhiteSession = null;
+    assert(
+      white.socket.readyState === WebSocket.OPEN,
+      "Отключение второго устройства не разрывает первое соединение аккаунта"
     );
 
     // Белые планируют ход конём во время очереди чёрных.
