@@ -5371,6 +5371,20 @@ void showInvitationDialog() {
     return '$seconds с';
   }
 
+  String gameMovesCountLabel(dynamic value) {
+    final count = (value as num?)?.toInt() ?? 0;
+    final lastTwo = count % 100;
+    final last = count % 10;
+    final word = lastTwo >= 11 && lastTwo <= 14
+        ? 'ходов'
+        : last == 1
+            ? 'ход'
+            : last >= 2 && last <= 4
+                ? 'хода'
+                : 'ходов';
+    return '$count $word';
+  }
+
   Widget buildGamesTable(double width) {
     final games = gamesTableTab == 'my' ? myGames : allGames;
     if (games.isEmpty) {
@@ -5412,7 +5426,7 @@ void showInvitationDialog() {
             const DataColumn(label: Text('Режим')),
             const DataColumn(label: Text('Результат')),
             const DataColumn(label: Text('Победитель')),
-            const DataColumn(label: Text('Длительность')),
+            const DataColumn(label: Text('Время / ходы')),
             const DataColumn(label: Text('Статус')),
           ],
           rows: games.map((game) {
@@ -5433,7 +5447,8 @@ void showInvitationDialog() {
                         : '—')
                 : '${game['whiteNickname'] ?? 'Игрок'} — '
                     '${game['blackNickname'] ?? 'Игрок'}';
-            final duration = gameDurationLabel(game['elapsedMs']);
+            final duration = '${gameDurationLabel(game['elapsedMs'])} · '
+                '${gameMovesCountLabel(game['movesCount'])}';
             final result = game['result']?.toString() ?? '—';
             final winnerName = game['winnerNickname']?.toString() ?? '—';
             final status = game['status']?.toString() ?? '—';
