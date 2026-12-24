@@ -88,12 +88,13 @@ class _RatingHistoryChartPainter extends CustomPainter {
     const barWidth = 12.0;
     const gap = 8.0;
     final chartHeight = (size.height - top - bottom).clamp(1.0, double.infinity);
-    final baseline = top + chartHeight / 2;
+    // Все столбцы растут вверх от одной линии: поражения не уходят ниже нуля.
+    final baseline = top + chartHeight;
     final maxAbs = changes.fold<double>(
       0,
       (maximum, value) => value.abs() > maximum ? value.abs() : maximum,
     );
-    final scale = maxAbs <= 0 ? 1.0 : (chartHeight / 2 - 8) / maxAbs;
+    final scale = maxAbs <= 0 ? 1.0 : (chartHeight - 8) / maxAbs;
 
     final axisPaint = Paint()
       ..color = const Color(0xFF71808B)
@@ -114,11 +115,9 @@ class _RatingHistoryChartPainter extends CustomPainter {
               ? const Color(0xFFE05B5B)
               : const Color(0xFF9AA4AD);
       final paint = Paint()..color = color;
-      final rect = change > 0
+      final rect = barHeight > 0
           ? Rect.fromLTWH(x, baseline - barHeight, barWidth, barHeight)
-          : change < 0
-              ? Rect.fromLTWH(x, baseline, barWidth, barHeight)
-              : Rect.fromLTWH(x, baseline - 1, barWidth, 2);
+          : Rect.fromLTWH(x, baseline - 2, barWidth, 2);
       canvas.drawRRect(
         RRect.fromRectAndRadius(rect, const Radius.circular(2)),
         paint,
