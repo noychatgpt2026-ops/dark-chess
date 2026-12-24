@@ -760,6 +760,9 @@ async function sendGameTables(
       mode: game.mode,
       duration: game.duration,
       elapsedMs,
+      movesCount: archived
+        ? Math.max(0, Number(game.movesCount) || 0)
+        : Math.max(0, game.state.history.length - 1),
       color,
       yourTurn: color !== null && !completedAt && !winner &&
         (archived ? false : game.state.currentTurn === color),
