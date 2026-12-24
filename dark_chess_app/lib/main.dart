@@ -4653,7 +4653,7 @@ void showInvitationDialog() {
           const SizedBox(width: 5),
           Expanded(
             child: Center(
-              child: buildRemainingPieces(color),
+              child: buildCapturedPieces(color),
             ),
           ),
           buildClock(color),
@@ -4662,20 +4662,12 @@ void showInvitationDialog() {
     );
   }
 
-  Widget buildRemainingPieces(String color) {
-    final capturerColor = color == 'white' ? 'black' : 'white';
+  Widget buildCapturedPieces(String color) {
+    // Показываем фигуры противника, которые взял этот игрок.
+    final opponentColor = color == 'white' ? 'black' : 'white';
     final captured = {
-      for (final group in getCapturedGroups(capturerColor))
+      for (final group in getCapturedGroups(color))
         group.key: group.value,
-    };
-
-    const startingCounts = <String, int>{
-      'queen': 1,
-      'bishop': 2,
-      'knight': 2,
-      'rook': 2,
-      'king': 1,
-      'pawn': 8,
     };
 
     Widget pieceRow(List<String> types) {
@@ -4683,13 +4675,10 @@ void showInvitationDialog() {
         mainAxisSize: MainAxisSize.min,
         children: [
           for (final type in types)
-            for (var i = 0;
-                i < (startingCounts[type]! - (captured[type] ?? 0))
-                    .clamp(0, startingCounts[type]!);
-                i++)
+            for (var i = 0; i < (captured[type] ?? 0); i++)
               Padding(
                 padding: const EdgeInsets.symmetric(horizontal: 0.5),
-                child: buildPieceImage(color, type, size: 16),
+                child: buildPieceImage(opponentColor, type, size: 16),
               ),
         ],
       );
