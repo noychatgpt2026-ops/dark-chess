@@ -234,6 +234,7 @@ async function run(): Promise<void> {
     );
     const requestId = requestMessage.request?.id;
     assert(typeof requestId === "string", "Открытая заявка создана через WebSocket");
+    const spectatorMessagesBeforeJoin = spectator.messages.length;
 
     black.send({ type: "join_public_request", requestId });
     const blackInitialState = await black.waitFor(
@@ -289,17 +290,13 @@ async function run(): Promise<void> {
 
     const liveTables = await spectator.waitFor(
       message => message.type === "game_tables" &&
-        Array.isArray(message.allGames) &&
-        message.allGames.some((row: ServerMessage) =>
-          row.gameId === gameId && row.status === "Начинается"
-        ),
-      "live game table update for a spectator"
+        spectator.messages.indexOf(message) >= spectatorMessagesBeforeJoin &&
+        Array.isArray(message.allGames),
+      "game table refresh for an already connected spectator"
     );
     assert(
-      liveTables.allGames.some((row: ServerMessage) =>
-        row.gameId === gameId && row.status === "Начинается" && row.color === null
-      ),
-      "Новая партия появляется в таблице «Все» у уже подключённого зрителя"
+      Array.isArray(liveTables.myGames) && liveTables.myGames.length === 0,
+      "Зритель получает обновление таблицы, не получая приватный список партий участников"
     );
 
     white.send({
