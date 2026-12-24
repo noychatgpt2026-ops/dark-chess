@@ -5430,7 +5430,8 @@ void showInvitationDialog() {
               const DataColumn(label: Text('Чёрный')),
             ],
             const DataColumn(label: Text('Режим')),
-            const DataColumn(label: Text('Результат')),
+            if (gamesTableTab == 'my')
+              const DataColumn(label: Text('Результат')),
             const DataColumn(label: Text('Победитель')),
             const DataColumn(label: Text('Время / ходы')),
           ],
@@ -5565,7 +5566,8 @@ void showInvitationDialog() {
                   ),
                   onTap: rowTap,
                 ),
-                DataCell(Text(result), onTap: rowTap),
+                if (gamesTableTab == 'my')
+                  DataCell(Text(result), onTap: rowTap),
                 DataCell(Text(winnerName), onTap: rowTap),
                 DataCell(Text(duration), onTap: rowTap),
               ],
