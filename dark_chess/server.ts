@@ -1410,9 +1410,14 @@ wss.on("connection", (socket) => {
       }
 
       await broadcastOnlinePlayers();
+    } catch (error) {
+      logError("Ошибка завершения авторизации пользователя:", error);
+      send(socket, {
+        type: "error",
+        message: "Не удалось завершить вход. Повторите попытку."
+      });
     }
-  }
- 
+  } 
 
   // ------------------------------------------------
   // Получение текущей партии
