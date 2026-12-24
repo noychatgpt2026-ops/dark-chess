@@ -716,7 +716,7 @@ void main() {
     final myColorDecoration = myColorMarker.decoration as BoxDecoration;
     expect(myColorDecoration.color, const Color(0xFF4F754F));
     expect(find.text('Борис'), findsOneWidget);
-    expect(find.text('Завершена'), findsOneWidget);
+    expect(find.text('1–0'), findsOneWidget);
     expect(find.text('2 мин'), findsOneWidget);
 
     await tester.tap(find.text('Все'));
