@@ -2686,9 +2686,12 @@ class _ChessHomePageState extends State<ChessHomePage>
                       : () => Navigator.pop(dialogContext),
                   child: const Text('Отмена'),
                 ),
-                ElevatedButton(
-                  onPressed: submitting ? null : submit,
-                  child: const Text('Изменить пароль'),
+                SizedBox(
+                  width: 160,
+                  child: ElevatedButton(
+                    onPressed: submitting ? null : submit,
+                    child: const Text('Изменить пароль'),
+                  ),
                 ),
               ],
             );
