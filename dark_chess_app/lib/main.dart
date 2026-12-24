@@ -5141,13 +5141,17 @@ void showInvitationDialog() {
     // Учитываем только взятия, совершённые к выбранному ходу истории.
     for (var ply = 1; ply <= lastPly; ply++) {
       final move = historyEntries[ply]['move'];
-      if (move is! Map ||
-          move['color']?.toString() != capturerColor) {
-        continue;
-      }
+      if (move is! Map) continue;
 
       final capturedPiece = move['capturedPiece'];
       if (capturedPiece is! Map) continue;
+
+      // Определяем сторону взятой фигуры по самой фигуре, а не по
+      // полю цвета хода: так обе плашки не зависят от метки хода.
+      final capturedColor = capturedPiece['color']?.toString();
+      final expectedCapturedColor =
+          capturerColor == 'white' ? 'black' : 'white';
+      if (capturedColor != expectedCapturedColor) continue;
 
       final type = capturedPiece['type']?.toString();
       if (type == null || !pieceOrder.contains(type)) continue;
