@@ -247,22 +247,23 @@ async function run(): Promise<void> {
     );
     assert(!!gameId, "Два авторизованных игрока подключились к одной партии");
 
-    // Второе соединение пытается войти под тем же аккаунтом белых,
-    // пока первая сессия остаётся активной.
-    duplicateWhiteSession = await createClient(url);
-    duplicateWhiteSession.send({
-      type: "login",
-      login: white.login,
-      password: white.password
-    });
-    const duplicateSessionDenied = await duplicateWhiteSession.waitFor(
-      message => message.type === "error" &&
-        message.message === "Этот аккаунт уже подключён.",
-      "second connection for an already connected player is rejected"
+    // Второе устройство входит в тот же аккаунт во время активной партии.
+    duplicateWhiteSession = await loginClient(url, white.login, white.password);
+    const secondDeviceState = await duplicateWhiteSession.waitFor(
+      message => message.type === "game_state" && message.gameId === gameId,
+      "second device receives the existing active game"
     );
     assert(
-      duplicateSessionDenied.message === "Этот аккаунт уже подключён.",
-      "Сервер запрещает второе одновременное соединение того же аккаунта"
+      secondDeviceState.color === "white",
+      "Второе устройство подключается к уже активной партии того же аккаунта"
+    );
+
+    // Закрываем только второе устройство: первая сессия и её партия остаются онлайн.
+    await closeClient(duplicateWhiteSession);
+    duplicateWhiteSession = null;
+    assert(
+      white.socket.readyState === WebSocket.OPEN,
+      "Отключение второго устройства не разрывает первое соединение аккаунта"
     );
 
     // Посторонний аккаунт пытается отправить ход в активную партию,
