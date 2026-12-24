@@ -5427,7 +5427,6 @@ void showInvitationDialog() {
             const DataColumn(label: Text('Результат')),
             const DataColumn(label: Text('Победитель')),
             const DataColumn(label: Text('Время / ходы')),
-            const DataColumn(label: Text('Статус')),
           ],
           rows: games.map((game) {
             final gameId = game['gameId']?.toString() ?? '';
@@ -5451,7 +5450,6 @@ void showInvitationDialog() {
                 '${gameMovesCountLabel(game['movesCount'])}';
             final result = game['result']?.toString() ?? '—';
             final winnerName = game['winnerNickname']?.toString() ?? '—';
-            final status = game['status']?.toString() ?? '—';
 
             final VoidCallback? rowTap =
                 canOpen && gameId.isNotEmpty && !isSelected
@@ -5523,7 +5521,6 @@ void showInvitationDialog() {
                 DataCell(Text(result), onTap: rowTap),
                 DataCell(Text(winnerName), onTap: rowTap),
                 DataCell(Text(duration), onTap: rowTap),
-                DataCell(Text(status), onTap: rowTap),
               ],
             );
           }).toList(),
