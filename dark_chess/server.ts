@@ -557,15 +557,11 @@ async function broadcastOnlinePlayers() {
   const gameTablesSnapshot = { managedGames, archivedGames };
 
   await Promise.all(users.map(async ([accountId, user]) => {
-    send(user.socket, {
-      type: "online_players",
-      players: onlinePlayers
-    });
-    send(user.socket, {
-      type: "leaderboard",
-      players: leaderboardPlayers
-    });
-    await sendGameTables(user.socket, accountId, gameTablesSnapshot);
+    for (const target of getOnlineSockets(accountId)) {
+      send(target, { type: "online_players", players: onlinePlayers });
+      send(target, { type: "leaderboard", players: leaderboardPlayers });
+      await sendGameTables(target, accountId, gameTablesSnapshot);
+    }
   }));
 }
 
@@ -625,7 +621,7 @@ async function broadcastPublicRequests() {
     const lists = listsByUser.get(targetUserId);
     if (!lists) continue;
 
-    send(user.socket, {
+    sendToOnlineUser(targetUserId, {
       type: "public_requests",
       requests: lists.requests.map(request => ({
         ...request,
@@ -857,17 +853,12 @@ function broadcastGameLists(gameId: string) {
   }
 
   for (const color of ["white", "black"] as Color[]) {
-    const socket = getGameConnection(gameId, color);
-
-    if (!socket) {
-      continue;
-    }
-
     const accountId = color === "white"
       ? managedGame.whitePlayerId
       : managedGame.blackPlayerId;
-
-    sendMyGames(socket, accountId);
+    for (const socket of getGameConnections(gameId, color)) {
+      sendMyGames(socket, accountId);
+    }
   }
 }
 
@@ -918,14 +909,12 @@ function sendGameState(gameId: string) {
   const game = managedGame.state;
 
   for (const color of ["white", "black"] as Color[]) {
-    const socket = getGameConnection(gameId, color);
-
-    if (!socket) {
-      continue;
-    }
+    const sockets = getGameConnections(gameId, color);
+    if (sockets.length === 0) continue;
 
     const view = getGameView(game, color, managedGame.completedAt !== null);
 
+    for (const socket of sockets) {
     send(socket, {
       type: "game_state",
       gameId,
@@ -957,6 +946,7 @@ function sendGameState(gameId: string) {
         ? getPlayerPossibleMoves(game, color, view.visible)
         : {}
     });
+    }
   }
 
   broadcastGameLists(gameId);
@@ -995,13 +985,8 @@ function sendGameClock(gameId: string) {
   if (!clock) return;
 
   for (const color of ["white", "black"] as Color[]) {
-    const socket = getGameConnection(gameId, color);
-    if (socket) {
-      send(socket, {
-        type: "clock_tick",
-        gameId,
-        clock
-      });
+    for (const socket of getGameConnections(gameId, color)) {
+      send(socket, { type: "clock_tick", gameId, clock });
     }
   }
 }
@@ -1266,7 +1251,7 @@ function attachUserToGames(accountId: string, socket: WebSocket) {
     connectPlayerToGame(managedGame.id, color, socket);
 
     const opponentColor: Color = color === "white" ? "black" : "white";
-    const opponentSocket = getGameConnection(managedGame.id, opponentColor);
+    const opponentSockets = getGameConnections(managedGame.id, opponentColor);
     const opponentNickname = opponentColor === "white"
       ? managedGame.whiteNickname
       : managedGame.blackNickname;
@@ -1274,7 +1259,7 @@ function attachUserToGames(accountId: string, socket: WebSocket) {
     send(socket, {
       type: "opponent_connection",
       gameId: managedGame.id,
-      status: opponentSocket ? "connected" : "disconnected",
+      status: opponentSockets.length > 0 ? "connected" : "disconnected",
       playerColor: opponentColor,
       nickname: opponentNickname
     });
@@ -1960,8 +1945,8 @@ if (message.type === "create_invitation") {
 
     const recipient = onlineUsers.get(targetAccount.id);
 
-    if (recipient && recipient.socket.readyState === WebSocket.OPEN) {
-      send(recipient.socket, {
+    if (recipient) {
+      sendToOnlineUser(targetAccount.id, {
         type: "invitations",
         invitations: await getUserInvitations(targetAccount.id)
       });
@@ -2406,11 +2391,8 @@ if (message.type === "cancel_public_request") {
       );
 
       // Обновляем общий список сообщений у каждого подключённого игрока.
-      for (const recipient of onlineUsers.values()) {
-        send(recipient.socket, {
-          type: "global_chat",
-          messages
-        });
+      for (const recipientId of onlineUsers.keys()) {
+        sendToOnlineUser(recipientId, { type: "global_chat", messages });
       }
       return;
     }
