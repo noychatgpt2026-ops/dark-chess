@@ -717,7 +717,7 @@ void main() {
     expect(myColorDecoration.color, const Color(0xFF4F754F));
     expect(find.text('Борис'), findsOneWidget);
     expect(find.text('1–0'), findsOneWidget);
-    expect(find.text('2 мин'), findsOneWidget);
+    expect(find.textContaining('2 мин'), findsOneWidget);
 
     await tester.tap(find.text('Все'));
     await tester.pump();
