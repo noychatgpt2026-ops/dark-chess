@@ -5423,7 +5423,12 @@ void showInvitationDialog() {
             if (gamesTableTab == 'my')
               const DataColumn(label: Text('Цвет')),
             const DataColumn(label: Text('Дата / время')),
-            DataColumn(label: Text(gamesTableTab == 'my' ? 'Противник' : 'Игроки')),
+            if (gamesTableTab == 'my')
+              const DataColumn(label: Text('Противник'))
+            else ...[
+              const DataColumn(label: Text('Белый')),
+              const DataColumn(label: Text('Чёрный')),
+            ],
             const DataColumn(label: Text('Режим')),
             const DataColumn(label: Text('Результат')),
             const DataColumn(label: Text('Победитель')),
@@ -5488,29 +5493,69 @@ void showInvitationDialog() {
                   Text(gameDateLabel(game['createdAt'])),
                   onTap: rowTap,
                 ),
-                DataCell(
-                  Row(
-                    mainAxisSize: MainAxisSize.min,
-                    children: [
-                      if (gamesTableTab == 'my')
-                        buildAvatar(game['opponentAvatar']?.toString(), radius: 13)
-                      else ...[
-                        buildAvatar(game['whiteAvatar']?.toString(), radius: 13),
-                        const SizedBox(width: 3),
-                        buildAvatar(game['blackAvatar']?.toString(), radius: 13),
-                      ],
-                      const SizedBox(width: 7),
-                      Flexible(
-                        child: Text(
-                          players,
-                          maxLines: 1,
-                          overflow: TextOverflow.ellipsis,
+                if (gamesTableTab == 'my')
+                  DataCell(
+                    Row(
+                      mainAxisSize: MainAxisSize.min,
+                      children: [
+                        buildAvatar(
+                          game['opponentAvatar']?.toString(),
+                          radius: 13,
                         ),
-                      ),
-                    ],
+                        const SizedBox(width: 7),
+                        Flexible(
+                          child: Text(
+                            players,
+                            maxLines: 1,
+                            overflow: TextOverflow.ellipsis,
+                          ),
+                        ),
+                      ],
+                    ),
+                    onTap: rowTap,
+                  )
+                else ...[
+                  DataCell(
+                    Row(
+                      mainAxisSize: MainAxisSize.min,
+                      children: [
+                        buildAvatar(
+                          game['whiteAvatar']?.toString(),
+                          radius: 13,
+                        ),
+                        const SizedBox(width: 7),
+                        Flexible(
+                          child: Text(
+                            game['whiteNickname']?.toString() ?? 'Игрок',
+                            maxLines: 1,
+                            overflow: TextOverflow.ellipsis,
+                          ),
+                        ),
+                      ],
+                    ),
+                    onTap: rowTap,
                   ),
-                  onTap: rowTap,
-                ),
+                  DataCell(
+                    Row(
+                      mainAxisSize: MainAxisSize.min,
+                      children: [
+                        buildAvatar(
+                          game['blackAvatar']?.toString(),
+                          radius: 13,
+                        ),
+                        const SizedBox(width: 7),
+                        Flexible(
+                          child: Text(
+                            game['blackNickname']?.toString() ?? 'Игрок',
+                            maxLines: 1,
+                            overflow: TextOverflow.ellipsis,
+                          ),
+                        ),
+                      ],
+                    ),
+                    onTap: rowTap,
+                  ),
+                ],
                 DataCell(
                   Center(
                     child: buildGameModeIcon(
