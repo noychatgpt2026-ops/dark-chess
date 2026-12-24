@@ -1,66 +1,47 @@
+import assert from "node:assert/strict";
 import { WebSocket } from "ws";
 
 import {
-  registerGameConnections,
   connectPlayerToGame,
-  getGameConnection,
   disconnectPlayerFromGame,
+  getGameConnection,
+  getGameConnections,
+  hasGameConnection,
   removeGameConnections
 } from "./gameConnections";
 
-function assert(condition: boolean, message: string): void {
-  if (!condition) {
-    throw new Error(`FAIL: ${message}`);
-  }
-
-  console.log(`PASS: ${message}`);
+function fakeSocket(): WebSocket {
+  return { readyState: WebSocket.OPEN } as WebSocket;
 }
 
-// Создаём тестовые соединения.
-const whiteSocket = {} as WebSocket;
-const blackSocket = {} as WebSocket;
-const otherSocket = {} as WebSocket;
+const gameId = "multi-device-test";
+const whiteDesktop = fakeSocket();
+const whitePhone = fakeSocket();
+const blackDesktop = fakeSocket();
 
-registerGameConnections("game-1");
-registerGameConnections("game-2");
+try {
+  connectPlayerToGame(gameId, "white", whiteDesktop);
+  connectPlayerToGame(gameId, "white", whitePhone);
+  connectPlayerToGame(gameId, "black", blackDesktop);
 
-connectPlayerToGame("game-1", "white", whiteSocket);
-connectPlayerToGame("game-1", "black", blackSocket);
+  assert.equal(getGameConnections(gameId, "white").length, 2);
+  assert.equal(getGameConnection(gameId, "white"), whiteDesktop);
+  assert.equal(hasGameConnection(gameId, "white", whitePhone), true);
+  assert.equal(getGameConnections(gameId, "black").length, 1);
 
-connectPlayerToGame("game-2", "white", otherSocket);
+  disconnectPlayerFromGame(gameId, whitePhone);
+  assert.equal(getGameConnections(gameId, "white").length, 1);
+  assert.equal(hasGameConnection(gameId, "white", whiteDesktop), true);
+  assert.equal(hasGameConnection(gameId, "white", whitePhone), false);
 
-assert(
-  getGameConnection("game-1", "white") === whiteSocket,
-  "Соединение белого игрока сохранено"
-);
+  disconnectPlayerFromGame(gameId, whiteDesktop);
+  assert.equal(getGameConnections(gameId, "white").length, 0);
+  assert.equal(getGameConnections(gameId, "black").length, 1);
 
-assert(
-  getGameConnection("game-1", "black") === blackSocket,
-  "Соединение чёрного игрока сохранено"
-);
+  removeGameConnections(gameId);
+  assert.equal(getGameConnections(gameId, "black").length, 0);
 
-assert(
-  getGameConnection("game-2", "white") === otherSocket,
-  "Вторая партия имеет отдельное соединение"
-);
-
-disconnectPlayerFromGame("game-1", whiteSocket);
-
-assert(
-  getGameConnection("game-1", "white") === null,
-  "Отключение белого игрока обработано"
-);
-
-assert(
-  getGameConnection("game-1", "black") === blackSocket,
-  "Соединение соперника осталось активным"
-);
-
-removeGameConnections("game-2");
-
-assert(
-  getGameConnection("game-2", "white") === null,
-  "Соединения удалённой партии очищены"
-);
-
-console.log("\nВсе тесты завершены.");
+  console.log("PASS: multiple device connections per game player");
+} finally {
+  removeGameConnections(gameId);
+}
