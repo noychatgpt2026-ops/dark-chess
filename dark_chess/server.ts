@@ -1261,11 +1261,10 @@ function attachUserToGames(accountId: string, socket: WebSocket) {
       nickname: opponentNickname
     });
 
-    if (opponentSocket) {
-      const reconnectingNickname = color === "white"
-        ? managedGame.whiteNickname
-        : managedGame.blackNickname;
-
+    const reconnectingNickname = color === "white"
+      ? managedGame.whiteNickname
+      : managedGame.blackNickname;
+    for (const opponentSocket of opponentSockets) {
       send(opponentSocket, {
         type: "opponent_connection",
         gameId: managedGame.id,
