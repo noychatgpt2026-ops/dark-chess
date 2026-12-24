@@ -708,7 +708,7 @@ void main() {
     await tester.pump();
 
     var table = tester.widget<DataTable>(find.byType(DataTable));
-    expect(table.columns.length, 8);
+    expect(table.columns.length, 7);
     expect(table.rows.length, 1);
     final myColorCell = table.rows.single.cells[0].child as Center;
     expect(myColorCell.child, isA<Container>());
