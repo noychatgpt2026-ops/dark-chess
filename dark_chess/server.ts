@@ -3221,7 +3221,7 @@ if (message.type === "cancel_public_request") {
     } finally {
       if (getOnlineSockets(userId).length === 0) {
         onlineUsers.delete(userId);
-        log(`Пользователь ${userId} полностью вышел из сети`);
+        log(`Отключился пользователь ${userId}: все устройства вышли из сети`);
         await broadcastOnlinePlayers();
       }
     }
