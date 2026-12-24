@@ -1044,10 +1044,18 @@ async function sendGameStateToSocket(
   if (!archivedGame) return;
 
   const view = getGameView(archivedGame.finalGame, "white", true);
+  // Сохраняем цвет участника при просмотре архивной партии.
+  // Для стороннего зрителя цвет остаётся null.
+  const archivedPlayerColor: Color | null =
+    archivedGame.whitePlayerId === accountId
+      ? "white"
+      : archivedGame.blackPlayerId === accountId
+        ? "black"
+        : null;
   send(socket, {
     type: "game_state",
     gameId,
-    color: null,
+    color: archivedPlayerColor,
     mode: archivedGame.mode,
     whiteNickname: archivedGame.whiteNickname,
     blackNickname: archivedGame.blackNickname,
