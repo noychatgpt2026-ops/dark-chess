@@ -783,7 +783,10 @@ async function sendGameTables(
   // повторно как незавершённую.
   const archivedIds = new Set(archivedGames.map(game => game.id));
   const managedRows = managedGames
-    .filter(game => !archivedIds.has(game.id))
+    .filter(game =>
+      !archivedIds.has(game.id) &&
+      (game.completedAt != null || game.state.winner != null)
+    )
     .map(game => toRow(game, false, false));
   const archivedRows = archivedGames
     .map(game => toRow(game, true, true));
