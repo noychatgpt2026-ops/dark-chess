@@ -5420,7 +5420,8 @@ void showInvitationDialog() {
           dataRowMinHeight: 48,
           dataRowMaxHeight: 58,
           columns: [
-            const DataColumn(label: Text('Цвет')),
+            if (gamesTableTab == 'my')
+              const DataColumn(label: Text('Цвет')),
             const DataColumn(label: Text('Дата / время')),
             DataColumn(label: Text(gamesTableTab == 'my' ? 'Противник' : 'Игроки')),
             const DataColumn(label: Text('Режим')),
@@ -5459,6 +5460,7 @@ void showInvitationDialog() {
             return DataRow(
               selected: isSelected,
               cells: [
+                if (gamesTableTab == 'my')
                 DataCell(
                   Center(
                     child: color == 'white' || color == 'black'
