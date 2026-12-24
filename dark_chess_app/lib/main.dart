@@ -2745,42 +2745,6 @@ class _ChessHomePageState extends State<ChessHomePage>
           '${local.year}';
     }
 
-    String formatTime(dynamic value) {
-      if (value == null) return 'Не указано';
-
-      final date = DateTime.tryParse(value.toString());
-      if (date == null) return 'Не указано';
-
-      final local = date.toLocal();
-      return '${local.hour.toString().padLeft(2, '0')}:'
-          '${local.minute.toString().padLeft(2, '0')}';
-    }
-
-    String opponentForGame(String gameId) {
-      final rawGames = publicProfile?['games'];
-      if (rawGames is! List) return '—';
-
-      for (final item in rawGames) {
-        if (item is! Map || item['id']?.toString() != gameId) {
-          continue;
-        }
-
-        final viewedUserId = publicProfileUserId;
-        if (viewedUserId != null &&
-            item['whitePlayerId']?.toString() == viewedUserId) {
-          return item['blackNickname']?.toString() ?? '—';
-        }
-        if (viewedUserId != null &&
-            item['blackPlayerId']?.toString() == viewedUserId) {
-          return item['whiteNickname']?.toString() ?? '—';
-        }
-
-        return '—';
-      }
-
-      return '—';
-    }
-
     Widget buildModeStats(String title, String mode) {
       final rawStats = statistics[mode];
       final stats = rawStats is Map
