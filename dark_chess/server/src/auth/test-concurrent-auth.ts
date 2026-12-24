@@ -260,20 +260,18 @@ async function runTest(): Promise<void> {
     const successCount = results.filter(
       result => result.type === "auth_success"
     ).length;
-    const duplicateErrors = results.filter(
-      result =>
-        result.type === "error" &&
-        (result.message ?? "").toLowerCase().includes("аккаунт") &&
-        (result.message ?? "").toLowerCase().includes("подключ")
-    ).length;
 
     assert(
-      successCount === 1,
-      "Ровно одно из двух одновременных подключений получает auth_success"
+      successCount === 2,
+      "Оба одновременных подключения одного аккаунта получают auth_success"
     );
+
+    // Закрытие одного устройства не должно отключать второе.
+    socket1.close();
+    await new Promise(resolvePromise => setTimeout(resolvePromise, 150));
     assert(
-      duplicateErrors === 1,
-      "Второе подключение получает ошибку о уже подключённом аккаунте"
+      socket2.readyState === WebSocket.OPEN,
+      "Второе устройство остаётся подключённым после закрытия первого"
     );
 
     console.log("\nВсе тесты одновременной авторизации пройдены.");
