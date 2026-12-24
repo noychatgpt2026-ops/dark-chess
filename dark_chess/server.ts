@@ -384,20 +384,17 @@ async function finalizeCompletedGame(
       managedGame.duration
     );
 
-    const loserSocket = getGameConnection(gameId, loserColor);
-    if (
-      offer.status === "pending" &&
-      loserSocket &&
-      loserSocket.readyState === WebSocket.OPEN
-    ) {
-      send(loserSocket, {
-        type: "rematch_available",
-        offerId: offer.id,
-        opponentUserId: offer.opponentUserId,
-        opponentNickname: offer.opponentNickname,
-        mode: offer.mode,
-        duration: offer.duration
-      });
+    if (offer.status === "pending") {
+      for (const loserSocket of getGameConnections(gameId, loserColor)) {
+        send(loserSocket, {
+          type: "rematch_available",
+          offerId: offer.id,
+          opponentUserId: offer.opponentUserId,
+          opponentNickname: offer.opponentNickname,
+          mode: offer.mode,
+          duration: offer.duration
+        });
+      }
     }
 
     rematchOfferSentForGames.add(gameId);
@@ -2690,11 +2687,7 @@ if (message.type === "cancel_public_request") {
             await setManagedGameDrawOffer(currentManagedGame.id, null);
             sendGameState(currentManagedGame.id);
 
-            const offererSocket = getGameConnection(
-              currentManagedGame.id,
-              offerer
-            );
-            if (offererSocket) {
+            for (const offererSocket of getGameConnections(currentManagedGame.id, offerer)) {
               send(offererSocket, {
                 type: "draw_offer_declined",
                 gameId: currentManagedGame.id
@@ -3029,11 +3022,7 @@ if (message.type === "cancel_public_request") {
         const offererColor = currentManagedGame.drawOfferBy;
         await setManagedGameDrawOffer(currentManagedGame.id, null);
 
-        const offererSocket = getGameConnection(
-          currentManagedGame.id,
-          offererColor
-        );
-        if (offererSocket) {
+        for (const offererSocket of getGameConnections(currentManagedGame.id, offererColor)) {
           send(offererSocket, {
             type: "draw_offer_expired",
             gameId: currentManagedGame.id
@@ -3079,11 +3068,7 @@ if (message.type === "cancel_public_request") {
         );
 
         if (!isStillLegal) {
-          const premoveSocket = getGameConnection(
-            currentManagedGame.id,
-            nextColor
-          );
-          if (premoveSocket) {
+          for (const premoveSocket of getGameConnections(currentManagedGame.id, nextColor)) {
             send(premoveSocket, {
               type: "premove_cancelled",
               gameId: currentManagedGame.id,
@@ -3110,11 +3095,7 @@ if (message.type === "cancel_public_request") {
           const offererColor = currentManagedGame.drawOfferBy;
           await setManagedGameDrawOffer(currentManagedGame.id, null);
 
-          const offererSocket = getGameConnection(
-            currentManagedGame.id,
-            offererColor
-          );
-          if (offererSocket) {
+          for (const offererSocket of getGameConnections(currentManagedGame.id, offererColor)) {
             send(offererSocket, {
               type: "draw_offer_expired",
               gameId: currentManagedGame.id
@@ -3141,11 +3122,7 @@ if (message.type === "cancel_public_request") {
           await activateManagedGame(currentManagedGame.id);
         }
 
-        const premoveSocket = getGameConnection(
-          currentManagedGame.id,
-          nextColor
-        );
-        if (premoveSocket) {
+        for (const premoveSocket of getGameConnections(currentManagedGame.id, nextColor)) {
           send(premoveSocket, {
             type: "premove_executed",
             gameId: currentManagedGame.id
