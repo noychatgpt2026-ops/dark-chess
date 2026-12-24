@@ -1793,7 +1793,7 @@ requestId?: unknown;
       const onlineUser = onlineUsers.get(userId);
       if (onlineUser) onlineUser.avatar = result.profile.avatar;
 
-      send(socket, { type: "avatar_updated", profile: result.profile });
+      sendToOnlineUser(userId, { type: "avatar_updated", profile: result.profile });
 
       // Обновляем аватары во всех открытых партиях этого игрока.
       // Второй участник также получает новое игровое состояние.
@@ -1850,7 +1850,7 @@ requestId?: unknown;
         onlineUser.nickname = result.profile.nickname;
       }
 
-      send(socket, {
+      sendToOnlineUser(userId, {
         type: "profile_updated",
         profile: result.profile
       });
@@ -1953,7 +1953,7 @@ if (message.type === "create_invitation") {
       });
     }
 
-    send(socket, {
+    sendToOnlineUser(userId, {
       type: "invitations",
       invitations: await getUserInvitations(userId)
     });
