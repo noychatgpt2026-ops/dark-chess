@@ -724,9 +724,9 @@ void main() {
 
     table = tester.widget<DataTable>(find.byType(DataTable));
     expect(table.rows.length, 1);
-    final spectatorColorCell = table.rows.single.cells[0].child as Center;
-    expect(spectatorColorCell.child, isA<Text>());
-    expect((spectatorColorCell.child as Text).data, '—');
+    // В общей таблице первая колонка — дата, отдельной колонки цвета нет.
+    final spectatorDateCell = table.rows.single.cells[0].child as Text;
+    expect(spectatorDateCell.data, isNotEmpty);
     // Выбор партии выполняется нажатием на ячейку, без встроенного
     // чекбокса DataRow.
     expect(table.rows.single.onSelectChanged, isNull);
