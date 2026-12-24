@@ -3238,7 +3238,6 @@ if (message.type === "cancel_public_request") {
     }
     })().catch(error => {
       logError("Необработанная ошибка при очистке WebSocket-соединения:", error);
-      if (userId) activeUserIds.delete(userId);
     });
   });
 
