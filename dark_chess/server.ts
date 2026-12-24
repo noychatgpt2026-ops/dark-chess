@@ -2037,10 +2037,7 @@ sendGameState(game.id);
 await broadcastOnlinePlayers();
 }
 
-send(socket, {
-          type: "invitation_updated",
-          invitation
-        });
+sendToOnlineUser(userId, { type: "invitation_updated", invitation });
 
         const sender = onlineUsers.get(invitation.fromUserId);
 
@@ -2051,19 +2048,13 @@ send(socket, {
           });
         }
 
-        send(socket, {
-          type: "invitations",
-          invitations: await getUserInvitations(userId)
-        });
+        sendToOnlineUser(userId, { type: "invitations", invitations: await getUserInvitations(userId) });
       } catch (error) {
         if (acceptedInvitationId) {
           try {
             await rollbackAcceptedInvitation(acceptedInvitationId, userId);
             const refreshedInvitations = await getUserInvitations(userId);
-            send(socket, {
-              type: "invitations",
-              invitations: refreshedInvitations
-            });
+            sendToOnlineUser(userId, { type: "invitations", invitations: refreshedInvitations });
             const rolledBackInvitation = refreshedInvitations.find(
               item => item.id === acceptedInvitationId
             );
@@ -2113,10 +2104,7 @@ send(socket, {
           userId
         );
 
-        send(socket, {
-          type: "invitation_updated",
-          invitation
-        });
+        sendToOnlineUser(userId, { type: "invitation_updated", invitation });
 
         const recipient = onlineUsers.get(invitation.toUserId);
 
@@ -2127,10 +2115,7 @@ send(socket, {
           });
         }
 
-        send(socket, {
-          type: "invitations",
-          invitations: await getUserInvitations(userId)
-        });
+        sendToOnlineUser(userId, { type: "invitations", invitations: await getUserInvitations(userId) });
       } catch (error) {
         send(socket, {
           type: "error",
