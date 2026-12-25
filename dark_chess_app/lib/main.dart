@@ -3022,13 +3022,30 @@ class _ChessHomePageState extends State<ChessHomePage>
                           ),
                         ),
                         const SizedBox(width: 12),
-                        Expanded(
+                        Flexible(
                           child: Text(
                             profile['nickname']?.toString() ?? 'Игрок',
                             maxLines: 1,
                             overflow: TextOverflow.ellipsis,
                           ),
                         ),
+                        if (publicProfileUserId != currentUserId)
+                          IconButton(
+                            constraints: const BoxConstraints.tightFor(
+                              width: 48,
+                              height: 48,
+                            ),
+                            padding: EdgeInsets.zero,
+                            tooltip: 'Пригласить в партию',
+                            icon: const Icon(
+                              Icons.sports_esports,
+                              color: Color(0xFF55C6A9),
+                            ),
+                            onPressed: () {
+                              Navigator.pop(dialogContext);
+                              showInvitationDialog();
+                            },
+                          ),
                         IconButton(
                           constraints: const BoxConstraints.tightFor(
                             width: 48,
@@ -3075,23 +3092,6 @@ class _ChessHomePageState extends State<ChessHomePage>
                             color: Colors.white70,
                           ),
                         ),
-                        if (publicProfileUserId != currentUserId)
-                          IconButton(
-                            constraints: const BoxConstraints.tightFor(
-                              width: 48,
-                              height: 48,
-                            ),
-                            padding: EdgeInsets.zero,
-                            tooltip: 'Пригласить в партию',
-                            icon: const Icon(
-                              Icons.sports_esports,
-                              color: Color(0xFF55C6A9),
-                            ),
-                            onPressed: () {
-                              Navigator.pop(dialogContext);
-                              showInvitationDialog();
-                            },
-                          ),
                       ],
                     );
                   },
