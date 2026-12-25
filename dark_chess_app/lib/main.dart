@@ -4708,9 +4708,9 @@ void showInvitationDialog() {
 
   Widget buildPlayer(String name, String color) {
     final isWhite = color == 'white';
-    // Панель показывает взятые фигуры соперника:
-    // белые фигуры — тёмно-зелёная плашка, чёрные — светло-зелёная.
-    final capturedWhite = color == 'black';
+    // Плашка определяется цветом игрока, который срубил фигуры:
+    // белые — тёмно-зелёная, чёрные — светло-зелёная.
+    final capturedByWhite = color == 'white';
     final isCurrentTurn = !gameCompleted &&
         shownWinner == null &&
         !isReviewing &&
@@ -4720,14 +4720,14 @@ void showInvitationDialog() {
       duration: const Duration(milliseconds: 180),
       padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 5),
       decoration: BoxDecoration(
-        color: capturedWhite
+        color: capturedByWhite
             ? const Color(0xFF4F754F)
             : const Color(0xFFC1D9B4),
         borderRadius: BorderRadius.circular(9),
         border: Border.all(
           color: isCurrentTurn
               ? const Color(0xFF35D07F)
-              : capturedWhite
+              : capturedByWhite
                   ? const Color(0xFF355535)
                   : const Color(0xFFA4C398),
           width: isCurrentTurn ? 2 : 1,
