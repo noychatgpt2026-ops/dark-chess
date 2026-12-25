@@ -5929,11 +5929,6 @@ void showInvitationDialog() {
       builder: (dialogContext) => AlertDialog(
         backgroundColor: const Color(0xFF1B242E),
         title: const Text('Сдаться?'),
-        content: const Text(
-          'Если каждый игрок ещё не сделал по два хода, партия будет удалена '
-          'без записи в историю. После этого порога результат сохранится, '
-          'а победа будет присуждена сопернику.',
-        ),
         actions: [
           TextButton(
             onPressed: () => Navigator.pop(dialogContext, false),
@@ -6157,11 +6152,6 @@ void showInvitationDialog() {
       (game) => game['gameId'] == currentGameId,
     ).toList();
 
-    final opponentName = selectedGame.isNotEmpty
-        ? selectedGame.first['opponentNickname']?.toString() ??
-            'Соперник'
-        : 'Соперник';
-
     // На широком экране браузера доска и её верхние элементы находятся слева,
     // а история, результат и управление — справа.
     final isWideWebLayout = kIsWeb && MediaQuery.sizeOf(context).width >= 900;
@@ -6176,8 +6166,14 @@ void showInvitationDialog() {
         ? heightBasedContentWidth
         : widthBasedContentWidth;
     final boardDisplaySize = contentWidth;
-  	  final topPlayerName = opponentName;
-	final bottomPlayerName = 'Вы';
+    final topPlayerColor = playerColor == 'white' ? 'black' : 'white';
+    final bottomPlayerColor = playerColor ?? 'white';
+    final topPlayerName = topPlayerColor == 'white'
+        ? currentGameWhiteNickname ?? 'Белые'
+        : currentGameBlackNickname ?? 'Чёрные';
+    final bottomPlayerName = bottomPlayerColor == 'white'
+        ? currentGameWhiteNickname ?? 'Белые'
+        : currentGameBlackNickname ?? 'Чёрные';
 
 
     if (isWideWebLayout) {
@@ -6266,7 +6262,7 @@ void showInvitationDialog() {
           width: contentWidth,
           child: buildPlayer(
             topPlayerName,
-            playerColor == 'white' ? 'black' : 'white',
+            topPlayerColor,
           ),
         ),
         const SizedBox(height: 0),
@@ -6325,7 +6321,7 @@ void showInvitationDialog() {
           width: contentWidth,
           child: buildPlayer(
             bottomPlayerName,
-            playerColor ?? 'white',
+            bottomPlayerColor,
           ),
         ),
 
