@@ -2857,19 +2857,120 @@ class _ChessHomePageState extends State<ChessHomePage>
                         .toList();
                     const barWidth = 12.0;
                     const barGap = 8.0;
-                    final chartWidth = (changes.length * (barWidth + barGap) + barGap)
-                        .toDouble()
-                        .clamp(320.0, double.infinity);
+                    const chartHeight = 190.0;
+                    const baselineFromBottom = 22.0;
+                    const maxBarHeight = chartHeight - 14.0 - baselineFromBottom - 8.0;
+                    final maxAbs = changes.fold<double>(
+                      0,
+                      (maximum, value) =>
+                          value.abs() > maximum ? value.abs() : maximum,
+                    );
+                    final chartWidth =
+                        (changes.length * (barWidth + barGap) + barGap)
+                            .toDouble()
+                            .clamp(320.0, double.infinity);
+                    String resultLabel(dynamic result) {
+                      switch (result?.toString()) {
+                        case 'win':
+                          return 'Победа';
+                        case 'loss':
+                          return 'Поражение';
+                        case 'draw':
+                          return 'Ничья';
+                        default:
+                          return 'Результат не указан';
+                      }
+                    }
+
+                    String completedDate(Map<String, dynamic> item) {
+                      final raw = item['completedAt'] ?? item['playedAt'];
+                      final date = DateTime.tryParse(raw?.toString() ?? '');
+                      if (date == null) return 'Дата не указана';
+                      final local = date.toLocal();
+                      return '${local.day.toString().padLeft(2, '0')}.${local.month.toString().padLeft(2, '0')}.${local.year} '
+                          '${local.hour.toString().padLeft(2, '0')}:${local.minute.toString().padLeft(2, '0')}';
+                    }
+
                     return SizedBox(
-                      height: 190,
+                      height: chartHeight,
                       width: double.infinity,
                       child: SingleChildScrollView(
                         scrollDirection: Axis.horizontal,
                         child: SizedBox(
                           width: chartWidth,
-                          height: 190,
-                          child: CustomPaint(
-                            painter: _RatingHistoryChartPainter(changes),
+                          height: chartHeight,
+                          child: Stack(
+                            children: [
+                              Positioned(
+                                left: 0,
+                                right: 0,
+                                bottom: baselineFromBottom - 0.5,
+                                child: Container(
+                                  height: 1,
+                                  color: const Color(0xFF71808B),
+                                ),
+                              ),
+                              Positioned(
+                                left: barGap / 2,
+                                right: barGap / 2,
+                                top: 0,
+                                bottom: baselineFromBottom,
+                                child: Row(
+                                  crossAxisAlignment: CrossAxisAlignment.stretch,
+                                  children: List.generate(ordered.length, (index) {
+                                    final item = ordered[index];
+                                    final change = changes[index];
+                                    final barHeight = maxAbs <= 0
+                                        ? 2.0
+                                        : (change.abs() / maxAbs * maxBarHeight)
+                                            .clamp(2.0, maxBarHeight);
+                                    final color = change > 0
+                                        ? const Color(0xFF35C878)
+                                        : change < 0
+                                            ? const Color(0xFFE05B5B)
+                                            : const Color(0xFF9AA4AD);
+                                    final signedChange = change > 0
+                                        ? '+${change.toStringAsFixed(0)}'
+                                        : change.toStringAsFixed(0);
+                                    final ratingAfter =
+                                        (item['ratingAfter'] as num?)?.toStringAsFixed(0) ??
+                                            '—';
+                                    final tooltip = [
+                                      completedDate(item),
+                                      resultLabel(item['result']),
+                                      'Изменение рейтинга: $signedChange',
+                                      'Рейтинг после партии: $ratingAfter',
+                                    ].join('\n');
+                                    return SizedBox(
+                                      width: barWidth + barGap,
+                                      child: Align(
+                                        alignment: Alignment.bottomCenter,
+                                        child: Tooltip(
+                                          message: tooltip,
+                                          waitDuration:
+                                              const Duration(milliseconds: 250),
+                                          showDuration:
+                                              const Duration(seconds: 5),
+                                          preferBelow: false,
+                                          child: MouseRegion(
+                                            cursor: SystemMouseCursors.click,
+                                            child: Container(
+                                              width: barWidth,
+                                              height: barHeight,
+                                              decoration: BoxDecoration(
+                                                color: color,
+                                                borderRadius:
+                                                    BorderRadius.circular(2),
+                                              ),
+                                            ),
+                                          ),
+                                        ),
+                                      ),
+                                    );
+                                  }),
+                                ),
+                              ),
+                            ],
                           ),
                         ),
                       ),
