@@ -1562,6 +1562,11 @@ class _ChessHomePageState extends State<ChessHomePage>
         gameChatUnreadByGame[chatGameId] = unread;
         if (chatGameId == currentGameId) {
           gameChatUnreadCount = unread;
+          // Обновляем кнопку чата, когда новое сообщение пришло
+          // в открытую партию, но сам экран переписки закрыт.
+          if (!gameChatDialogOpen) {
+            setState(() {});
+          }
           final rawMessages = message['messages'];
           gameChatMessages = rawMessages is List
               ? rawMessages
@@ -6241,7 +6246,44 @@ void showInvitationDialog() {
                   height: 48,
                   child: OutlinedButton.icon(
                     onPressed: currentGameChatAllowed ? openGameChat : null,
-                    icon: const Icon(Icons.chat_bubble_outline),
+                    icon: Stack(
+                      clipBehavior: Clip.none,
+                      children: [
+                        const Icon(Icons.chat_bubble_outline),
+                        if (currentGameId != null &&
+                            (gameChatUnreadByGame[currentGameId!] ?? 0) > 0)
+                          Positioned(
+                            right: -10,
+                            top: -8,
+                            child: Container(
+                              constraints: const BoxConstraints(
+                                minWidth: 18,
+                                minHeight: 18,
+                              ),
+                              padding: const EdgeInsets.symmetric(
+                                horizontal: 5,
+                                vertical: 2,
+                              ),
+                              decoration: const BoxDecoration(
+                                color: Color(0xFFFF3B30),
+                                borderRadius: BorderRadius.all(Radius.circular(10)),
+                              ),
+                              alignment: Alignment.center,
+                              child: Text(
+                                (gameChatUnreadByGame[currentGameId!] ?? 0) > 99
+                                    ? '99+'
+                                    : '${gameChatUnreadByGame[currentGameId!]}',
+                                style: const TextStyle(
+                                  color: Colors.white,
+                                  fontSize: 10,
+                                  fontWeight: FontWeight.w700,
+                                  height: 1,
+                                ),
+                              ),
+                            ),
+                          ),
+                      ],
+                    ),
                     label: const Text('Чат'),
                   ),
                 ),
@@ -6424,7 +6466,44 @@ void showInvitationDialog() {
                   height: 48,
                   child: OutlinedButton.icon(
                     onPressed: currentGameChatAllowed ? openGameChat : null,
-                    icon: const Icon(Icons.chat_bubble_outline),
+                    icon: Stack(
+                      clipBehavior: Clip.none,
+                      children: [
+                        const Icon(Icons.chat_bubble_outline),
+                        if (currentGameId != null &&
+                            (gameChatUnreadByGame[currentGameId!] ?? 0) > 0)
+                          Positioned(
+                            right: -10,
+                            top: -8,
+                            child: Container(
+                              constraints: const BoxConstraints(
+                                minWidth: 18,
+                                minHeight: 18,
+                              ),
+                              padding: const EdgeInsets.symmetric(
+                                horizontal: 5,
+                                vertical: 2,
+                              ),
+                              decoration: const BoxDecoration(
+                                color: Color(0xFFFF3B30),
+                                borderRadius: BorderRadius.all(Radius.circular(10)),
+                              ),
+                              alignment: Alignment.center,
+                              child: Text(
+                                (gameChatUnreadByGame[currentGameId!] ?? 0) > 99
+                                    ? '99+'
+                                    : '${gameChatUnreadByGame[currentGameId!]}',
+                                style: const TextStyle(
+                                  color: Colors.white,
+                                  fontSize: 10,
+                                  fontWeight: FontWeight.w700,
+                                  height: 1,
+                                ),
+                              ),
+                            ),
+                          ),
+                      ],
+                    ),
                     label: const Text('Чат'),
                   ),
                 ),
