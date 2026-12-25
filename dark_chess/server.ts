@@ -358,7 +358,8 @@ async function finalizeCompletedGame(
     managedGame.blackPlayerId,
     gameId,
     managedGame.mode as GameMode,
-    winner
+    winner,
+    completedAt
   );
 
   // Предложение сохраняется даже если проигравший сейчас офлайн.
