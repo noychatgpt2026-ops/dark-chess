@@ -129,7 +129,7 @@ function logError(...args: any[]): void {
   originalConsoleError(`[${logTimestamp()}]`, ...args);
 }
 
-const Версия = 2612220351;
+const Версия = 2612251900;
 
 const avatarDirectory = join(dataDirectory, "avatars");
 
