@@ -2850,25 +2850,33 @@ class _ChessHomePageState extends State<ChessHomePage>
                                   color: const Color(0xFF9AA4AD),
                                 ),
                               ),
-                              ...List.generate(3, (tickIndex) {
-                                final value = axisMax -
-                                    (ratingRange * tickIndex / 2);
-                                final y = plotTop +
-                                    (maxBarHeight * tickIndex / 2);
-                                return Positioned(
-                                  left: 0,
-                                  top: y - 9,
-                                  width: axisWidth - 7,
-                                  child: Text(
-                                    value.toStringAsFixed(0),
-                                    textAlign: TextAlign.right,
-                                    style: const TextStyle(
-                                      fontSize: 11,
-                                      color: Color(0xFF9DD7E8),
+                              ...(() {
+                                final firstTick =
+                                    (axisMin / 100).ceil() * 100;
+                                final lastTick =
+                                    (axisMax / 100).floor() * 100;
+                                final tickCount =
+                                    ((lastTick - firstTick) / 100).floor() + 1;
+                                return List.generate(tickCount, (tickIndex) {
+                                  final value = firstTick + tickIndex * 100;
+                                  final y = plotTop +
+                                      ((axisMax - value) / ratingRange) *
+                                          maxBarHeight;
+                                  return Positioned(
+                                    left: 0,
+                                    top: y - 9,
+                                    width: axisWidth - 7,
+                                    child: Text(
+                                      value.toStringAsFixed(0),
+                                      textAlign: TextAlign.right,
+                                      style: const TextStyle(
+                                        fontSize: 11,
+                                        color: Color(0xFF9DD7E8),
+                                      ),
                                     ),
-                                  ),
-                                );
-                              }),
+                                  );
+                                });
+                              })(),
                               Positioned(
                                 left: axisWidth,
                                 right: 0,
