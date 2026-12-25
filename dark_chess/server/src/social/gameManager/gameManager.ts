@@ -494,7 +494,11 @@ export async function completeManagedGame(
     }
 
     if (!game.completedAt) {
-      game.completedAt = new Date().toISOString();
+      const now = Date.now();
+      const frozenClock = getClockValues(game, now);
+      game.whiteTimeRemainingMs = frozenClock.whiteTimeRemainingMs;
+      game.blackTimeRemainingMs = frozenClock.blackTimeRemainingMs;
+      game.completedAt = new Date(now).toISOString();
       game.turnStartedAt = null;
       game.completionReason = reason;
       game.drawOfferBy = null;
@@ -527,7 +531,11 @@ export async function finishManagedGame(
       finalHistoryEntry.winner = winner;
     }
 
-    game.completedAt = new Date().toISOString();
+    const now = Date.now();
+    const frozenClock = getClockValues(game, now);
+    game.whiteTimeRemainingMs = frozenClock.whiteTimeRemainingMs;
+    game.blackTimeRemainingMs = frozenClock.blackTimeRemainingMs;
+    game.completedAt = new Date(now).toISOString();
     game.turnStartedAt = null;
     game.completionReason = reason;
     game.drawOfferBy = null;

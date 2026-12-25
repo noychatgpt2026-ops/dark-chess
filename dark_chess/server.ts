@@ -348,6 +348,7 @@ async function finalizeCompletedGame(
       startedAt: managedGame.startedAt ?? managedGame.createdAt,
       completedAt,
       finalGame: game,
+      clock: getManagedGameClock(gameId) ?? undefined,
       movesCount: Math.max(0, game.history.length - 1),
       lastMoveAtByPlayer: managedGame.lastMoveAtByPlayer ?? {}
     });
@@ -1075,7 +1076,7 @@ async function sendGameStateToSocket(
     drawOfferBy: null,
     isActive: false,
     historyLength: archivedGame.finalGame.history.length,
-    clock: null,
+    clock: archivedGame.clock ?? null,
     readOnly: true
   });
 }

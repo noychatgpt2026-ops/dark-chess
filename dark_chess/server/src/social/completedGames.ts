@@ -27,6 +27,13 @@ export interface CompletedGame {
   startedAt: string;
   completedAt: string;
   finalGame: GameState;
+  clock?: {
+    whiteTimeRemainingMs: number;
+    blackTimeRemainingMs: number;
+    currentTurn: "white" | "black";
+    isRunning: boolean;
+    serverTime: string;
+  };
   movesCount: number;
   lastMoveAtByPlayer?: Record<string, string | null>;
 }
