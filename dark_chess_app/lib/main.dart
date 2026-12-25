@@ -2933,6 +2933,8 @@ class _ChessHomePageState extends State<ChessHomePage>
                                       'Противник: $opponent',
                                       completedDate(item),
                                     ].join('\n');
+                                    final gameId =
+                                        item['gameId']?.toString() ?? '';
                                     return SizedBox(
                                       width: barWidth + barGap,
                                       child: Align(
@@ -2944,8 +2946,14 @@ class _ChessHomePageState extends State<ChessHomePage>
                                           showDuration:
                                               const Duration(seconds: 5),
                                           preferBelow: false,
-                                          child: MouseRegion(
-                                            cursor: SystemMouseCursors.click,
+                                          child: InkWell(
+                                            mouseCursor: SystemMouseCursors.click,
+                                            onTap: gameId.isEmpty
+                                                ? null
+                                                : () {
+                                                    Navigator.of(dialogContext).pop();
+                                                    selectGame(gameId);
+                                                  },
                                             child: Container(
                                               width: barWidth,
                                               height: barHeight,
