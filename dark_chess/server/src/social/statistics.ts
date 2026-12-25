@@ -26,6 +26,7 @@ export interface RatingChange {
   change: number;
   ratingAfter: number;
   playedAt: string;
+  completedAt?: string;
 }
 
 export interface PlayerStatistics {
@@ -234,7 +235,8 @@ export async function recordHeadToHeadResult(
   blackUserId: string,
   gameId: string,
   mode: GameMode,
-  winner: "white" | "black" | null
+  winner: "white" | "black" | null,
+  completedAt = new Date().toISOString()
 ): Promise<{ whiteChange: number; blackChange: number }> {
   if (whiteUserId === blackUserId) {
     throw new Error("Участники партии должны быть разными.");
@@ -308,7 +310,8 @@ export async function recordHeadToHeadResult(
         result,
         change: actualChange,
         ratingAfter: modeStats.rating,
-        playedAt: new Date().toISOString()
+        playedAt: completedAt,
+        completedAt
       });
       return actualChange;
     };
