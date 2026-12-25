@@ -2869,19 +2869,6 @@ class _ChessHomePageState extends State<ChessHomePage>
                         (changes.length * (barWidth + barGap) + barGap)
                             .toDouble()
                             .clamp(320.0, double.infinity);
-                    String resultLabel(dynamic result) {
-                      switch (result?.toString()) {
-                        case 'win':
-                          return 'Победа';
-                        case 'loss':
-                          return 'Поражение';
-                        case 'draw':
-                          return 'Ничья';
-                        default:
-                          return 'Результат не указан';
-                      }
-                    }
-
                     String completedDate(Map<String, dynamic> item) {
                       final raw = item['completedAt'] ?? item['playedAt'];
                       final date = DateTime.tryParse(raw?.toString() ?? '');
@@ -2937,7 +2924,6 @@ class _ChessHomePageState extends State<ChessHomePage>
                                             '—';
                                     final tooltip = [
                                       completedDate(item),
-                                      resultLabel(item['result']),
                                       'Изменение рейтинга: $signedChange',
                                       'Рейтинг после партии: $ratingAfter',
                                     ].join('\n');
