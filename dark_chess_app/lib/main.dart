@@ -2799,20 +2799,28 @@ class _ChessHomePageState extends State<ChessHomePage>
                         .map((item) =>
                             (item['change'] as num?)?.toDouble() ?? 0.0)
                         .toList();
+                    final ratings = ordered
+                        .map((item) =>
+                            (item['ratingAfter'] as num?)?.toDouble() ?? 1200.0)
+                        .toList();
+                    final lowestRating = ratings.reduce((a, b) => a < b ? a : b);
+                    final highestRating = ratings.reduce((a, b) => a > b ? a : b);
+                    final axisMin = lowestRating - 50;
+                    final axisMax = highestRating + 50;
+                    const axisWidth = 46.0;
                     const barWidth = 12.0;
                     const barGap = 8.0;
                     const chartHeight = 190.0;
                     const baselineFromBottom = 22.0;
-                    const maxBarHeight = chartHeight - 14.0 - baselineFromBottom - 8.0;
-                    final maxAbs = changes.fold<double>(
-                      0,
-                      (maximum, value) =>
-                          value.abs() > maximum ? value.abs() : maximum,
-                    );
-                    final chartWidth =
+                    const plotTop = 14.0;
+                    const maxBarHeight =
+                        chartHeight - plotTop - baselineFromBottom - 8.0;
+                    final ratingRange = axisMax - axisMin;
+                    final plotWidth =
                         (changes.length * (barWidth + barGap) + barGap)
                             .toDouble()
-                            .clamp(320.0, double.infinity);
+                            .clamp(274.0, double.infinity);
+                    final chartWidth = axisWidth + plotWidth;
                     String completedDate(Map<String, dynamic> item) {
                       final raw = item['completedAt'] ?? item['playedAt'];
                       final date = DateTime.tryParse(raw?.toString() ?? '');
@@ -2833,7 +2841,35 @@ class _ChessHomePageState extends State<ChessHomePage>
                           child: Stack(
                             children: [
                               Positioned(
-                                left: 0,
+                                left: axisWidth - 1,
+                                top: plotTop,
+                                bottom: baselineFromBottom - 0.5,
+                                child: Container(
+                                  width: 1,
+                                  color: const Color(0xFF9AA4AD),
+                                ),
+                              ),
+                              ...List.generate(3, (tickIndex) {
+                                final value = axisMax -
+                                    (ratingRange * tickIndex / 2);
+                                final y = plotTop +
+                                    (maxBarHeight * tickIndex / 2);
+                                return Positioned(
+                                  left: 0,
+                                  top: y - 9,
+                                  width: axisWidth - 7,
+                                  child: Text(
+                                    value.toStringAsFixed(0),
+                                    textAlign: TextAlign.right,
+                                    style: const TextStyle(
+                                      fontSize: 11,
+                                      color: Color(0xFF9DD7E8),
+                                    ),
+                                  ),
+                                );
+                              }),
+                              Positioned(
+                                left: axisWidth,
                                 right: 0,
                                 bottom: baselineFromBottom - 0.5,
                                 child: Container(
@@ -2842,19 +2878,20 @@ class _ChessHomePageState extends State<ChessHomePage>
                                 ),
                               ),
                               Positioned(
-                                left: barGap / 2,
+                                left: axisWidth + barGap / 2,
                                 right: barGap / 2,
-                                top: 0,
+                                top: plotTop,
                                 bottom: baselineFromBottom,
                                 child: Row(
                                   crossAxisAlignment: CrossAxisAlignment.stretch,
                                   children: List.generate(ordered.length, (index) {
                                     final item = ordered[index];
                                     final change = changes[index];
-                                    final barHeight = maxAbs <= 0
-                                        ? 2.0
-                                        : (change.abs() / maxAbs * maxBarHeight)
-                                            .clamp(2.0, maxBarHeight);
+                                    final rating = ratings[index];
+                                    final barHeight = ((rating - axisMin) /
+                                            ratingRange *
+                                            maxBarHeight)
+                                        .clamp(2.0, maxBarHeight);
                                     final color = change > 0
                                         ? const Color(0xFF35C878)
                                         : change < 0
