@@ -76,62 +76,6 @@ class DarkChessApp extends StatelessWidget {
   }
 }
 
-class _RatingHistoryChartPainter extends CustomPainter {
-  _RatingHistoryChartPainter(this.changes);
-  final List<double> changes;
-
-  @override
-  void paint(Canvas canvas, Size size) {
-    if (changes.isEmpty || size.width <= 0 || size.height <= 0) return;
-    const top = 14.0;
-    const bottom = 22.0;
-    const barWidth = 12.0;
-    const gap = 8.0;
-    final chartHeight = (size.height - top - bottom).clamp(1.0, double.infinity);
-    // Все столбцы растут вверх от одной линии: поражения не уходят ниже нуля.
-    final baseline = top + chartHeight;
-    final maxAbs = changes.fold<double>(
-      0,
-      (maximum, value) => value.abs() > maximum ? value.abs() : maximum,
-    );
-    final scale = maxAbs <= 0 ? 1.0 : (chartHeight - 8) / maxAbs;
-
-    final axisPaint = Paint()
-      ..color = const Color(0xFF71808B)
-      ..strokeWidth = 1;
-    canvas.drawLine(
-      Offset(0, baseline),
-      Offset(size.width, baseline),
-      axisPaint,
-    );
-
-    for (var i = 0; i < changes.length; i++) {
-      final change = changes[i];
-      final x = i * (barWidth + gap) + gap / 2;
-      final barHeight = change.abs() * scale;
-      final color = change > 0
-          ? const Color(0xFF35C878)
-          : change < 0
-              ? const Color(0xFFE05B5B)
-              : const Color(0xFF9AA4AD);
-      final paint = Paint()..color = color;
-      final rect = barHeight > 0
-          ? Rect.fromLTWH(x, baseline - barHeight, barWidth, barHeight)
-          : Rect.fromLTWH(x, baseline - 2, barWidth, 2);
-      canvas.drawRRect(
-        RRect.fromRectAndRadius(rect, const Radius.circular(2)),
-        paint,
-      );
-    }
-  }
-
-  @override
-  bool shouldRepaint(covariant _RatingHistoryChartPainter old) =>
-      old.changes.length != changes.length ||
-      List.generate(changes.length, (i) => old.changes[i] != changes[i])
-          .any((changed) => changed);
-}
-
 class ChessHomePage extends StatefulWidget {
   const ChessHomePage({
     super.key,
@@ -2951,7 +2895,7 @@ class _ChessHomePageState extends State<ChessHomePage>
                                             onTap: gameId.isEmpty
                                                 ? null
                                                 : () {
-                                                    Navigator.of(dialogContext).pop();
+                                                    Navigator.of(context).pop();
                                                     selectGame(gameId);
                                                   },
                                             child: Container(
