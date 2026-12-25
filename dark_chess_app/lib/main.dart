@@ -8,7 +8,7 @@ import 'package:material_ui/material_ui.dart';
 import 'package:flutter_secure_storage/flutter_secure_storage.dart';
 import 'package:web_socket_channel/web_socket_channel.dart';
 
-const int appVersion = 2612220351;
+const int appVersion = 2612251900;
 
 String formatVersion(int version) {
   final digits = version.toString().padLeft(10, '0');
