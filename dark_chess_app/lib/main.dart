@@ -2819,7 +2819,8 @@ class _ChessHomePageState extends State<ChessHomePage>
                     final plotWidth =
                         (changes.length * (barWidth + barGap) + barGap)
                             .toDouble()
-                            .clamp(274.0, double.infinity);
+                            .clamp(274.0, double.infinity)
+                            .toDouble();
                     final chartWidth = axisWidth + plotWidth;
                     String completedDate(Map<String, dynamic> item) {
                       final raw = item['completedAt'] ?? item['playedAt'];
@@ -2891,7 +2892,8 @@ class _ChessHomePageState extends State<ChessHomePage>
                                     final barHeight = ((rating - axisMin) /
                                             ratingRange *
                                             maxBarHeight)
-                                        .clamp(2.0, maxBarHeight);
+                                        .clamp(2.0, maxBarHeight)
+                                        .toDouble();
                                     final color = change > 0
                                         ? const Color(0xFF35C878)
                                         : change < 0
