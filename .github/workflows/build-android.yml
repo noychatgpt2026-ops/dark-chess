@@ -1,0 +1,61 @@
+name: Build Android APK
+
+on:
+  push:
+    branches:
+      - feature/in-game-chat
+    paths:
+      - 'dark_chess_app/**'
+      - '.github/workflows/build-android.yml'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  build-android:
+    name: Build release APK
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Set up Java
+        uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '17'
+
+      - name: Set up Flutter
+        uses: subosito/flutter-action@v2
+        with:
+          flutter-version: '3.50.1'
+          channel: stable
+          cache: true
+
+      - name: Install dependencies
+        working-directory: dark_chess_app
+        run: flutter pub get
+
+      - name: Build Android APK
+        working-directory: dark_chess_app
+        run: flutter build apk --release --no-tree-shake-icons --dart-define=SERVER_WS_URL=wss://darkchess.duckdns.org
+
+      - name: Write build information
+        working-directory: dark_chess_app
+        run: |
+          echo "commit=${GITHUB_SHA}" > build/app/outputs/flutter-apk/build-info.txt
+          echo "run=${GITHUB_RUN_NUMBER}" >> build/app/outputs/flutter-apk/build-info.txt
+          echo "built_at=$(date -u +%Y-%m-%dT%H:%M:%SZ)" >> build/app/outputs/flutter-apk/build-info.txt
+          sha256sum build/app/outputs/flutter-apk/app-release.apk > build/app/outputs/flutter-apk/app-release.apk.sha256
+
+      - name: Upload APK artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: dark-chess-android-${{ github.run_number }}
+          path: |
+            dark_chess_app/build/app/outputs/flutter-apk/app-release.apk
+            dark_chess_app/build/app/outputs/flutter-apk/build-info.txt
+            dark_chess_app/build/app/outputs/flutter-apk/app-release.apk.sha256
+          if-no-files-found: error
+          retention-days: 14
