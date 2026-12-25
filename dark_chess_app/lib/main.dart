@@ -5989,14 +5989,24 @@ void showInvitationDialog() {
         ),
         child: Column(
           children: [
-            Text(
-              winner == null
-                  ? 'Ничья'
-                  : 'Победитель: ${winner == 'white' ? currentGameWhiteNickname ?? 'Белые' : currentGameBlackNickname ?? 'Чёрные'}',
-              style: const TextStyle(
-                fontWeight: FontWeight.bold,
-                fontSize: 16,
-              ),
+            Row(
+              mainAxisAlignment: MainAxisAlignment.center,
+              children: [
+                const Text('🏁', style: TextStyle(fontSize: 22)),
+                const SizedBox(width: 8),
+                Flexible(
+                  child: Text(
+                    winner == null
+                        ? 'Ничья'
+                        : 'Победитель: ${winner == 'white' ? currentGameWhiteNickname ?? 'Белые' : currentGameBlackNickname ?? 'Чёрные'}',
+                    textAlign: TextAlign.center,
+                    style: const TextStyle(
+                      fontWeight: FontWeight.bold,
+                      fontSize: 16,
+                    ),
+                  ),
+                ),
+              ],
             ),
             const SizedBox(height: 5),
             Text(
