@@ -6158,10 +6158,6 @@ void showInvitationDialog() {
         shownTurn == playerColor &&
         !isReviewing;
 
-    final selectedGame = myGames.where(
-      (game) => game['gameId'] == currentGameId,
-    ).toList();
-
     // На широком экране браузера доска и её верхние элементы находятся слева,
     // а история, результат и управление — справа.
     final isWideWebLayout = kIsWeb && MediaQuery.sizeOf(context).width >= 900;
