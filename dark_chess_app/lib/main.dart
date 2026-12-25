@@ -2841,8 +2841,14 @@ class _ChessHomePageState extends State<ChessHomePage>
                         .map((item) => Map<String, dynamic>.from(item as Map))
                         .toList()
                       ..sort((a, b) {
-                        final da = DateTime.tryParse(a['playedAt']?.toString() ?? '') ?? DateTime.fromMillisecondsSinceEpoch(0);
-                        final db = DateTime.tryParse(b['playedAt']?.toString() ?? '') ?? DateTime.fromMillisecondsSinceEpoch(0);
+                        // Сначала завершённые раньше партии; старые записи
+                        // без completedAt сортируем по прежнему playedAt.
+                        final dateA = a['completedAt'] ?? a['playedAt'];
+                        final dateB = b['completedAt'] ?? b['playedAt'];
+                        final da = DateTime.tryParse(dateA?.toString() ?? '') ??
+                            DateTime.fromMillisecondsSinceEpoch(0);
+                        final db = DateTime.tryParse(dateB?.toString() ?? '') ??
+                            DateTime.fromMillisecondsSinceEpoch(0);
                         return da.compareTo(db);
                       });
                     final changes = ordered
