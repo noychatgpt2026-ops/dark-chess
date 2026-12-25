@@ -2922,10 +2922,16 @@ class _ChessHomePageState extends State<ChessHomePage>
                                     final ratingAfter =
                                         (item['ratingAfter'] as num?)?.toStringAsFixed(0) ??
                                             '—';
+                                    final opponent = (item['opponentNickname'] ??
+                                            item['opponent'] ??
+                                            item['opponentName'] ??
+                                            'Неизвестен')
+                                        .toString();
                                     final tooltip = [
+                                      'Рейтинг: $ratingAfter',
+                                      'Очки: $signedChange',
+                                      'Противник: $opponent',
                                       completedDate(item),
-                                      'Изменение рейтинга: $signedChange',
-                                      'Рейтинг после партии: $ratingAfter',
                                     ].join('\n');
                                     return SizedBox(
                                       width: barWidth + barGap,
