@@ -3501,12 +3501,33 @@ const heartbeatIntervalMs =
     ? configuredHeartbeatInterval
     : 30_000;
 
-resumePendingAccountDeletions()
-  .then(count => {
-    if (count > 0) log("Завершено прерванных удалений аккаунтов:", count);
-  })
-  .then(() => initializeGameManager())
+initializeGameManager()
   .then(async () => {
+    const resumedDeletions = await resumePendingAccountDeletions(async userId => {
+      const affectedGames = getAllManagedGames().filter(game =>
+        game.whitePlayerId === userId || game.blackPlayerId === userId
+      );
+      for (const game of affectedGames) {
+        if (game.completedAt) {
+          await finalizeCompletedGame(game.id, false);
+        } else if (hasEachPlayerMadeAtLeastMoves(
+          game,
+          MIN_MOVES_PER_PLAYER_TO_SAVE_ON_RESIGNATION
+        )) {
+          const winner: Color = game.whitePlayerId === userId ? "black" : "white";
+          const finished = await finishManagedGame(game.id, winner, "resignation");
+          if (finished) await finalizeCompletedGame(game.id, false);
+        } else {
+          await deleteGameChat(game.id);
+          await removeManagedGame(game.id);
+          removeGameConnections(game.id);
+          plannedMoves.delete(game.id);
+        }
+      }
+    });
+    if (resumedDeletions > 0) {
+      log("Завершено прерванных удалений аккаунтов:", resumedDeletions);
+    }
     // Завершённые партии могли сохраниться перед сбоем, но не успеть
     // попасть в архив и/или статистику. Повторяем финализацию до открытия
     // сервера игрокам; запись рейтинга защищена gameId от дублирования.
