@@ -89,6 +89,8 @@ jobs:
         run: npx tsx server/src/social/test-gameChat.ts
       - name: Test chat moderation, blocking and reports
         run: npx tsx server/src/social/test-moderation.ts
+      - name: Test resumable account deletion and anonymization
+        run: npx tsx server/src/auth/test-accountDeletion.ts
       - name: Test game participant access
         run: npx tsx server/src/social/test-gameAccess.ts
       - name: Test WebSocket access to completed games and private chat
