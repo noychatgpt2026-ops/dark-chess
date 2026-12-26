@@ -4213,7 +4213,7 @@ void showInvitationDialog() {
                 subtitle: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
                   Text(isOnline ? '● В сети' : '○ Не в сети',
                     style: TextStyle(fontSize: 12, color: isOnline ? const Color(0xFF55C6A9) : Colors.white54)),
-                  Text('Кол-во активных партий: ${player['activeGamesCount'] ?? 0}',
+                  Text('${player['activeGamesCount'] ?? 0} активных партий',
                     style: const TextStyle(fontSize: 11, color: Colors.white54)),
                 ]),
                 trailing: Row(
