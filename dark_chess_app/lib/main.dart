@@ -4052,7 +4052,6 @@ void showInvitationDialog() {
   }
 
 
-
   IconData gameModeIcon(String? mode) => mode == 'blitz'
       ? Icons.timer_outlined
       : Icons.wb_sunny_outlined;
