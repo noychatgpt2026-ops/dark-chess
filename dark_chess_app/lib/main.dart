@@ -8,7 +8,7 @@ import 'package:material_ui/material_ui.dart';
 import 'package:flutter_secure_storage/flutter_secure_storage.dart';
 import 'package:web_socket_channel/web_socket_channel.dart';
 
-const int appVersion = 2612261030;
+const int appVersion = 2612261200;
 
 String formatVersion(int version) {
   final digits = version.toString().padLeft(10, '0');
@@ -4715,10 +4715,9 @@ void showInvitationDialog() {
 
   Widget buildPlayer(String name, String color) {
     final isWhite = color == 'white';
-    // Цвет плашки определяется цветом самих срубленных фигур,
-    // а не цветом игрока, которому принадлежит эта панель.
-    final capturedPieceColor = color == 'white' ? 'black' : 'white';
-    final capturedWhite = capturedPieceColor == 'white';
+    // Цвет плашки всегда противоположен цвету фигур её игрока:
+    // белые фигуры — тёмно-зелёная плашка, чёрные — светло-зелёная.
+    // Цвет срубленных фигур на фон плашки не влияет.
     final isCurrentTurn = !gameCompleted &&
         shownWinner == null &&
         !isReviewing &&
@@ -4728,14 +4727,14 @@ void showInvitationDialog() {
       duration: const Duration(milliseconds: 180),
       padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 5),
       decoration: BoxDecoration(
-        color: capturedWhite
+        color: isWhite
             ? const Color(0xFF4F754F)
             : const Color(0xFFC1D9B4),
         borderRadius: BorderRadius.circular(9),
         border: Border.all(
           color: isCurrentTurn
               ? const Color(0xFF35D07F)
-              : capturedWhite
+              : isWhite
                   ? const Color(0xFF355535)
                   : const Color(0xFFA4C398),
           width: isCurrentTurn ? 2 : 1,
