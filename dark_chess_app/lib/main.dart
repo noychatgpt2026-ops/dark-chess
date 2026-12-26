@@ -3643,6 +3643,7 @@ class _ChessHomePageState extends State<ChessHomePage>
                 ),
                 color: const Color(0xFF263B3B),
                 child: ListTile(
+                  titleAlignment: ListTileTitleAlignment.center,
                   contentPadding: const EdgeInsets.symmetric(horizontal: 10),
                   leading: buildAvatar(invitation['fromAvatar']?.toString(), radius: 20),
                   title: Text(
@@ -3690,6 +3691,7 @@ class _ChessHomePageState extends State<ChessHomePage>
                 ),
                 color: const Color(0xFF263440),
                 child: ListTile(
+                  titleAlignment: ListTileTitleAlignment.center,
                   contentPadding: const EdgeInsets.symmetric(horizontal: 10),
                   leading: buildAvatar(request['fromAvatar']?.toString(), radius: 20, backgroundColor: const Color(0xFF344650), iconColor: const Color(0xFFB7C7C4)),
                   title: Text(
@@ -3724,6 +3726,7 @@ class _ChessHomePageState extends State<ChessHomePage>
                 ),
                 color: const Color(0xFF202830),
                 child: ListTile(
+                  titleAlignment: ListTileTitleAlignment.center,
                   contentPadding: const EdgeInsets.symmetric(horizontal: 10),
                   leading: buildAvatar(
                     currentUserAvatar,
@@ -3731,7 +3734,7 @@ class _ChessHomePageState extends State<ChessHomePage>
                     backgroundColor: const Color(0xFF303A43),
                     iconColor: Colors.white38,
                   ),
-                  subtitle: buildRequestModeDescription(
+                  title: buildRequestModeDescription(
                     request,
                     textColor: Colors.white38,
                   ),
