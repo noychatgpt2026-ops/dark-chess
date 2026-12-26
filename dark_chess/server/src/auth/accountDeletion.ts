@@ -217,12 +217,23 @@ export async function deleteAccountData(userId: string): Promise<void> {
 }
 
 /** Completes deletions interrupted by a process exit, before active games load. */
-export async function resumePendingAccountDeletions(): Promise<number> {
+export async function resumePendingAccountDeletions(
+  beforeCleanup?: (userId: string) => Promise<void>
+): Promise<number> {
   const pending = await withFileLock(deletionFile, async () =>
     Object.keys(await readDeletionState())
   );
+  let completed = 0;
   for (const userId of pending) {
-    await deleteAccountData(userId);
+    try {
+      await beforeCleanup?.(userId);
+      await deleteAccountData(userId);
+      completed++;
+    } catch (error) {
+      // One damaged store must not prevent the chess server from starting.
+      // The pending marker remains, so this deletion can be retried next time.
+      console.error("Не удалось восстановить удаление аккаунта:", userId, error);
+    }
   }
-  return pending.length;
+  return completed;
 }
