@@ -532,6 +532,10 @@ async function buildLeaderboardPlayers(
   return accounts.map(account => {
     const profile = profilesByUserId.get(account.id);
     const statistics = statisticsByUserId.get(account.id)!;
+    const activeGamesCount = managedGames.filter(game =>
+      game.completedAt === null &&
+      (game.whitePlayerId === account.id || game.blackPlayerId === account.id)
+    ).length;
 
     return {
       userId: account.id,
@@ -540,7 +544,7 @@ async function buildLeaderboardPlayers(
       blitzRating: statistics.blitz.rating,
       correspondenceRating: statistics.correspondence.rating,
       isOnline: onlineUsers.has(account.id),
-      lastMoveAt: lastMoveAtByUser.get(account.id) ?? null
+      activeGamesCount
     };
   });
 }
