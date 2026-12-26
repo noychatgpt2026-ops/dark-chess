@@ -13,6 +13,7 @@ function test(name: string, passed: boolean) {
   console.log(
     passed ? `PASS: ${name}` : `FAIL: ${name}`
   );
+  if (!passed) process.exitCode = 1;
 }
 
 // 1. После хода белых очередь переходит чёрным.

@@ -1,8 +1,9 @@
 
 import { readFile, mkdir } from "node:fs/promises";
-import { join } from "node:path";
 import type { GameState } from "../engine/game";
 import type { GameMode } from "./statistics";
+import { dataDirectory, getDataFilePath } from "../storage/dataDirectory";
+
 import {
   withFileLock,
   writeJsonAtomically
@@ -22,15 +23,22 @@ export interface CompletedGame {
     | "resignation"
     | "draw_agreed"
     | "timeout";
+  createdAt?: string;
   startedAt: string;
   completedAt: string;
   finalGame: GameState;
+  clock?: {
+    whiteTimeRemainingMs: number;
+    blackTimeRemainingMs: number;
+    currentTurn: "white" | "black";
+    isRunning: boolean;
+    serverTime: string;
+  };
   movesCount: number;
   lastMoveAtByPlayer?: Record<string, string | null>;
 }
 
-const dataDirectory = join(process.cwd(), "data");
-const completedGamesFile = join(dataDirectory, "completed-games.json");
+const completedGamesFile = getDataFilePath("completed-games.json");
 
 async function loadGames(): Promise<CompletedGame[]> {
   await mkdir(dataDirectory, { recursive: true });

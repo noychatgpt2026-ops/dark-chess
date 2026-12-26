@@ -24,6 +24,7 @@ function check(
     console.log(`PASS: ${name}`);
   } else {
     console.log(`FAIL: ${name}. Не видны:`, missing);
+    process.exitCode = 1;
   }
 }
 
@@ -110,6 +111,7 @@ function check(
       ? "PASS: Ладья останавливает обзор на препятствии"
       : "FAIL: Ошибка обзора за препятствием"
   );
+  if (!passed) process.exitCode = 1;
 }
 
 console.log("\nПроверка завершена.");

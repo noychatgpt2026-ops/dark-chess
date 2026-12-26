@@ -22,6 +22,7 @@ function hasMove(
 
 function test(name: string, passed: boolean) {
   console.log(passed ? `PASS: ${name}` : `FAIL: ${name}`);
+  if (!passed) process.exitCode = 1;
 }
 
 // 1. Пешка ходит на одну клетку вперёд.

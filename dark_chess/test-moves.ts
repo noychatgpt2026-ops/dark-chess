@@ -26,6 +26,7 @@ function test(
   console.log(
     passed ? `PASS: ${name}` : `FAIL: ${name}`
   );
+  if (!passed) process.exitCode = 1;
 }
 
 // 1. Ладья не проходит через свою фигуру.

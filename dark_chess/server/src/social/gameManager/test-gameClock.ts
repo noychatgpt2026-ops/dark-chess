@@ -101,6 +101,86 @@ async function run(): Promise<void> {
       "При истечении времени победа присуждается сопернику"
     );
 
+    // Граничный случай: ход, полученный за 1 мс до дедлайна,
+    // должен быть принят и списать ровно прошедшее время.
+    const lastMillisecondGame = await createActiveGame(
+      manager, engine, "blitz", 5, "last-millisecond"
+    );
+    const lastMillisecondStart = Date.parse(
+      lastMillisecondGame.turnStartedAt!
+    );
+    const beforeDeadline = lastMillisecondStart + 300_000 - 1;
+
+    assert(
+      !(await manager.expireManagedGameIfNeeded(
+        lastMillisecondGame.id,
+        beforeDeadline
+      )),
+      "За 1 мс до дедлайна флаг ещё не объявляется"
+    );
+
+    assert(
+      engine.makeMove(
+        lastMillisecondGame.state,
+        { row: 6, col: 3 },
+        { row: 4, col: 3 }
+      ),
+      "Ход за 1 мс до дедлайна принимается"
+    );
+
+    // Имитируем задержку очереди сервера: ход получен за 1 мс до
+    // дедлайна, но обработан только через 5 секунд после него.
+    const processedAt = beforeDeadline + 5_000;
+
+    await manager.advanceManagedGameClock(
+      lastMillisecondGame.id,
+      "white",
+      beforeDeadline,
+      processedAt
+    );
+
+    const lastMillisecondClock = manager.getManagedGameClock(
+      lastMillisecondGame.id,
+      processedAt
+    );
+    assert(
+      lastMillisecondClock?.whiteTimeRemainingMs === 1 &&
+      lastMillisecondClock.currentTurn === "black" &&
+      lastMillisecondClock.blackTimeRemainingMs === 300_000,
+      "Задержка очереди не списывает время белых сверх момента получения хода и не отнимает время у чёрных"
+    );
+
+    const clockAfterFiveSeconds = manager.getManagedGameClock(
+      lastMillisecondGame.id,
+      processedAt + 5_000
+    );
+    assert(
+      clockAfterFiveSeconds?.blackTimeRemainingMs === 295_000,
+      "Часы чёрных начинают идти только после фактической обработки хода"
+    );
+
+    // Ровно на дедлайне ход уже опоздал: флаг должен быть зафиксирован.
+    const deadlineGame = await createActiveGame(
+      manager, engine, "blitz", 5, "exact-deadline"
+    );
+    const deadlineStart = Date.parse(deadlineGame.turnStartedAt!);
+    const expiredAtDeadline = await manager.expireManagedGameIfNeeded(
+      deadlineGame.id,
+      deadlineStart + 300_000
+    );
+    const deadlineResult = manager.getManagedGame(deadlineGame.id);
+
+    assert(
+      expiredAtDeadline,
+      "Ровно в момент дедлайна сервер фиксирует флаг"
+    );
+    assert(
+      deadlineResult?.state.winner === "black" &&
+      deadlineResult.completionReason === "timeout" &&
+      deadlineResult.whiteTimeRemainingMs === 0,
+      "При точном дедлайне победа присуждается сопернику"
+    );
+
     const correspondence = await createActiveGame(
       manager, engine, "correspondence", 3, "correspondence"
     );
@@ -115,6 +195,44 @@ async function run(): Promise<void> {
     assert(
       correspondenceClock?.whiteTimeRemainingMs === 172_800_000,
       "Заочные часы списывают сутки из трёхдневного срока"
+    );
+
+    const correspondenceMoveAt = correspondenceStart + 86_400_000;
+    assert(
+      engine.makeMove(
+        correspondence.state,
+        { row: 6, col: 3 },
+        { row: 4, col: 3 }
+      ),
+      "Белые выполняют ход в заочной партии"
+    );
+    await manager.advanceManagedGameClock(
+      correspondence.id,
+      "white",
+      correspondenceMoveAt
+    );
+
+    const nextCorrespondenceClock = manager.getManagedGameClock(
+      correspondence.id,
+      correspondenceMoveAt + 86_400_000
+    );
+    assert(
+      nextCorrespondenceClock?.currentTurn === "black" &&
+      nextCorrespondenceClock.blackTimeRemainingMs === 172_800_000 &&
+      nextCorrespondenceClock.whiteTimeRemainingMs === 259_200_000,
+      "После хода соперник получает полный трёхдневный срок на свой ход"
+    );
+
+    const correspondenceExpired = await manager.expireManagedGameIfNeeded(
+      correspondence.id,
+      correspondenceMoveAt + 3 * 86_400_000
+    );
+    const correspondenceResult = manager.getManagedGame(correspondence.id);
+    assert(
+      correspondenceExpired &&
+      correspondenceResult?.state.winner === "white" &&
+      correspondenceResult.completionReason === "timeout",
+      "Заочный ход завершается по флагу ровно по истечении трёх дней"
     );
 
     console.log("\\nВсе тесты серверных часов пройдены.");

@@ -46,4 +46,5 @@ if (
   console.log("\nPASS: видимость правильно обновилась после хода.");
 } else {
   console.log("\nFAIL: проверка не пройдена.");
+  process.exitCode = 1;
 }

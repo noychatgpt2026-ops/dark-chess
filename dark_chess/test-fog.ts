@@ -69,4 +69,5 @@ if (
   console.log("\nPASS: фигура скрывается и снова появляется.");
 } else {
   console.log("\nFAIL: проверка не пройдена.");
+  process.exitCode = 1;
 }

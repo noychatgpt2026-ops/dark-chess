@@ -1,0 +1,6 @@
+# Copy this file to key.properties and fill in values locally.
+# Never commit key.properties or the keystore file.
+storePassword=REPLACE_WITH_KEYSTORE_PASSWORD
+keyPassword=REPLACE_WITH_KEY_PASSWORD
+keyAlias=upload
+storeFile=upload-keystore.jks

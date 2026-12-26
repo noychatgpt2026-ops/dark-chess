@@ -5,7 +5,8 @@ import {
 } from "node:crypto";
 
 import { readFile } from "node:fs/promises";
-import { join } from "node:path";
+
+import { getDataFilePath } from "../storage/dataDirectory";
 
 import {
   withFileLock,
@@ -18,8 +19,7 @@ interface Session {
   expiresAt: number;
 }
 
-const dataDirectory = join(process.cwd(), "data");
-const sessionsFile = join(dataDirectory, "sessions.json");
+const sessionsFile = getDataFilePath("sessions.json");
 
 const SESSION_DURATION = 30 * 24 * 60 * 60 * 1000;
 
