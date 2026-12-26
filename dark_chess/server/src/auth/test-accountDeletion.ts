@@ -145,6 +145,16 @@ async function run(): Promise<void> {
       JSON.stringify({ [interruptedUserId]: { startedAt: new Date().toISOString() } }),
       "utf8"
     );
+    const accountsModule = await import("./accounts");
+    const sessionsModule = await import("./sessions");
+    assert(await accountsModule.loginAccount("interrupted", "anything") === null, "Аккаунт с незавершённым удалением не может войти");
+    assert(await accountsModule.getAccountById(interruptedUserId) === null, "Аккаунт с незавершённым удалением скрыт по ID");
+    assert(!(await accountsModule.getAllAccounts()).some(account => account.id === interruptedUserId), "Аккаунт с незавершённым удалением скрыт из списков");
+    let sessionCreationBlocked = false;
+    try { await sessionsModule.createSession(interruptedUserId); }
+    catch { sessionCreationBlocked = true; }
+    assert(sessionCreationBlocked, "Для аккаунта в процессе удаления нельзя создать новую сессию");
+
     const resumed = await deletion.resumePendingAccountDeletions();
     assert(resumed === 1, "После перезапуска обнаружено незавершённое удаление");
     const afterResume = await readJson(join(data, "accounts.json"));
