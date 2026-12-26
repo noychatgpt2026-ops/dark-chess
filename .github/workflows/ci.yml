@@ -6,6 +6,7 @@ on:
       - main
       - feature/lobby-invitation-categories
       - feature/in-game-chat
+      - feature/rustore-moderation
       - fix/windows-server-supervision
   pull_request:
     branches:
@@ -86,6 +87,8 @@ jobs:
         run: npx tsx server/src/social/gameManager/test-premove.ts
       - name: Test private game chat storage
         run: npx tsx server/src/social/test-gameChat.ts
+      - name: Test chat moderation, blocking and reports
+        run: npx tsx server/src/social/test-moderation.ts
       - name: Test game participant access
         run: npx tsx server/src/social/test-gameAccess.ts
       - name: Test WebSocket access to completed games and private chat
