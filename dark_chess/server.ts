@@ -107,7 +107,8 @@ import {
   GameState
 } from "./server/src/engine/game";
 
-import { getGameChat, appendGameChatMessage, getGameChatForPlayer, getGameChatUnreadCountsForPlayer, deleteGameChat, getGlobalChatForPlayer, getGlobalChatUnreadCountForPlayer, markGlobalChatRead, appendGlobalChatMessage } from "./server/src/social/gameChat";
+import { getGameChat, appendGameChatMessage, getGameChatForPlayer, getGameChatUnreadCountsForPlayer, deleteGameChat, getGlobalChat, getGlobalChatForPlayer, getGlobalChatUnreadCountForPlayer, markGlobalChatRead, appendGlobalChatMessage } from "./server/src/social/gameChat";
+import { createChatModerationReport, getBlockedUserIds, isUserBlocked, setUserBlocked } from "./server/src/social/moderation";
 import { isGameParticipant } from "./server/src/social/gameAccess";
 import { buildLastMoveAtByUser } from "./server/src/social/leaderboardActivity";
 
@@ -2409,6 +2410,65 @@ if (message.type === "cancel_public_request") {
   }
   return;
 }
+    // Пользовательская блокировка действует на сообщения в чатах.
+    if (message.type === "block_chat_user" || message.type === "unblock_chat_user") {
+      const targetUserId = typeof message.targetUserId === "string" ? message.targetUserId : "";
+      const result = await setUserBlocked(userId, targetUserId, message.type === "block_chat_user");
+      send(socket, {
+        type: "chat_user_block_updated",
+        targetUserId,
+        blocked: result.blocked,
+        success: result.success
+      });
+      return;
+    }
+
+    // Жалоба привязывается к конкретному сохранённому сообщению, а не к произвольному тексту клиента.
+    if (message.type === "report_chat_message") {
+      const chatType = message.chatType;
+      const chatId = typeof message.chatId === "string" ? message.chatId : null;
+      const messageId = typeof message.messageId === "string" ? message.messageId : "";
+      const reason = typeof message.reason === "string" ? message.reason.trim() : "";
+      const details = typeof message.details === "string" ? message.details.trim() : "";
+      let reportedMessage: { authorId: string; text: string } | undefined;
+
+      if (chatType === "global") {
+        const messages = await getGlobalChat();
+        reportedMessage = messages.find(item => item.id === messageId);
+      } else if (chatType === "game" && chatId) {
+        const reportGame = getManagedGame(chatId) ?? await getCompletedGame(chatId);
+        if (reportGame && isGameParticipant(reportGame, userId)) {
+          const chat = await getGameChatForPlayer(chatId, userId);
+          reportedMessage = chat.messages.find(item => item.id === messageId);
+        }
+      }
+
+      if (!reportedMessage || reportedMessage.authorId === userId) {
+        send(socket, { type: "chat_report_result", success: false, message: "Сообщение для жалобы не найдено." });
+        return;
+      }
+
+      const result = await createChatModerationReport({
+        reporterId: userId,
+        targetUserId: reportedMessage.authorId,
+        chatType,
+        chatId,
+        messageId,
+        messageText: reportedMessage.text,
+        reason,
+        details
+      });
+      send(socket, {
+        type: "chat_report_result",
+        success: result.success,
+        duplicate: result.duplicate ?? false,
+        message: result.success
+          ? (result.duplicate ? "Жалоба на это сообщение уже отправлена." : "Жалоба отправлена модерации.")
+          : "Не удалось отправить жалобу. Проверьте причину и попробуйте снова."
+      });
+      return;
+    }
+
     // Присутствие в общем чате учитывается отдельно для каждого WebSocket.
     if (message.type === "join_global_chat") {
       joinGlobalChat(userId, socket);
@@ -2429,9 +2489,10 @@ if (message.type === "cancel_public_request") {
     if (message.type === "get_global_chat" || message.type === "send_global_chat") {
       if (message.type === "get_global_chat") {
         const chat = await getGlobalChatForPlayer(userId);
+        const blockedIds = new Set(await getBlockedUserIds(userId));
         send(socket, {
           type: "global_chat",
-          messages: chat.messages,
+          messages: chat.messages.filter(item => !blockedIds.has(item.authorId)),
           unreadCount: chat.unreadCount
         });
         return;
@@ -2460,9 +2521,10 @@ if (message.type === "cancel_public_request") {
       // Обновляем список сообщений и персональный счётчик у каждого игрока.
       for (const recipientId of onlineUsers.keys()) {
         const unreadCount = await getGlobalChatUnreadCountForPlayer(recipientId);
+        const blockedIds = new Set(await getBlockedUserIds(recipientId));
         sendToOnlineUser(recipientId, {
           type: "global_chat",
-          messages,
+          messages: messages.filter(item => !blockedIds.has(item.authorId)),
           unreadCount
         });
       }
@@ -2487,10 +2549,11 @@ if (message.type === "cancel_public_request") {
 
       if (message.type === "get_game_chat") {
         const chat = await getGameChat(chatGame.id, userId);
+        const blockedIds = new Set(await getBlockedUserIds(userId));
         send(socket, {
           type: "game_chat",
           gameId: chatGame.id,
-          messages: chat.messages,
+          messages: chat.messages.filter(item => !blockedIds.has(item.authorId)),
           unreadCount: chat.unreadCount
         });
         return;
@@ -2526,10 +2589,11 @@ if (message.type === "cancel_public_request") {
         const recipientChat = recipientId === userId
           ? await getGameChat(chatGame.id, recipientId)
           : await getGameChatForPlayer(chatGame.id, recipientId);
+        const blockedIds = new Set(await getBlockedUserIds(recipientId));
         sendToOnlineUser(recipientId, {
           type: "game_chat",
           gameId: chatGame.id,
-          messages,
+          messages: recipientChat.messages.filter(item => !blockedIds.has(item.authorId)),
           unreadCount: recipientChat.unreadCount
         });
       }
