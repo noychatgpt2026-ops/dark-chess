@@ -135,6 +135,21 @@ async function run(): Promise<void> {
     await deletion.deleteAccountData(userId);
     assert((await readJson(join(data, "accounts.json"))).length === 1, "Повторное выполнение идемпотентно");
 
+    const interruptedUserId = "interrupted-user";
+    const currentAccounts = await readJson(join(data, "accounts.json"));
+    currentAccounts.push({ id: interruptedUserId, login: "interrupted", passwordHash: "hash" });
+    await writeFile(join(data, "accounts.json"), JSON.stringify(currentAccounts), "utf8");
+    await writeFile(
+      join(data, "account-deletions.json"),
+      JSON.stringify({ [interruptedUserId]: { startedAt: new Date().toISOString() } }),
+      "utf8"
+    );
+    const resumed = await deletion.resumePendingAccountDeletions();
+    assert(resumed === 1, "После перезапуска обнаружено незавершённое удаление");
+    const afterResume = await readJson(join(data, "accounts.json"));
+    assert(!afterResume.some((account: any) => account.id === interruptedUserId), "Незавершённое удаление автоматически завершено");
+    assert(!(await deletion.isAccountDeletionPending(interruptedUserId)), "Маркер прерванного удаления очищен после восстановления");
+
     console.log("\nВсе тесты удаления аккаунта пройдены.");
   } finally {
     if (previousDirectory === undefined) delete process.env.DARK_CHESS_DATA_DIR;
