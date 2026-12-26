@@ -8,7 +8,7 @@ import 'package:material_ui/material_ui.dart';
 import 'package:flutter_secure_storage/flutter_secure_storage.dart';
 import 'package:web_socket_channel/web_socket_channel.dart';
 
-const int appVersion = 2612261530;
+const int appVersion = 2612262030;
 
 String formatVersion(int version) {
   final digits = version.toString().padLeft(10, '0');
@@ -203,6 +203,7 @@ class _ChessHomePageState extends State<ChessHomePage>
   final TextEditingController globalChatController = TextEditingController();
   final ScrollController globalChatScrollController = ScrollController();
   List<Map<String, dynamic>> globalChatMessages = [];
+  int globalChatUnreadCount = 0;
   bool globalChatDialogOpen = false;
   StateSetter? globalChatDialogSetState;
 
@@ -1367,6 +1368,8 @@ class _ChessHomePageState extends State<ChessHomePage>
 
   Future<void> openGlobalChat() async {
     globalChatDialogOpen = true;
+    globalChatUnreadCount = 0;
+    setState(() {});
     sendMessage({'type': 'get_global_chat'});
 
     await Navigator.of(context).push<void>(
@@ -1518,6 +1521,7 @@ class _ChessHomePageState extends State<ChessHomePage>
     );
     globalChatDialogOpen = false;
     globalChatDialogSetState = null;
+    if (mounted) setState(() {});
   }
 
   void handleMessage(dynamic rawData) {
@@ -1548,10 +1552,18 @@ class _ChessHomePageState extends State<ChessHomePage>
                 .map((item) => Map<String, dynamic>.from(item))
                 .toList()
             : [];
+        globalChatUnreadCount = globalChatDialogOpen
+            ? 0
+            : ((message['unreadCount'] as num?)?.toInt() ?? 0);
         WidgetsBinding.instance.addPostFrameCallback((_) {
-          if (mounted && globalChatDialogOpen) {
+          if (!mounted) return;
+          if (globalChatDialogOpen) {
+            // Новые сообщения в открытом чате сразу помечаются прочитанными.
+            sendMessage({'type': 'mark_global_chat_read'});
             globalChatDialogSetState?.call(() {});
             scrollGlobalChatToBottom();
+          } else {
+            setState(() {});
           }
         });
         return;
@@ -6671,7 +6683,36 @@ void showInvitationDialog() {
         child: Column(
           mainAxisAlignment: MainAxisAlignment.center,
           children: [
-            Icon(icon, size: 34),
+            Stack(
+              clipBehavior: Clip.none,
+              children: [
+                Icon(icon, size: 34),
+                if (label == 'Общий чат' && globalChatUnreadCount > 0)
+                  Positioned(
+                    right: -15,
+                    top: -9,
+                    child: Container(
+                      constraints: const BoxConstraints(minWidth: 20, minHeight: 20),
+                      padding: const EdgeInsets.symmetric(horizontal: 5, vertical: 2),
+                      decoration: BoxDecoration(
+                        color: const Color(0xFFE53935),
+                        borderRadius: BorderRadius.circular(12),
+                        border: Border.all(color: const Color(0xFF10151D), width: 1.5),
+                      ),
+                      alignment: Alignment.center,
+                      child: Text(
+                        globalChatUnreadCount > 99 ? '99+' : '$globalChatUnreadCount',
+                        style: const TextStyle(
+                          color: Colors.white,
+                          fontSize: 11,
+                          fontWeight: FontWeight.w700,
+                          height: 1,
+                        ),
+                      ),
+                    ),
+                  ),
+              ],
+            ),
             const SizedBox(height: 7),
             Padding(
               padding: const EdgeInsets.symmetric(horizontal: 3),
