@@ -1593,6 +1593,12 @@ requestId?: unknown;
       imageBase64?: unknown;
       mimeType?: unknown;
       text?: unknown;
+      targetUserId?: unknown;
+      chatType?: unknown;
+      chatId?: unknown;
+      messageId?: unknown;
+      reason?: unknown;
+      details?: unknown;
     };
 
     // ----------------------------------------------
