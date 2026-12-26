@@ -8,7 +8,7 @@ import 'package:material_ui/material_ui.dart';
 import 'package:flutter_secure_storage/flutter_secure_storage.dart';
 import 'package:web_socket_channel/web_socket_channel.dart';
 
-const int appVersion = 2612261200;
+const int appVersion = 2612261515;
 
 String formatVersion(int version) {
   final digits = version.toString().padLeft(10, '0');
@@ -1850,6 +1850,7 @@ class _ChessHomePageState extends State<ChessHomePage>
           case 'game_state':
             final previousGameId = currentGameId;
             final previousHistoryLength = historyLength;
+            final wasGameCompleted = gameCompleted;
             final previousDrawOfferBy = drawOfferBy;
             final hadOptimisticMove = movePending;
             final incomingGameId = message['gameId']?.toString();
@@ -1891,6 +1892,15 @@ class _ChessHomePageState extends State<ChessHomePage>
             currentTurn = message['currentTurn']?.toString() ?? 'white';
             winner = message['winner']?.toString();
             gameCompleted = message['completedAt'] != null;
+            final justCompleted = !wasGameCompleted && gameCompleted;
+            if (justCompleted) {
+              // После завершения остаёмся на доске и переходим в режим истории.
+              isReviewing = true;
+              plannedPremove = null;
+              selectedRow = null;
+              selectedCol = null;
+              highlightedSquares.clear();
+            }
             gameIsActive = message['isActive'] == true;
             currentGameReadOnly = message['readOnly'] == true;
             currentGameChatAllowed = message['chatAllowed'] == true;
@@ -1954,10 +1964,9 @@ class _ChessHomePageState extends State<ChessHomePage>
 
             liveBoard = nextBoard;
 
-            if (!isReviewing) {
-              // liveBoard/liveVisible далее заменяются целиком, а не
-              // изменяются через board/visible. Можно безопасно использовать
-              // те же матрицы и не копировать 64 клетки при каждом обновлении.
+            if (!isReviewing || justCompleted) {
+              // При первом сообщении о завершении обязательно показываем
+              // последнюю позицию, даже если режим истории включён выше.
               board = liveBoard;
               visible = liveVisible;
               shownTurn = currentTurn;
@@ -2461,7 +2470,9 @@ class _ChessHomePageState extends State<ChessHomePage>
     board = entry['board'] as List<List<dynamic>>;
     // Финальная позиция завершённой партии всегда показывается без тумана.
     // При просмотре предыдущих ходов сохраняем историческую видимость.
-    visible = gameCompleted && safePly == historyEntries.length - 1
+    // После завершения партии туман снимается со всей истории,
+    // а не только с последней позиции.
+    visible = gameCompleted
         ? List.generate(8, (_) => List<bool>.filled(8, true))
         : entry['visible'] as List<List<bool>>;
 
@@ -2469,7 +2480,9 @@ class _ChessHomePageState extends State<ChessHomePage>
     shownWinner = entry['winner']?.toString();
 
     selectedPly = safePly;
-    isReviewing = selectedPly < historyEntries.length - 1;
+    // Завершённая партия всегда остаётся в режиме просмотра истории,
+    // в том числе когда выбрана её последняя позиция.
+    isReviewing = gameCompleted || selectedPly < historyEntries.length - 1;
 
     selectedRow = null;
     selectedCol = null;
