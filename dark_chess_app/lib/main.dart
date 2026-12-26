@@ -6740,7 +6740,7 @@ void showInvitationDialog() {
             children: [
               lobbyActionButton(
                 onPressed: openLeaderboard,
-                icon: Icons.emoji_events,
+                icon: Icons.bar_chart,
                 label: 'Рейтинг',
                 outlined: false,
               ),
