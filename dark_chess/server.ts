@@ -1757,14 +1757,34 @@ requestId?: unknown;
         await markAccountDeletionPending(userId);
 
         for (const game of getPlayerManagedGames(userId)) {
-          if (game.isActive) {
+          if (hasEachPlayerMadeAtLeastMoves(
+            game,
+            MIN_MOVES_PER_PLAYER_TO_SAVE_ON_RESIGNATION
+          )) {
             const winner: Color = game.whitePlayerId === userId ? "black" : "white";
             const finished = await finishManagedGame(game.id, winner, "resignation");
             if (finished) await finalizeCompletedGame(game.id, false);
           } else {
-            await removeManagedGame(game.id);
-            removeGameConnections(game.id);
             await deleteGameChat(game.id);
+            const removed = await removeManagedGame(game.id);
+            if (removed) {
+              plannedMoves.delete(game.id);
+              const participants = [
+                game.whitePlayerId,
+                game.blackPlayerId
+              ];
+              for (const participantId of participants) {
+                for (const participantSocket of getOnlineSockets(participantId)) {
+                  send(participantSocket, {
+                    type: "game_discarded",
+                    gameId: game.id,
+                    message: "Партия удалена вместе с аккаунтом одного из участников."
+                  });
+                  sendMyGames(participantSocket, participantId);
+                }
+              }
+              removeGameConnections(game.id);
+            }
           }
         }
 
