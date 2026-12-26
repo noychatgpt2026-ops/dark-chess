@@ -1450,15 +1450,35 @@ class _ChessHomePageState extends State<ChessHomePage>
                                     child: Column(
                                       crossAxisAlignment: CrossAxisAlignment.start,
                                       children: [
-                                        Text(
-                                          mine
-                                              ? 'Вы'
-                                              : (item['authorNickname']?.toString() ?? 'Игрок'),
-                                          style: const TextStyle(
-                                            fontSize: 11,
-                                            color: Color(0xFF55C6A9),
-                                            fontWeight: FontWeight.bold,
-                                          ),
+                                        Row(
+                                          mainAxisSize: MainAxisSize.min,
+                                          children: [
+                                            Container(
+                                              width: 20,
+                                              height: 20,
+                                              decoration: const BoxDecoration(
+                                                color: Color(0xFF3B4B5B),
+                                                shape: BoxShape.circle,
+                                              ),
+                                              alignment: Alignment.center,
+                                              child: const Icon(
+                                                Icons.person,
+                                                size: 14,
+                                                color: Color(0xFFB8C7D6),
+                                              ),
+                                            ),
+                                            const SizedBox(width: 6),
+                                            Text(
+                                              mine
+                                                  ? 'Вы'
+                                                  : (item['authorNickname']?.toString() ?? 'Игрок'),
+                                              style: const TextStyle(
+                                                fontSize: 11,
+                                                color: Color(0xFF55C6A9),
+                                                fontWeight: FontWeight.bold,
+                                              ),
+                                            ),
+                                          ],
                                         ),
                                         const SizedBox(height: 3),
                                         Text(item['text']?.toString() ?? ''),
