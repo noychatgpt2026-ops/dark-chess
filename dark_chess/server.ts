@@ -1767,8 +1767,14 @@ requestId?: unknown;
         deletingUsers.add(userId);
         await markAccountDeletionPending(userId);
 
-        for (const game of getPlayerManagedGames(userId)) {
-          if (hasEachPlayerMadeAtLeastMoves(
+        const accountGames = getAllManagedGames().filter(game =>
+          game.whitePlayerId === userId || game.blackPlayerId === userId
+        );
+        for (const game of accountGames) {
+          if (game.completedAt || game.state.winner) {
+            if (!game.completedAt) await completeManagedGame(game.id);
+            await finalizeCompletedGame(game.id, false);
+          } else if (hasEachPlayerMadeAtLeastMoves(
             game,
             MIN_MOVES_PER_PLAYER_TO_SAVE_ON_RESIGNATION
           )) {
@@ -3528,7 +3534,8 @@ initializeGameManager()
         game.whitePlayerId === userId || game.blackPlayerId === userId
       );
       for (const game of affectedGames) {
-        if (game.completedAt) {
+        if (game.completedAt || game.state.winner) {
+          if (!game.completedAt) await completeManagedGame(game.id);
           await finalizeCompletedGame(game.id, false);
         } else if (hasEachPlayerMadeAtLeastMoves(
           game,
