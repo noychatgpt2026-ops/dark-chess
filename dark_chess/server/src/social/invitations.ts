@@ -1,8 +1,9 @@
 
 import { readFile } from "node:fs/promises";
 import { randomUUID } from "node:crypto";
-import { join } from "node:path";
 import type { GameMode } from "./statistics";
+
+import { getDataFilePath } from "../storage/dataDirectory";
 
 import {
   withFileLock,
@@ -28,8 +29,7 @@ export interface Invitation {
   answeredAt: string | null;
 }
 
-const dataDirectory = join(process.cwd(), "data");
-const invitationsFile = join(dataDirectory, "invitations.json");
+const invitationsFile = getDataFilePath("invitations.json");
 
 function getDurationMs(mode: GameMode, duration: number): number {
   const allowed = mode === "blitz"
@@ -107,13 +107,15 @@ export async function createInvitation(
     updateExpired(invitations);
 
     const active = invitations.find(item =>
-      item.fromUserId === fromUserId &&
-      item.toUserId === toUserId &&
-      item.status === "pending"
+      item.status === "pending" &&
+      (
+        (item.fromUserId === fromUserId && item.toUserId === toUserId) ||
+        (item.fromUserId === toUserId && item.toUserId === fromUserId)
+      )
     );
 
     if (active) {
-      throw new Error("Уже есть действующее приглашение этому игроку.");
+      throw new Error("Между этими игроками уже есть действующее приглашение.");
     }
 
     const now = Date.now();
@@ -181,6 +183,37 @@ export async function respondToInvitation(
       throw new Error("Приглашение уже неактивно.");
     }
 
+    if (accept) {
+      const alreadyAccepted = invitations.some(item =>
+        item.id !== invitation.id &&
+        item.status === "accepted" &&
+        (
+          (item.fromUserId === invitation.fromUserId && item.toUserId === invitation.toUserId) ||
+          (item.fromUserId === invitation.toUserId && item.toUserId === invitation.fromUserId)
+        )
+      );
+
+      if (alreadyAccepted) {
+        throw new Error("Между этими игроками уже принято другое приглашение.");
+      }
+
+      // Закрываем встречные заявки, оставшиеся от старых версий данных.
+      const now = new Date().toISOString();
+      for (const other of invitations) {
+        if (
+          other.id !== invitation.id &&
+          other.status === "pending" &&
+          (
+            (other.fromUserId === invitation.fromUserId && other.toUserId === invitation.toUserId) ||
+            (other.fromUserId === invitation.toUserId && other.toUserId === invitation.fromUserId)
+          )
+        ) {
+          other.status = "cancelled";
+          other.answeredAt = now;
+        }
+      }
+    }
+
     invitation.status = accept ? "accepted" : "rejected";
     invitation.answeredAt = new Date().toISOString();
 
@@ -220,5 +253,39 @@ export async function cancelInvitation(
     await saveInvitations(invitations);
 
     return invitation;
+  });
+}
+
+
+/**
+ * Возвращает приглашение в pending, если после принятия не удалось
+ * создать партию. Повторный ответ не может отменить чужое/более новое состояние.
+ */
+export async function rollbackAcceptedInvitation(
+  invitationId: string,
+  userId: string
+): Promise<boolean> {
+  return withFileLock(invitationsFile, async () => {
+    const invitations = await loadInvitations();
+    const invitation = invitations.find(item => item.id === invitationId);
+
+    if (
+      !invitation ||
+      invitation.toUserId !== userId ||
+      invitation.status !== "accepted"
+    ) {
+      return false;
+    }
+
+    if (invitation.expiresAt <= Date.now()) {
+      invitation.status = "expired";
+      invitation.answeredAt = new Date().toISOString();
+    } else {
+      invitation.status = "pending";
+      invitation.answeredAt = null;
+    }
+
+    await saveInvitations(invitations);
+    return invitation.status === "pending";
   });
 }

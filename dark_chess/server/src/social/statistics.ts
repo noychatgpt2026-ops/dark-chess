@@ -1,6 +1,7 @@
 
 import { readFile, mkdir } from "node:fs/promises";
-import { join } from "node:path";
+
+import { dataDirectory, getDataFilePath } from "../storage/dataDirectory";
 
 import {
   withFileLock,
@@ -25,6 +26,7 @@ export interface RatingChange {
   change: number;
   ratingAfter: number;
   playedAt: string;
+  completedAt?: string;
 }
 
 export interface PlayerStatistics {
@@ -34,8 +36,7 @@ export interface PlayerStatistics {
   ratingHistory: RatingChange[];
 }
 
-const dataDirectory = join(process.cwd(), "data");
-const statisticsFile = join(dataDirectory, "statistics.json");
+const statisticsFile = getDataFilePath("statistics.json");
 
 const INITIAL_RATING = 1200;
 
@@ -116,6 +117,35 @@ export async function getStatistics(
   });
 }
 
+/**
+ * Загружает статистику нескольких игроков одним чтением файла.
+ * Создаёт отсутствующие записи одной атомарной записью, а не отдельной
+ * операцией чтения/записи для каждого игрока.
+ */
+export async function getStatisticsForUsers(
+  userIds: string[]
+): Promise<Map<string, PlayerStatistics>> {
+  return withFileLock(statisticsFile, async () => {
+    const all = await loadAll();
+    const byUserId = new Map(all.map(item => [item.userId, item]));
+    let changed = false;
+
+    for (const userId of new Set(userIds)) {
+      if (byUserId.has(userId)) continue;
+      const stats = createEmptyStatistics(userId);
+      all.push(stats);
+      byUserId.set(userId, stats);
+      changed = true;
+    }
+
+    if (changed) await saveAll(all);
+
+    return new Map(
+      userIds.map(userId => [userId, byUserId.get(userId)!])
+    );
+  });
+}
+
 export async function recordGameResult(
   userId: string,
   gameId: string,
@@ -123,6 +153,14 @@ export async function recordGameResult(
   result: GameResult,
   ratingChange: number
 ): Promise<PlayerStatistics> {
+  if (mode !== "blitz" && mode !== "correspondence") {
+    throw new Error("Недопустимый режим партии.");
+  }
+
+  if (result !== "win" && result !== "loss" && result !== "draw") {
+    throw new Error("Недопустимый результат партии.");
+  }
+
   if (!Number.isInteger(ratingChange)) {
     throw new Error(
       "Изменение рейтинга должно быть целым числом."
@@ -140,6 +178,9 @@ export async function recordGameResult(
       stats = createEmptyStatistics(userId);
       all.push(stats);
     }
+
+    // Совместимость с записями статистики, созданными до появления истории рейтинга.
+    stats.ratingHistory ??= [];
 
     if (
       stats.ratingHistory.some(
@@ -185,5 +226,111 @@ export async function recordGameResult(
     await saveAll(all);
 
     return stats;
+  });
+}
+
+
+export async function recordHeadToHeadResult(
+  whiteUserId: string,
+  blackUserId: string,
+  gameId: string,
+  mode: GameMode,
+  winner: "white" | "black" | null,
+  completedAt = new Date().toISOString()
+): Promise<{ whiteChange: number; blackChange: number }> {
+  if (whiteUserId === blackUserId) {
+    throw new Error("Участники партии должны быть разными.");
+  }
+
+  if (mode !== "blitz" && mode !== "correspondence") {
+    throw new Error("Недопустимый режим партии.");
+  }
+
+  if (winner !== null && winner !== "white" && winner !== "black") {
+    throw new Error("Недопустимый победитель партии.");
+  }
+
+  return withFileLock(statisticsFile, async () => {
+    const all = await loadAll();
+
+    const getOrCreate = (userId: string): PlayerStatistics => {
+      let stats = all.find(item => item.userId === userId);
+      if (!stats) {
+        stats = createEmptyStatistics(userId);
+        all.push(stats);
+      }
+      stats.ratingHistory ??= [];
+      return stats;
+    };
+
+    const whiteStats = getOrCreate(whiteUserId);
+    const blackStats = getOrCreate(blackUserId);
+    const whiteExisting = whiteStats.ratingHistory.find(item => item.gameId === gameId);
+    const blackExisting = blackStats.ratingHistory.find(item => item.gameId === gameId);
+
+    if (whiteExisting && blackExisting) {
+      return {
+        whiteChange: whiteExisting.change,
+        blackChange: blackExisting.change
+      };
+    }
+
+    if (whiteExisting || blackExisting) {
+      throw new Error(
+        "Обнаружена частичная запись результата партии; автоматическая перезапись рейтинга остановлена."
+      );
+    }
+
+    const whiteRating = whiteStats[mode].rating;
+    const blackRating = blackStats[mode].rating;
+    const expectedWhite = 1 / (
+      1 + Math.pow(10, (blackRating - whiteRating) / 400)
+    );
+    const whiteScore = winner === "white" ? 1 : winner === "black" ? 0 : 0.5;
+    const calculatedWhiteChange = Math.round(32 * (whiteScore - expectedWhite));
+    const whiteChange = Math.max(0, whiteRating + calculatedWhiteChange) - whiteRating;
+    const blackChange = Math.max(0, blackRating - whiteChange) - blackRating;
+
+    const apply = (
+      stats: PlayerStatistics,
+      result: GameResult,
+      change: number
+    ): number => {
+      const modeStats = stats[mode];
+      const previousRating = modeStats.rating;
+      modeStats.played++;
+      if (result === "win") modeStats.wins++;
+      else if (result === "loss") modeStats.losses++;
+      else modeStats.draws++;
+      modeStats.rating = Math.max(0, previousRating + change);
+      const actualChange = modeStats.rating - previousRating;
+      stats.ratingHistory.push({
+        gameId,
+        mode,
+        result,
+        change: actualChange,
+        ratingAfter: modeStats.rating,
+        playedAt: completedAt,
+        completedAt
+      });
+      return actualChange;
+    };
+
+    const actualWhiteChange = apply(
+      whiteStats,
+      winner === null ? "draw" : winner === "white" ? "win" : "loss",
+      whiteChange
+    );
+    const actualBlackChange = apply(
+      blackStats,
+      winner === null ? "draw" : winner === "black" ? "win" : "loss",
+      blackChange
+    );
+
+    await saveAll(all);
+    return {
+      whiteChange: actualWhiteChange,
+      blackChange: actualBlackChange
+    };
   });
 }

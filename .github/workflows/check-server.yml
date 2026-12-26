@@ -1,0 +1,47 @@
+name: Check Server
+
+on:
+  push:
+    branches:
+      - feature/in-game-chat
+    paths:
+      - "dark_chess/server.ts"
+      - "dark_chess/server/**"
+      - "dark_chess/package.json"
+      - "dark_chess/package-lock.json"
+      - "dark_chess/tsconfig.json"
+      - ".github/workflows/check-server.yml"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  check-server:
+    name: TypeScript and Server Tests
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: dark_chess
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Set up Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: "22"
+          cache: npm
+          cache-dependency-path: dark_chess/package-lock.json
+
+      - name: Install dependencies
+        run: npm ci
+
+      - name: TypeScript check
+        run: npx tsc --noEmit
+
+      - name: Test game connections
+        run: npx tsx server/src/social/gameManager/test-gameConnections.ts
+
+      - name: Test fatal diagnostics
+        run: npx tsx server/src/runtime/test-fatalDiagnostics.ts

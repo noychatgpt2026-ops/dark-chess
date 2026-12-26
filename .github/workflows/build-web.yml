@@ -1,0 +1,55 @@
+name: Build Web Client
+
+on:
+  push:
+    branches:
+      - feature/in-game-chat
+    paths:
+      - "dark_chess_app/**"
+      - ".github/workflows/build-web.yml"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  build-web:
+    name: Build Flutter Web
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Set up Flutter
+        uses: subosito/flutter-action@v2
+        with:
+          channel: stable
+          flutter-version: "3.50.1"
+          cache: true
+
+      - name: Install dependencies
+        working-directory: dark_chess_app
+        run: flutter pub get
+
+      - name: Build production web client
+        working-directory: dark_chess_app
+        run: >
+          flutter build web
+          --release
+          --no-tree-shake-icons
+          --dart-define=SERVER_WS_URL=wss://darkchess.duckdns.org
+
+      - name: Add build metadata
+        shell: bash
+        run: |
+          printf 'commit=%s\nrun=%s\nbuilt_at=%s\n' \
+            "$GITHUB_SHA" "$GITHUB_RUN_NUMBER" "$(date -u +'%Y-%m-%dT%H:%M:%SZ')" \
+            > dark_chess_app/build/web/build-info.txt
+
+      - name: Upload web build artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: dark-chess-web-${{ github.run_number }}
+          path: dark_chess_app/build/web/
+          if-no-files-found: error
+          retention-days: 14
