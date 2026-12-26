@@ -3423,7 +3423,7 @@ class _ChessHomePageState extends State<ChessHomePage>
         backgroundColor: const Color(0xFF1B242E),
         title: const Text('Новая заявка или партия'),
         content: Text(
-          'У вас уже ${activeGamesAndRequestsCount} активных партий и заявок. '
+          'У вас уже $activeGamesAndRequestsCount активных партий и заявок. '
           'Чтобы создать новую заявку или подключиться к чужой, '
           'посмотрите короткую рекламу.',
         ),
