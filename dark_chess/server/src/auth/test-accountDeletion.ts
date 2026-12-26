@@ -1,0 +1,145 @@
+import { mkdtemp, mkdir, readFile, rm, writeFile } from "node:fs/promises";
+import { tmpdir } from "node:os";
+import { join } from "node:path";
+
+function assert(condition: boolean, message: string): void {
+  if (!condition) throw new Error(`FAIL: ${message}`);
+  console.log(`PASS: ${message}`);
+}
+
+async function readJson(path: string): Promise<any> {
+  return JSON.parse(await readFile(path, "utf8"));
+}
+
+async function run(): Promise<void> {
+  const previousDirectory = process.env.DARK_CHESS_DATA_DIR;
+  const root = await mkdtemp(join(tmpdir(), "dark-chess-account-delete-"));
+  const data = join(root, "data");
+  process.env.DARK_CHESS_DATA_DIR = data;
+
+  try {
+    await mkdir(join(data, "avatars"), { recursive: true });
+    const userId = "user-to-delete";
+    const opponentId = "opponent";
+    const files: Record<string, unknown> = {
+      "accounts.json": [
+        { id: userId, login: "remove_me", passwordHash: "hash" },
+        { id: opponentId, login: "opponent", passwordHash: "hash" }
+      ],
+      "sessions.json": [
+        { userId, tokenHash: "a", expiresAt: Date.now() + 100000 },
+        { userId: opponentId, tokenHash: "b", expiresAt: Date.now() + 100000 }
+      ],
+      "profiles.json": [
+        { userId, nickname: "RemoveMe", nicknameHistory: [{ oldNickname: "Old" }] },
+        { userId: opponentId, nickname: "Opponent" }
+      ],
+      "statistics.json": [
+        { userId, blitz: { rating: 1200 } },
+        { userId: opponentId, blitz: { rating: 1300 } }
+      ],
+      "completed-games.json": [{
+        id: "finished-1",
+        whitePlayerId: userId,
+        blackPlayerId: opponentId,
+        whiteNickname: "RemoveMe",
+        blackNickname: "Opponent",
+        winnerId: userId,
+        result: "white_win",
+        lastMoveAtByPlayer: { [userId]: "2026-01-01", [opponentId]: "2026-01-02" }
+      }],
+      "active-games.json": [{
+        id: "active-1", whitePlayerId: userId, blackPlayerId: opponentId
+      }],
+      "invitations.json": [
+        { fromUserId: userId, toUserId: opponentId },
+        { fromUserId: opponentId, toUserId: "another" }
+      ],
+      "publicRequests.json": [
+        { fromUserId: userId, joinedByUserId: null, status: "open" },
+        { fromUserId: opponentId, joinedByUserId: userId, joinedAt: "now", status: "joined" }
+      ],
+      "rematch-offers.json": [
+        { userId, opponentUserId: opponentId },
+        { userId: opponentId, opponentUserId: "another" }
+      ],
+      "game-chats.json": [{
+        gameId: "g1",
+        messages: [
+          { authorId: userId, text: "private" },
+          { authorId: opponentId, text: "keep" }
+        ],
+        readAtByPlayer: { [userId]: "now", [opponentId]: "later" }
+      }],
+      "global-chat.json": [
+        { authorId: userId, text: "remove" },
+        { authorId: opponentId, text: "keep" }
+      ],
+      "global-chat-read-state.json": { [userId]: "now", [opponentId]: "later" },
+      "moderation-reports.json": [{
+        reporterId: userId, targetUserId: opponentId,
+        messageText: "moderation evidence", status: "new"
+      }],
+      "moderation-blocks.json": {
+        [userId]: [opponentId],
+        [opponentId]: [userId, "another"]
+      }
+    };
+
+    for (const [name, value] of Object.entries(files)) {
+      await writeFile(join(data, name), JSON.stringify(value), "utf8");
+    }
+    await writeFile(join(data, "avatars", userId + ".png"), "avatar");
+
+    const deletion = await import("./accountDeletion");
+    await deletion.deleteAccountData(userId);
+    assert(!(await deletion.isAccountDeletionPending(userId)), "Журнал блокировки очищен после успешного удаления");
+
+    const accounts = await readJson(join(data, "accounts.json"));
+    assert(accounts.length === 1 && accounts[0].id === opponentId, "Удалён только нужный аккаунт");
+    const sessions = await readJson(join(data, "sessions.json"));
+    assert(sessions.length === 1 && sessions[0].userId === opponentId, "Сессии удалённого аккаунта отозваны");
+    const profiles = await readJson(join(data, "profiles.json"));
+    assert(profiles.length === 1 && profiles[0].userId === opponentId, "Профиль и история никнеймов удалены");
+    const stats = await readJson(join(data, "statistics.json"));
+    assert(stats.length === 1 && stats[0].userId === opponentId, "Персональная статистика удалена");
+
+    const games = await readJson(join(data, "completed-games.json"));
+    assert(games.length === 1 && games[0].whitePlayerId !== userId, "История партии соперника сохранена с обезличенным игроком");
+    assert(games[0].whiteNickname === "Удалённый пользователь" && games[0].winnerId !== userId, "Никнейм и ID удалённого игрока заменены");
+    assert(!(userId in games[0].lastMoveAtByPlayer), "Персональная активность удалённого игрока удалена");
+
+    assert((await readJson(join(data, "active-games.json"))).length === 0, "Остаточная активная партия удалена");
+    assert((await readJson(join(data, "invitations.json"))).length === 1, "Удалены только связанные приглашения");
+    const requests = await readJson(join(data, "publicRequests.json"));
+    assert(requests.length === 1 && requests[0].joinedByUserId === null, "Чужая заявка очищена от ссылки на аккаунт");
+    assert((await readJson(join(data, "rematch-offers.json"))).length === 0, "Удалены связанные предложения реванша");
+
+    const gameChats = await readJson(join(data, "game-chats.json"));
+    assert(gameChats[0].messages.length === 1 && gameChats[0].messages[0].authorId === opponentId, "Из игрового чата удалены только сообщения пользователя");
+    assert(!(userId in gameChats[0].readAtByPlayer), "Удалено состояние прочтения игрового чата");
+    assert((await readJson(join(data, "global-chat.json"))).length === 1, "Сообщения пользователя удалены из общего чата");
+    const readState = await readJson(join(data, "global-chat-read-state.json"));
+    assert(!(userId in readState) && readState[opponentId], "Удалено состояние прочтения общего чата");
+    const reports = await readJson(join(data, "moderation-reports.json"));
+    assert(reports[0].reporterId === "deleted-user" && reports[0].messageText === "moderation evidence", "Материал жалобы сохранён, заявитель обезличен");
+    const blocks = await readJson(join(data, "moderation-blocks.json"));
+    assert(!(userId in blocks) && !blocks[opponentId].includes(userId), "Удалены все связи блокировок");
+    let avatarMissing = false;
+    try { await readFile(join(data, "avatars", userId + ".png")); }
+    catch (error) { avatarMissing = (error as NodeJS.ErrnoException).code === "ENOENT"; }
+    assert(avatarMissing, "Файл аватара удалён");
+
+    // Re-running the cleanup is safe and does not damage the opponent's records.
+    await deletion.deleteAccountData(userId);
+    assert((await readJson(join(data, "accounts.json"))).length === 1, "Повторное выполнение идемпотентно");
+
+    console.log("\nВсе тесты удаления аккаунта пройдены.");
+  } finally {
+    if (previousDirectory === undefined) delete process.env.DARK_CHESS_DATA_DIR;
+    else process.env.DARK_CHESS_DATA_DIR = previousDirectory;
+    await rm(root, { recursive: true, force: true });
+  }
+}
+
+run().catch(error => { console.error(error); process.exitCode = 1; });
