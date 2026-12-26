@@ -184,6 +184,9 @@ export async function deleteAccountData(userId: string): Promise<void> {
     for (const report of rows) {
       if (report.reporterId === userId) report.reporterId = DELETED_USER;
       if (report.targetUserId === userId) report.targetUserId = DELETED_USER;
+      if (report.reporterId === DELETED_USER || report.targetUserId === DELETED_USER) {
+        report.details = "";
+      }
     }
     return rows;
   });
