@@ -192,7 +192,17 @@ void main() {
       sentMessages.any((message) => message['type'] == 'get_history'),
       isTrue,
     );
-    expect(find.text('Назад к списку партий'), findsNothing);
+    expect(find.byTooltip('Назад к списку партий'), findsOneWidget);
+
+    await tester.tap(find.byTooltip('Предыдущая позиция'));
+    await tester.pump();
+    final historicalSquare = tester.widget<Container>(
+      find.byKey(const ValueKey('board-square-3-3')),
+    );
+    expect(
+      (historicalSquare.decoration as BoxDecoration).color,
+      const Color(0xFFC1D9B4),
+    );
 
     await tester.pumpWidget(const SizedBox.shrink());
     await tester.pump();
