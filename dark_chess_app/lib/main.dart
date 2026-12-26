@@ -3410,15 +3410,79 @@ class _ChessHomePageState extends State<ChessHomePage>
     });
   }
 
+  int get activeGamesAndRequestsCount =>
+      activeGameCount + myPublicRequests.length;
+
+  Future<bool> ensurePublicRequestActionAllowed() async {
+    if (activeGamesAndRequestsCount <= 3) return true;
+    if (!mounted) return false;
+
+    final shouldWatchAd = await showDialog<bool>(
+      context: context,
+      builder: (dialogContext) => AlertDialog(
+        backgroundColor: const Color(0xFF1B242E),
+        title: const Text('Новая заявка или партия'),
+        content: Text(
+          'У вас уже ${activeGamesAndRequestsCount} активных партий и заявок. '
+          'Чтобы создать новую заявку или подключиться к чужой, '
+          'посмотрите короткую рекламу.',
+        ),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.pop(dialogContext, false),
+            child: const Text('Не сейчас'),
+          ),
+          ElevatedButton(
+            onPressed: () => Navigator.pop(dialogContext, true),
+            style: ElevatedButton.styleFrom(
+              backgroundColor: const Color(0xFF285D52),
+              foregroundColor: Colors.white,
+            ),
+            child: const Text('Посмотреть'),
+          ),
+        ],
+      ),
+    );
+
+    if (!mounted || shouldWatchAd != true) return false;
+    if (!adService.isEnabled) {
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(
+          content: Text('Реклама сейчас недоступна. Попробуйте позже.'),
+        ),
+      );
+      return false;
+    }
+
+    bool rewarded = false;
+    try {
+      rewarded = await adService.showRewardedAd();
+    } catch (_) {
+      rewarded = false;
+    }
+    if (!mounted) return false;
+    if (!rewarded) {
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(
+          content: Text(
+            'Реклама не была просмотрена до конца. Действие не выполнено.',
+          ),
+        ),
+      );
+      return false;
+    }
+    return true;
+  }
+
   Future<void> joinOpenRequest(Map<String, dynamic> request) async {
     final requestId = request['id']?.toString();
     if (requestId == null || requestId.isEmpty) return;
-    if (!await ensureGameCreationAllowed()) return;
+    if (!await ensurePublicRequestActionAllowed()) return;
 
     sendMessage({
       'type': 'join_public_request',
       'requestId': requestId,
-      'adRewarded': activeGameCount >= 3,
+      'adRewarded': activeGamesAndRequestsCount > 3,
     });
   }
 
@@ -3628,12 +3692,12 @@ class _ChessHomePageState extends State<ChessHomePage>
                             height: 64,
                             child: ElevatedButton.icon(
                               onPressed: () async {
-                                if (!await ensureGameCreationAllowed()) return;
+                                if (!await ensurePublicRequestActionAllowed()) return;
                                 sendMessage({
                                   'type': 'create_public_request',
                                   'mode': selectedMode,
                                   'duration': selectedDuration,
-                                  'adRewarded': activeGameCount >= 3,
+                                  'adRewarded': activeGamesAndRequestsCount > 3,
                                 });
                                 if (dialogContext.mounted) {
                                   Navigator.pop(dialogContext);
