@@ -129,7 +129,7 @@ function logError(...args: any[]): void {
   originalConsoleError(`[${logTimestamp()}]`, ...args);
 }
 
-const Версия = 2612261030;
+const Версия = 2612262100;
 
 const avatarDirectory = join(dataDirectory, "avatars");
 
@@ -202,6 +202,45 @@ interface OnlineUser {
 }
 
 const onlineUsers = new Map<string, OnlineUser>();
+
+// Пользователи, у которых сейчас открыто окно общего чата.
+// Один пользователь может открыть чат на нескольких устройствах/вкладках.
+interface GlobalChatViewer {
+  nickname: string;
+  sockets: Set<WebSocket>;
+}
+const globalChatViewers = new Map<string, GlobalChatViewer>();
+
+function broadcastGlobalChatPresence(): void {
+  const players = Array.from(globalChatViewers.entries()).map(([viewerId, viewer]) => ({
+    userId: viewerId,
+    nickname: viewer.nickname
+  }));
+  const payload = { type: "global_chat_presence", players };
+  for (const viewer of globalChatViewers.values()) {
+    for (const viewerSocket of viewer.sockets) send(viewerSocket, payload);
+  }
+}
+
+function joinGlobalChat(userId: string, socket: WebSocket): void {
+  const onlineUser = onlineUsers.get(userId);
+  if (!onlineUser || socket.readyState !== WebSocket.OPEN) return;
+  let viewer = globalChatViewers.get(userId);
+  if (!viewer) {
+    viewer = { nickname: onlineUser.nickname, sockets: new Set<WebSocket>() };
+    globalChatViewers.set(userId, viewer);
+  }
+  viewer.nickname = onlineUser.nickname;
+  viewer.sockets.add(socket);
+  broadcastGlobalChatPresence();
+}
+
+function leaveGlobalChat(userId: string, socket: WebSocket): void {
+  const viewer = globalChatViewers.get(userId);
+  if (!viewer || !viewer.sockets.delete(socket)) return;
+  if (viewer.sockets.size === 0) globalChatViewers.delete(userId);
+  broadcastGlobalChatPresence();
+}
 
 // Запоминаем выбранную партию отдельно для каждого WebSocket-соединения.
 const selectedGameBySocket = new WeakMap<WebSocket, string>();
@@ -2370,6 +2409,17 @@ if (message.type === "cancel_public_request") {
   }
   return;
 }
+    // Присутствие в общем чате учитывается отдельно для каждого WebSocket.
+    if (message.type === "join_global_chat") {
+      joinGlobalChat(userId, socket);
+      return;
+    }
+
+    if (message.type === "leave_global_chat") {
+      leaveGlobalChat(userId, socket);
+      return;
+    }
+
     // Общий чат доступен всем авторизованным пользователям.
     if (message.type === "mark_global_chat_read") {
       await markGlobalChatRead(userId);
@@ -3216,6 +3266,9 @@ if (message.type === "cancel_public_request") {
     if (!userId) {
       return;
     }
+
+    // Закрытие вкладки/соединения автоматически убирает её из общего чата.
+    leaveGlobalChat(userId, socket);
 
     const currentOnlineUser = onlineUsers.get(userId);
     if (!currentOnlineUser || !currentOnlineUser.sockets.has(socket)) return;
