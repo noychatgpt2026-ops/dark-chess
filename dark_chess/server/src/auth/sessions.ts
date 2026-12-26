@@ -54,6 +54,9 @@ export async function createSession(userId: string): Promise<string> {
   const token = randomBytes(32).toString("hex");
 
   await withFileLock(sessionsFile, async () => {
+    if (await isAccountDeletionPending(userId)) {
+      throw new Error("Аккаунт находится в процессе удаления.");
+    }
     const sessions = await loadSessions();
     const now = Date.now();
 
