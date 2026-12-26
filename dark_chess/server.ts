@@ -1651,7 +1651,13 @@ requestId?: unknown;
           if (message.type === "register") {
             const result = await registerAccount(
               message.login,
-              message.password
+              message.password,
+              {
+                acceptedTerms: message.acceptedTerms === true,
+                acceptedPrivacy: message.acceptedPrivacy === true,
+                termsVersion: typeof message.termsVersion === "string" ? message.termsVersion : "",
+                privacyPolicyVersion: typeof message.privacyPolicyVersion === "string" ? message.privacyPolicyVersion : ""
+              }
             );
 
             if (!result.success || !result.account) {
