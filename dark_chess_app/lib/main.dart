@@ -2405,6 +2405,28 @@ class _ChessHomePageState extends State<ChessHomePage>
             }
             break;
 
+          case 'account_deleted':
+            isAuthenticated = false;
+            currentUserId = null;
+            currentUserNickname = null;
+            currentUserAvatar = null;
+            myGames = [];
+            allGames = [];
+            activeGameCount = 0;
+            currentGameId = null;
+            playerColor = null;
+            channel?.sink.close();
+            secureStorage.delete(key: 'dark_chess_session').ignore();
+            authReady = true;
+            authSubmitting = false;
+            connectionStatus = 'Аккаунт удалён';
+            sessionStatus = 'Аккаунт и связанные данные удалены.';
+            errorMessage = '';
+            ScaffoldMessenger.of(context).showSnackBar(
+              const SnackBar(content: Text('Аккаунт и связанные данные удалены.')),
+            );
+            break;
+
           case 'password_changed':
             ScaffoldMessenger.of(context).showSnackBar(
               const SnackBar(content: Text('Пароль успешно изменён.')),
@@ -2789,6 +2811,81 @@ class _ChessHomePageState extends State<ChessHomePage>
     }
 
     requestPublicProfile(userId);
+  }
+
+  Future<void> showDeleteAccountDialog() async {
+    final passwordController = TextEditingController();
+    String dialogError = '';
+
+    await showDialog<void>(
+      context: context,
+      builder: (dialogContext) => StatefulBuilder(
+        builder: (context, updateDialog) => AlertDialog(
+          backgroundColor: const Color(0xFF1B242E),
+          title: const Text('Удаление аккаунта'),
+          content: SizedBox(
+            width: 360,
+            child: Column(
+              mainAxisSize: MainAxisSize.min,
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                const Text(
+                  'Аккаунт, логин, пароль, никнейм, аватар, рейтинг и сообщения будут удалены. '
+                  'В завершённых партиях ваш никнейм будет заменён на «Удалённый пользователь», '
+                  'чтобы сохранить историю соперника. Активные партии будут завершены как сдача.',
+                ),
+                const SizedBox(height: 16),
+                TextField(
+                  controller: passwordController,
+                  obscureText: true,
+                  autofocus: true,
+                  decoration: const InputDecoration(
+                    labelText: 'Введите пароль для подтверждения',
+                    border: OutlineInputBorder(),
+                  ),
+                  onSubmitted: (_) {
+                    final password = passwordController.text;
+                    if (password.isEmpty) {
+                      updateDialog(() => dialogError = 'Введите пароль.');
+                      return;
+                    }
+                    sendMessage({'type': 'delete_account', 'password': password});
+                    Navigator.pop(dialogContext);
+                  },
+                ),
+                if (dialogError.isNotEmpty) ...[
+                  const SizedBox(height: 10),
+                  Text(dialogError, style: const TextStyle(color: Colors.redAccent)),
+                ],
+              ],
+            ),
+          ),
+          actions: [
+            TextButton(
+              onPressed: () => Navigator.pop(dialogContext),
+              child: const Text('Отмена'),
+            ),
+            FilledButton(
+              style: FilledButton.styleFrom(
+                backgroundColor: Colors.red.shade800,
+                foregroundColor: Colors.white,
+              ),
+              onPressed: () {
+                final password = passwordController.text;
+                if (password.isEmpty) {
+                  updateDialog(() => dialogError = 'Введите пароль.');
+                  return;
+                }
+                sendMessage({'type': 'delete_account', 'password': password});
+                Navigator.pop(dialogContext);
+              },
+              child: const Text('Удалить аккаунт'),
+            ),
+          ],
+        ),
+      ),
+    );
+    passwordController.dispose();
   }
 
   Future<void> showChangePasswordDialog() async {
@@ -3411,6 +3508,20 @@ class _ChessHomePageState extends State<ChessHomePage>
                                     style: ElevatedButton.styleFrom(
                                       backgroundColor: const Color(0xFF285D52),
                                       foregroundColor: Colors.white,
+                                      padding: const EdgeInsets.symmetric(vertical: 13),
+                                    ),
+                                  ),
+                                ),
+                                const SizedBox(height: 12),
+                                SizedBox(
+                                  width: double.infinity,
+                                  child: OutlinedButton.icon(
+                                    onPressed: showDeleteAccountDialog,
+                                    icon: const Icon(Icons.delete_forever),
+                                    label: const Text('Удалить аккаунт'),
+                                    style: OutlinedButton.styleFrom(
+                                      foregroundColor: Colors.redAccent,
+                                      side: const BorderSide(color: Colors.redAccent),
                                       padding: const EdgeInsets.symmetric(vertical: 13),
                                     ),
                                   ),
