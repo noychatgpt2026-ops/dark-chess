@@ -22,10 +22,15 @@ async function readDeletionState(): Promise<DeletionState> {
   }
 }
 
-export async function isAccountDeletionPending(userId: string): Promise<boolean> {
+export async function getPendingAccountDeletionIds(): Promise<Set<string>> {
   return withFileLock(deletionFile, async () =>
-    Object.prototype.hasOwnProperty.call(await readDeletionState(), userId)
+    new Set(Object.keys(await readDeletionState()))
   );
+}
+
+export async function isAccountDeletionPending(userId: string): Promise<boolean> {
+  const pending = await getPendingAccountDeletionIds();
+  return pending.has(userId);
 }
 
 export async function markAccountDeletionPending(userId: string): Promise<void> {
