@@ -60,7 +60,7 @@ async function mutateArrayFile(
       throw error;
     }
     const next = mutate(items);
-    if (next !== items) await writeJsonAtomically(path, next);
+    await writeJsonAtomically(path, next);
   });
 }
 
