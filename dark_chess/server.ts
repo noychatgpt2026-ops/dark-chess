@@ -521,6 +521,17 @@ async function buildLeaderboardPlayers(
     ...completedGames
   ]);
 
+  const activeGamesCountByUser = new Map<string, number>();
+  for (const game of managedGames) {
+    if (game.completedAt !== null) continue;
+    for (const userId of [game.whitePlayerId, game.blackPlayerId]) {
+      activeGamesCountByUser.set(
+        userId,
+        (activeGamesCountByUser.get(userId) ?? 0) + 1
+      );
+    }
+  }
+
   const [profiles, statisticsByUserId] = await Promise.all([
     getAllProfiles(),
     getStatisticsForUsers(accounts.map(account => account.id))
@@ -532,10 +543,7 @@ async function buildLeaderboardPlayers(
   return accounts.map(account => {
     const profile = profilesByUserId.get(account.id);
     const statistics = statisticsByUserId.get(account.id)!;
-    const activeGamesCount = managedGames.filter(game =>
-      game.completedAt === null &&
-      (game.whitePlayerId === account.id || game.blackPlayerId === account.id)
-    ).length;
+    const activeGamesCount = activeGamesCountByUser.get(account.id) ?? 0;
 
     return {
       userId: account.id,
