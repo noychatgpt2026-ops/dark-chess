@@ -735,6 +735,22 @@ function assertGameCreationAd(
   }
 }
 
+async function assertPublicRequestAd(
+  accountId: string,
+  adRewarded: unknown
+): Promise<void> {
+  const activeGames = getActiveGameCount(accountId);
+  const activeRequests = (await getMyPublicRequests(accountId)).length;
+
+  if (activeGames + activeRequests > FREE_ACTIVE_GAME_LIMIT &&
+      adRewarded !== true) {
+    throw new Error(
+      'У вас уже больше 3 активных партий и заявок. ' +
+      'Чтобы создать заявку или подключиться к чужой, посмотрите рекламу.'
+    );
+  }
+}
+
 function sendMyGames(socket: WebSocket, accountId: string) {
   // Передаём и завершённые партии: клиенту это нужно, чтобы не закрывать
   // выбранную финальную доску при обновлении списка или переподключении.
@@ -2209,7 +2225,7 @@ if (message.type === "create_public_request") {
   }
 
   try {
-    assertGameCreationAd(userId, message.adRewarded);
+    await assertPublicRequestAd(userId, message.adRewarded);
     const request = await createPublicRequest(
       userId,
       message.mode as "blitz" | "correspondence",
@@ -2245,7 +2261,7 @@ if (message.type === "join_public_request") {
 
   let claimedRequestId: string | null = null;
   try {
-    assertGameCreationAd(userId, message.adRewarded);
+    await assertPublicRequestAd(userId, message.adRewarded);
     const availableRequests = await getPublicRequests(userId);
     const targetRequest = availableRequests.find(
       request => request.id === message.requestId
