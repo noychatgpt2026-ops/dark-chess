@@ -4733,6 +4733,22 @@ void showInvitationDialog() {
                       style: const TextStyle(color: Colors.white70),
                     ),
                     const SizedBox(height: 22),
+                    TextButton(
+                      onPressed: authSubmitting
+                          ? null
+                          : () {
+                              setState(() {
+                                isRegisterMode = !isRegisterMode;
+                                registrationConsentAccepted = false;
+                                errorMessage = '';
+                              });
+                            },
+                      child: Text(
+                        isRegisterMode
+                            ? 'Уже есть аккаунт? Войти'
+                            : 'Нет аккаунта? Зарегистрироваться',
+                      ),
+                    ),
                     TextField(
                       controller: loginController,
                       enabled: authReady && !authSubmitting,
@@ -4754,22 +4770,6 @@ void showInvitationDialog() {
                         labelText: 'Пароль',
                         hintText: 'Не менее 8 символов',
                         border: OutlineInputBorder(),
-                      ),
-                    ),
-                    TextButton(
-                      onPressed: authSubmitting
-                          ? null
-                          : () {
-                              setState(() {
-                                isRegisterMode = !isRegisterMode;
-                                registrationConsentAccepted = false;
-                                errorMessage = '';
-                              });
-                            },
-                      child: Text(
-                        isRegisterMode
-                            ? 'Уже есть аккаунт? Войти'
-                            : 'Нет аккаунта? Зарегистрироваться',
                       ),
                     ),
                     if (isRegisterMode) ...[
