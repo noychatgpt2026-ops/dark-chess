@@ -106,3 +106,32 @@ export async function createChatModerationReport(input: Omit<
     return { success: true, reportId: report.id, duplicate: false };
   });
 }
+
+
+export async function getModerationReports(
+  status?: ChatModerationReport["status"]
+): Promise<ChatModerationReport[]> {
+  return withFileLock(reportsFile, async () => {
+    const reports = await readJson<ChatModerationReport[]>(reportsFile, []);
+    return reports
+      .filter(report => !status || report.status === status)
+      .sort((a, b) => b.createdAt.localeCompare(a.createdAt));
+  });
+}
+
+export async function setModerationReportStatus(
+  reportId: string,
+  status: "reviewed" | "dismissed"
+): Promise<boolean> {
+  if (!reportId || (status !== "reviewed" && status !== "dismissed")) {
+    return false;
+  }
+  return withFileLock(reportsFile, async () => {
+    const reports = await readJson<ChatModerationReport[]>(reportsFile, []);
+    const report = reports.find(item => item.id === reportId);
+    if (!report) return false;
+    report.status = status;
+    await writeJson(reportsFile, reports);
+    return true;
+  });
+}
