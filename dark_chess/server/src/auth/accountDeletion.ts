@@ -28,7 +28,7 @@ export async function isAccountDeletionPending(userId: string): Promise<boolean>
   );
 }
 
-async function markDeletionPending(userId: string): Promise<void> {
+export async function markAccountDeletionPending(userId: string): Promise<void> {
   await withFileLock(deletionFile, async () => {
     const state = await readDeletionState();
     state[userId] ??= { startedAt: new Date().toISOString() };
@@ -93,7 +93,7 @@ async function mutateObjectFile(
  */
 export async function deleteAccountData(userId: string): Promise<void> {
   if (!userId) throw new Error("Не указан ID аккаунта.");
-  await markDeletionPending(userId);
+  await markAccountDeletionPending(userId);
 
   // Credentials and sessions.
   await mutateArrayFile("sessions.json", rows =>
