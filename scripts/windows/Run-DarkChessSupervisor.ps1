@@ -16,7 +16,7 @@ $LogDirectory = Join-Path $Root 'logs'
 $DataDirectory = Join-Path $Backend 'data'
 $NodeHealthUrl = 'http://127.0.0.1:3000/health'
 $serverSource = Get-Content -LiteralPath $ServerEntry -Raw -Encoding UTF8
-$versionMatch = [regex]::Match($serverSource, '(?m)^\s*const\s+Версия\s*=\s*(\d+)\s*;')
+$versionMatch = [regex]::Match($serverSource, '(?m)^\s*const\s+\S+\s*=\s*(\d+)\s*;')
 if (-not $versionMatch.Success) { throw 'Cannot determine expected server version from server.ts.' }
 $ExpectedServerVersion = $versionMatch.Groups[1].Value
 $CaddyAdminUrl = 'http://127.0.0.1:2019/config/'
