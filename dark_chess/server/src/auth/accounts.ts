@@ -16,7 +16,22 @@ export interface Account {
   login: string;
   passwordHash: string;
   createdAt: string;
+  consent?: {
+    termsVersion: string;
+    privacyPolicyVersion: string;
+    acceptedAt: string;
+  };
 }
+
+export interface RegistrationConsent {
+  acceptedTerms: boolean;
+  acceptedPrivacy: boolean;
+  termsVersion: string;
+  privacyPolicyVersion: string;
+}
+
+export const CURRENT_TERMS_VERSION = "1.0";
+export const CURRENT_PRIVACY_POLICY_VERSION = "1.0";
 
 const accountsFile = getDataFilePath("accounts.json");
 
@@ -49,8 +64,21 @@ function normalizeLogin(login: string): string {
 
 export async function registerAccount(
   login: string,
-  password: string
+  password: string,
+  consent: RegistrationConsent
 ): Promise<{ success: boolean; message: string; account?: Account }> {
+  if (
+    consent?.acceptedTerms !== true ||
+    consent?.acceptedPrivacy !== true ||
+    consent.termsVersion !== CURRENT_TERMS_VERSION ||
+    consent.privacyPolicyVersion !== CURRENT_PRIVACY_POLICY_VERSION
+  ) {
+    return {
+      success: false,
+      message: "Для регистрации необходимо принять действующие правила и политику конфиденциальности."
+    };
+  }
+
   const normalizedLogin = normalizeLogin(login);
 
   if (!/^[a-zA-Z0-9_]{3,20}$/.test(normalizedLogin)) {
@@ -87,7 +115,12 @@ export async function registerAccount(
       id: randomUUID(),
       login: normalizedLogin,
       passwordHash,
-      createdAt: new Date().toISOString()
+      createdAt: new Date().toISOString(),
+      consent: {
+        termsVersion: consent.termsVersion,
+        privacyPolicyVersion: consent.privacyPolicyVersion,
+        acceptedAt: new Date().toISOString()
+      }
     };
 
     accounts.push(account);
