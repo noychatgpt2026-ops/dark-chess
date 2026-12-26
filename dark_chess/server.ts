@@ -860,9 +860,11 @@ async function sendGameTables(
   const myGames = allGames.filter(game =>
     game.color === "white" || game.color === "black"
   );
+  const blockedChatUserIds = await getBlockedUserIds(accountId);
   const unreadByGame = await getGameChatUnreadCountsForPlayer(
     myGames.map(game => game.gameId),
-    accountId
+    accountId,
+    blockedChatUserIds
   );
   const myGamesWithUnread = myGames.map(game => ({
     ...game,
@@ -2400,11 +2402,12 @@ if (message.type === "cancel_public_request") {
 
   const isArchivedParticipant = isGameParticipant(archivedGame, userId);
   if (isManagedParticipant || isArchivedParticipant) {
-    const chatState = await getGameChatForPlayer(currentGameId, userId);
+    const blockedIds = new Set(await getBlockedUserIds(userId));
+    const chatState = await getGameChatForPlayer(currentGameId, userId, [...blockedIds]);
     send(socket, {
       type: "game_chat",
       gameId: currentGameId,
-      messages: chatState.messages,
+      messages: chatState.messages.filter(item => !blockedIds.has(item.authorId)),
       unreadCount: chatState.unreadCount
     });
   }
@@ -2520,8 +2523,8 @@ if (message.type === "cancel_public_request") {
 
       // Обновляем список сообщений и персональный счётчик у каждого игрока.
       for (const recipientId of onlineUsers.keys()) {
-        const unreadCount = await getGlobalChatUnreadCountForPlayer(recipientId);
         const blockedIds = new Set(await getBlockedUserIds(recipientId));
+        const unreadCount = await getGlobalChatUnreadCountForPlayer(recipientId, [...blockedIds]);
         sendToOnlineUser(recipientId, {
           type: "global_chat",
           messages: messages.filter(item => !blockedIds.has(item.authorId)),
@@ -2586,10 +2589,10 @@ if (message.type === "cancel_public_request") {
           : chatGame.blackPlayerId;
         if (getOnlineSockets(recipientId).length === 0) continue;
 
+        const blockedIds = new Set(await getBlockedUserIds(recipientId));
         const recipientChat = recipientId === userId
           ? await getGameChat(chatGame.id, recipientId)
-          : await getGameChatForPlayer(chatGame.id, recipientId);
-        const blockedIds = new Set(await getBlockedUserIds(recipientId));
+          : await getGameChatForPlayer(chatGame.id, recipientId, [...blockedIds]);
         sendToOnlineUser(recipientId, {
           type: "game_chat",
           gameId: chatGame.id,
