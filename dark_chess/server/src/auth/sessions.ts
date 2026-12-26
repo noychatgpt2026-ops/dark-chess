@@ -7,6 +7,7 @@ import {
 import { readFile } from "node:fs/promises";
 
 import { getDataFilePath } from "../storage/dataDirectory";
+import { isAccountDeletionPending } from "./accountDeletion";
 
 import {
   withFileLock,
@@ -47,6 +48,9 @@ async function saveSessions(sessions: Session[]): Promise<void> {
 }
 
 export async function createSession(userId: string): Promise<string> {
+  if (await isAccountDeletionPending(userId)) {
+    throw new Error("Аккаунт находится в процессе удаления.");
+  }
   const token = randomBytes(32).toString("hex");
 
   await withFileLock(sessionsFile, async () => {
@@ -94,6 +98,7 @@ export async function validateSession(
       item => item.tokenHash === tokenHash
     );
 
-    return session?.userId ?? null;
+    if (!session || await isAccountDeletionPending(session.userId)) return null;
+    return session.userId;
   });
 }
