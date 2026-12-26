@@ -1409,26 +1409,17 @@ class _ChessHomePageState extends State<ChessHomePage>
                                               ),
                                             ),
                                             if (!mine)
-                                              PopupMenuButton<String>(
-                                                tooltip: 'Действия с сообщением',
-                                                iconSize: 18,
+                                              IconButton(
+                                                tooltip: 'Пожаловаться или заблокировать',
+                                                visualDensity: VisualDensity.compact,
                                                 padding: EdgeInsets.zero,
-                                                constraints: const BoxConstraints(minWidth: 32, minHeight: 32),
-                                                onSelected: (_) => handleChatModerationAction(
+                                                constraints: const BoxConstraints.tightFor(width: 32, height: 32),
+                                                onPressed: () => handleChatModerationAction(
                                                   item: item,
                                                   chatType: 'game',
                                                   chatId: gameId,
                                                 ),
-                                                itemBuilder: (context) => const [
-                                                  PopupMenuItem(
-                                                    value: 'report',
-                                                    child: Text('Пожаловаться'),
-                                                  ),
-                                                  PopupMenuItem(
-                                                    value: 'block',
-                                                    child: Text('Заблокировать пользователя'),
-                                                  ),
-                                                ],
+                                                icon: const Icon(Icons.more_vert, size: 18),
                                               ),
                                           ],
                                         ),
@@ -1626,26 +1617,16 @@ class _ChessHomePageState extends State<ChessHomePage>
                                               ),
                                             ),
                                             if (!mine)
-                                              PopupMenuButton<String>(
-                                                tooltip: 'Действия с сообщением',
-                                                iconSize: 18,
+                                              IconButton(
+                                                tooltip: 'Пожаловаться или заблокировать',
+                                                visualDensity: VisualDensity.compact,
                                                 padding: EdgeInsets.zero,
-                                                constraints: const BoxConstraints(minWidth: 32, minHeight: 32),
-                                                onSelected: (_) => handleChatModerationAction(
+                                                constraints: const BoxConstraints.tightFor(width: 32, height: 32),
+                                                onPressed: () => handleChatModerationAction(
                                                   item: item,
                                                   chatType: 'global',
-                                                  
                                                 ),
-                                                itemBuilder: (context) => const [
-                                                  PopupMenuItem(
-                                                    value: 'report',
-                                                    child: Text('Пожаловаться'),
-                                                  ),
-                                                  PopupMenuItem(
-                                                    value: 'block',
-                                                    child: Text('Заблокировать пользователя'),
-                                                  ),
-                                                ],
+                                                icon: const Icon(Icons.more_vert, size: 18),
                                               ),
                                           ],
                                         ),
