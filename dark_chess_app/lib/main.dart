@@ -4051,18 +4051,7 @@ void showInvitationDialog() {
     requestMyGames();
   }
 
-  String describeLastMove(dynamic value) {
-    if (value == null || value.toString().isEmpty) return 'Нет данных';
-    final date = DateTime.tryParse(value.toString())?.toLocal();
-    if (date == null) return 'Нет данных';
-    final difference = currentTime.difference(date);
-    if (difference.inSeconds < 60) return 'Только что';
-    if (difference.inMinutes < 60) return '${difference.inMinutes} мин. назад';
-    if (difference.inHours < 24) return '${difference.inHours} ч. назад';
-    if (difference.inDays == 1) return 'Вчера';
-    if (difference.inDays < 7) return '${difference.inDays} дн. назад';
-    return '${date.day.toString().padLeft(2, '0')}.${date.month.toString().padLeft(2, '0')}.${date.year}';
-  }
+
 
   IconData gameModeIcon(String? mode) => mode == 'blitz'
       ? Icons.timer_outlined
@@ -4225,7 +4214,7 @@ void showInvitationDialog() {
                 subtitle: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
                   Text(isOnline ? '● В сети' : '○ Не в сети',
                     style: TextStyle(fontSize: 12, color: isOnline ? const Color(0xFF55C6A9) : Colors.white54)),
-                  Text('Последний ход: ${describeLastMove(player['lastMoveAt'])}',
+                  Text('Кол-во активных партий: ${player['activeGamesCount'] ?? 0}',
                     style: const TextStyle(fontSize: 11, color: Colors.white54)),
                 ]),
                 trailing: Row(
