@@ -107,7 +107,7 @@ import {
   GameState
 } from "./server/src/engine/game";
 
-import { getGameChat, appendGameChatMessage, getGameChatForPlayer, getGameChatUnreadCountsForPlayer, deleteGameChat, getGlobalChat, appendGlobalChatMessage } from "./server/src/social/gameChat";
+import { getGameChat, appendGameChatMessage, getGameChatForPlayer, getGameChatUnreadCountsForPlayer, deleteGameChat, getGlobalChat, getGlobalChatForPlayer, getGlobalChatUnreadCountForPlayer, markGlobalChatRead, appendGlobalChatMessage } from "./server/src/social/gameChat";
 import { isGameParticipant } from "./server/src/social/gameAccess";
 import { buildLastMoveAtByUser } from "./server/src/social/leaderboardActivity";
 
@@ -2371,11 +2371,18 @@ if (message.type === "cancel_public_request") {
   return;
 }
     // Общий чат доступен всем авторизованным пользователям.
+    if (message.type === "mark_global_chat_read") {
+      await markGlobalChatRead(userId);
+      return;
+    }
+
     if (message.type === "get_global_chat" || message.type === "send_global_chat") {
       if (message.type === "get_global_chat") {
+        const chat = await getGlobalChatForPlayer(userId);
         send(socket, {
           type: "global_chat",
-          messages: await getGlobalChat()
+          messages: chat.messages,
+          unreadCount: chat.unreadCount
         });
         return;
       }
@@ -2400,9 +2407,14 @@ if (message.type === "cancel_public_request") {
         chatText
       );
 
-      // Обновляем общий список сообщений у каждого подключённого игрока.
+      // Обновляем список сообщений и персональный счётчик у каждого игрока.
       for (const recipientId of onlineUsers.keys()) {
-        sendToOnlineUser(recipientId, { type: "global_chat", messages });
+        const unreadCount = await getGlobalChatUnreadCountForPlayer(recipientId);
+        sendToOnlineUser(recipientId, {
+          type: "global_chat",
+          messages,
+          unreadCount
+        });
       }
       return;
     }
