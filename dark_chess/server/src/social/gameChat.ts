@@ -210,3 +210,65 @@ export async function appendGlobalChatMessage(
     return [...retained];
   });
 }
+
+
+const globalChatReadFile = getDataFilePath("global-chat-read-state.json");
+
+type GlobalChatReadState = Record<string, string>;
+
+async function loadGlobalChatReadState(): Promise<GlobalChatReadState> {
+  try {
+    const content = await readFile(globalChatReadFile, "utf8");
+    const state: unknown = JSON.parse(content);
+    if (!state || typeof state !== "object" || Array.isArray(state)) {
+      throw new Error("Некорректный файл состояния прочтения общего чата.");
+    }
+    return state as GlobalChatReadState;
+  } catch (error) {
+    if ((error as NodeJS.ErrnoException).code === "ENOENT") return {};
+    throw error;
+  }
+}
+
+async function saveGlobalChatReadState(state: GlobalChatReadState): Promise<void> {
+  await mkdir(dataDirectory, { recursive: true });
+  await writeJsonAtomically(globalChatReadFile, state);
+}
+
+// Открытие общего чата фиксирует момент прочтения для конкретного пользователя.
+export async function getGlobalChatForPlayer(playerId: string): Promise<{
+  messages: GlobalChatMessage[];
+  unreadCount: number;
+}> {
+  return withFileLock(globalChatFile, async () => {
+    const messages = await loadGlobalChat();
+    const readState = await loadGlobalChatReadState();
+    readState[playerId] = new Date().toISOString();
+    await saveGlobalChatReadState(readState);
+    return { messages: [...messages], unreadCount: 0 };
+  });
+}
+
+// Считаем только сообщения других пользователей, пришедшие после последнего прочтения.
+export async function getGlobalChatUnreadCountForPlayer(playerId: string): Promise<number> {
+  return withFileLock(globalChatFile, async () => {
+    const [messages, readState] = await Promise.all([
+      loadGlobalChat(),
+      loadGlobalChatReadState()
+    ]);
+    const readTime = Date.parse(readState[playerId] ?? "") || 0;
+    return messages.filter(message =>
+      message.authorId !== playerId &&
+      Date.parse(message.createdAt) > readTime
+    ).length;
+  });
+}
+
+// Сообщения, пришедшие пока экран общего чата открыт, сразу отмечаются прочитанными.
+export async function markGlobalChatRead(playerId: string): Promise<void> {
+  await withFileLock(globalChatFile, async () => {
+    const readState = await loadGlobalChatReadState();
+    readState[playerId] = new Date().toISOString();
+    await saveGlobalChatReadState(readState);
+  });
+}
