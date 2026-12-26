@@ -1,0 +1,108 @@
+import { randomUUID } from "node:crypto";
+import { readFile, mkdir } from "node:fs/promises";
+import { dataDirectory, getDataFilePath } from "../storage/dataDirectory";
+import { withFileLock, writeJsonAtomically } from "../storage/jsonFile";
+
+export type ModeratedChatType = "global" | "game";
+
+export interface ChatModerationReport {
+  id: string;
+  reporterId: string;
+  targetUserId: string;
+  chatType: ModeratedChatType;
+  chatId: string | null;
+  messageId: string;
+  messageText: string;
+  reason: string;
+  details: string;
+  createdAt: string;
+  status: "new" | "reviewed" | "dismissed";
+}
+
+const reportsFile = getDataFilePath("moderation-reports.json");
+const blocksFile = getDataFilePath("moderation-blocks.json");
+
+async function readJson<T>(path: string, fallback: T): Promise<T> {
+  try {
+    return JSON.parse(await readFile(path, "utf8")) as T;
+  } catch (error) {
+    if ((error as NodeJS.ErrnoException).code === "ENOENT") return fallback;
+    throw error;
+  }
+}
+
+async function writeJson<T>(path: string, value: T): Promise<void> {
+  await mkdir(dataDirectory, { recursive: true });
+  await writeJsonAtomically(path, value);
+}
+
+type BlockState = Record<string, string[]>;
+
+export async function getBlockedUserIds(userId: string): Promise<string[]> {
+  return withFileLock(blocksFile, async () => {
+    const state = await readJson<BlockState>(blocksFile, {});
+    return Array.isArray(state[userId]) ? [...new Set(state[userId])] : [];
+  });
+}
+
+export async function isUserBlocked(blockerId: string, blockedId: string): Promise<boolean> {
+  if (!blockerId || !blockedId || blockerId === blockedId) return false;
+  const blocked = await getBlockedUserIds(blockerId);
+  return blocked.includes(blockedId);
+}
+
+export async function setUserBlocked(
+  blockerId: string,
+  blockedId: string,
+  blocked: boolean
+): Promise<{ success: boolean; blocked: boolean }> {
+  if (!blockerId || !blockedId || blockerId === blockedId) {
+    return { success: false, blocked: false };
+  }
+
+  return withFileLock(blocksFile, async () => {
+    const state = await readJson<BlockState>(blocksFile, {});
+    const current = new Set(Array.isArray(state[blockerId]) ? state[blockerId] : []);
+    if (blocked) current.add(blockedId);
+    else current.delete(blockedId);
+    state[blockerId] = [...current];
+    await writeJson(blocksFile, state);
+    return { success: true, blocked };
+  });
+}
+
+export async function createChatModerationReport(input: Omit<
+  ChatModerationReport,
+  "id" | "createdAt" | "status"
+>): Promise<{ success: boolean; reportId?: string; duplicate?: boolean }> {
+  if (!input.reporterId || !input.targetUserId ||
+      input.reporterId === input.targetUserId ||
+      !input.messageId || !input.messageText ||
+      !["global", "game"].includes(input.chatType) ||
+      input.reason.length < 2 || input.reason.length > 80 ||
+      input.details.length > 1000) {
+    return { success: false };
+  }
+
+  return withFileLock(reportsFile, async () => {
+    const reports = await readJson<ChatModerationReport[]>(reportsFile, []);
+    const duplicate = reports.find(report =>
+      report.reporterId === input.reporterId &&
+      report.chatType === input.chatType &&
+      report.chatId === input.chatId &&
+      report.messageId === input.messageId &&
+      report.status !== "dismissed"
+    );
+    if (duplicate) return { success: true, reportId: duplicate.id, duplicate: true };
+
+    const report: ChatModerationReport = {
+      ...input,
+      id: randomUUID(),
+      createdAt: new Date().toISOString(),
+      status: "new"
+    };
+    reports.push(report);
+    await writeJson(reportsFile, reports);
+    return { success: true, reportId: report.id, duplicate: false };
+  });
+}
