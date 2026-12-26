@@ -23,7 +23,6 @@ import {
 } from "./server/src/auth/sessions";
 import {
   deleteAccountData,
-  isAccountDeletionPending,
   markAccountDeletionPending,
   resumePendingAccountDeletions
 } from "./server/src/auth/accountDeletion";
@@ -209,6 +208,8 @@ interface OnlineUser {
 }
 
 const onlineUsers = new Map<string, OnlineUser>();
+// Fast in-memory gate: avoid disk I/O for every message while an account is being deleted.
+const deletingUsers = new Set<string>();
 
 // Пользователи, у которых сейчас открыто окно общего чата.
 // Один пользователь может открыть чат на нескольких устройствах/вкладках.
@@ -1754,6 +1755,7 @@ requestId?: unknown;
       }
 
       try {
+        deletingUsers.add(userId);
         await markAccountDeletionPending(userId);
 
         for (const game of getPlayerManagedGames(userId)) {
@@ -1812,7 +1814,7 @@ requestId?: unknown;
       return;
     }
 
-    if (await isAccountDeletionPending(userId)) {
+    if (deletingUsers.has(userId)) {
       send(socket, { type: "error", message: "Аккаунт удаляется. Повторный вход будет недоступен." });
       return;
     }
