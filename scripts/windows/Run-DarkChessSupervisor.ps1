@@ -15,6 +15,10 @@ $ConfigFile = Join-Path $Root 'CADDY\supervisor.json'
 $LogDirectory = Join-Path $Root 'logs'
 $DataDirectory = Join-Path $Backend 'data'
 $NodeHealthUrl = 'http://127.0.0.1:3000/health'
+$serverSource = Get-Content -LiteralPath $ServerEntry -Raw -Encoding UTF8
+$versionMatch = [regex]::Match($serverSource, '(?m)^\s*const\s+Версия\s*=\s*(\d+)\s*;')
+if (-not $versionMatch.Success) { throw 'Cannot determine expected server version from server.ts.' }
+$ExpectedServerVersion = $versionMatch.Groups[1].Value
 $CaddyAdminUrl = 'http://127.0.0.1:2019/config/'
 foreach ($required in @($Backend, $NodeModules, $ServerEntry, $TsxEntry, $CaddyExe, $Caddyfile)) {
     if (-not (Test-Path -LiteralPath $required)) { throw "Required production file or directory is missing: $required" }
@@ -53,13 +57,17 @@ function Start-ManagedProcess([string]$Name, [string]$FilePath, [string[]]$Argum
     Write-SupervisorLog "Started $Name (PID $($process.Id))."
     return [pscustomobject]@{ Process = $process; Owned = $true }
 }
-function Test-HttpHealth([string]$Url) {
+function Get-HttpHealth([string]$Url) {
     try {
         $response = Invoke-WebRequest -Uri $Url -UseBasicParsing -TimeoutSec 5
-        if ($response.StatusCode -ne 200) { return $false }
+        if ($response.StatusCode -ne 200) { return $null }
         $body = $response.Content | ConvertFrom-Json
-        return ($body.status -eq 'ok')
-    } catch { return $false }
+        if ($body.status -ne 'ok') { return $null }
+        return $body
+    } catch { return $null }
+}
+function Test-HttpHealth([string]$Url) {
+    return ($null -ne (Get-HttpHealth $Url))
 }
 function Test-CaddyAdmin {
     try {
@@ -144,17 +152,36 @@ function Stop-ManagedProcess($Entry, [string]$Name, [switch]$IncludeAdopted) {
     }
 }
 function Start-Node {
-    $healthy = Test-HttpHealth $NodeHealthUrl
+    $health = Get-HttpHealth $NodeHealthUrl
     $existing = Find-ExistingNode
     if ($existing) {
-        if ($healthy) {
-            Write-SupervisorLog "Adopted healthy Node process tree (root PID $($existing.Process.Id), listener PID $($existing.ListenerProcessId))."
-        } else {
-            Write-SupervisorLog "Adopted existing but unhealthy Node process tree (root PID $($existing.Process.Id), listener PID $($existing.ListenerProcessId)); health monitoring will trigger recovery."
+        $runningVersion = if ($null -ne $health -and $null -ne $health.PSObject.Properties['serverVersion']) {
+            [string]$health.serverVersion
+        } else { 'unknown' }
+
+        if ($runningVersion -eq $ExpectedServerVersion) {
+            Write-SupervisorLog "Adopted Node version $runningVersion (root PID $($existing.Process.Id), listener PID $($existing.ListenerProcessId))."
+            return $existing
         }
-        return $existing
+
+        Write-SupervisorLog "Existing Node version $runningVersion differs from source version $ExpectedServerVersion; restarting the complete process tree."
+        Stop-ManagedProcess $existing 'Node' -IncludeAdopted
+
+        $deadline = (Get-Date).AddSeconds(15)
+        do {
+            $listener = Get-NetTCPConnection -State Listen -LocalPort 3000 -ErrorAction SilentlyContinue |
+                Select-Object -First 1
+            if (-not $listener) { break }
+            Start-Sleep -Milliseconds 500
+        } while ((Get-Date) -lt $deadline)
+
+        if ($listener) {
+            throw "Old Node process did not release port 3000 (PID $($listener.OwningProcess)); refusing to start a duplicate."
+        }
+        return Start-ManagedProcess 'node' $NodeExe @($TsxEntry, $ServerEntry) $Backend
     }
-    if ($healthy) {
+
+    if ($null -ne $health) {
         Write-SupervisorLog 'Backend health endpoint responds, but its owning Node process could not be identified; not starting a duplicate.'
         return $null
     }
