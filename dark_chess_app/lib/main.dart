@@ -162,6 +162,8 @@ class _ChessHomePageState extends State<ChessHomePage>
   String? playerColor;
   String? currentGameWhiteNickname;
   String? currentGameBlackNickname;
+  String? currentGameWhiteUserId;
+  String? currentGameBlackUserId;
   String? currentGameWhiteAvatar;
   String? currentGameBlackAvatar;
   String currentTurn = 'white';
@@ -1881,6 +1883,8 @@ class _ChessHomePageState extends State<ChessHomePage>
                 message['whiteNickname']?.toString() ?? currentGameWhiteNickname;
             currentGameBlackNickname =
                 message['blackNickname']?.toString() ?? currentGameBlackNickname;
+            currentGameWhiteUserId = message['whiteUserId']?.toString();
+            currentGameBlackUserId = message['blackUserId']?.toString();
             currentGameWhiteAvatar = message['whiteAvatar']?.toString();
             currentGameBlackAvatar = message['blackAvatar']?.toString();
             currentGameMode = message['mode']?.toString() ?? currentGameMode;
@@ -4756,14 +4760,30 @@ void showInvitationDialog() {
           ),
           const SizedBox(width: 9),
           SizedBox(
-            width: 76,
-            child: Text(
-              name,
-              maxLines: 1,
-              overflow: TextOverflow.ellipsis,
-              style: TextStyle(
-                fontWeight: isCurrentTurn ? FontWeight.w800 : FontWeight.w600,
-                color: isWhite ? Colors.white : const Color(0xFF203126),
+            width: 100,
+            child: InkWell(
+              onTap: () {
+                final userId = color == 'white'
+                    ? currentGameWhiteUserId
+                    : currentGameBlackUserId;
+                if (userId != null && userId.isNotEmpty) {
+                  requestPublicProfile(userId);
+                }
+              },
+              borderRadius: BorderRadius.circular(4),
+              child: Padding(
+                padding: const EdgeInsets.symmetric(vertical: 4),
+                child: Text(
+                  name,
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
+                  style: TextStyle(
+                    fontWeight: isCurrentTurn ? FontWeight.w800 : FontWeight.w600,
+                    color: isWhite ? Colors.white : const Color(0xFF203126),
+                    decoration: TextDecoration.underline,
+                    decorationColor: isWhite ? Colors.white70 : const Color(0xFF203126),
+                  ),
+                ),
               ),
             ),
           ),
