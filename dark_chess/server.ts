@@ -21,6 +21,12 @@ import {
   createSession,
   validateSession
 } from "./server/src/auth/sessions";
+import {
+  deleteAccountData,
+  isAccountDeletionPending,
+  markAccountDeletionPending,
+  resumePendingAccountDeletions
+} from "./server/src/auth/accountDeletion";
 
 import {
   getOrCreateProfile,
@@ -1728,6 +1734,70 @@ requestId?: unknown;
     }
 
     // ----------------------------------------------
+    // Удаление аккаунта
+    // ----------------------------------------------
+
+    if (message.type === "delete_account") {
+      if (typeof message.password !== "string") {
+        send(socket, { type: "error", message: "Для удаления аккаунта укажите пароль." });
+        return;
+      }
+
+      const onlineUser = onlineUsers.get(userId);
+      const verifiedAccount = onlineUser
+        ? await loginAccount(onlineUser.login, message.password)
+        : null;
+
+      if (!verifiedAccount || verifiedAccount.id !== userId) {
+        send(socket, { type: "error", message: "Неверный пароль." });
+        return;
+      }
+
+      try {
+        await markAccountDeletionPending(userId);
+
+        for (const game of getPlayerManagedGames(userId)) {
+          if (game.isActive) {
+            const winner: Color = game.whitePlayerId === userId ? "black" : "white";
+            const finished = await finishManagedGame(game.id, winner, "resignation");
+            if (finished) await finalizeCompletedGame(game.id, false);
+          } else {
+            await removeManagedGame(game.id);
+            removeGameConnections(game.id);
+            await deleteGameChat(game.id);
+          }
+        }
+
+        await deleteAccountData(userId);
+
+        const userSockets = onlineUsers.get(userId)?.sockets ?? new Set<WebSocket>();
+        for (const userSocket of userSockets) {
+          leaveGlobalChat(userId, userSocket);
+          send(userSocket, { type: "account_deleted" });
+          userSocket.close(1000, "Account deleted");
+        }
+        onlineUsers.delete(userId);
+        globalChatViewers.delete(userId);
+
+        log("Аккаунт и связанные данные удалены:", userId);
+        await broadcastOnlinePlayers();
+        broadcastGlobalChatPresence();
+      } catch (error) {
+        logError("Не удалось завершить удаление аккаунта:", error);
+        send(socket, {
+          type: "error",
+          message: "Удаление началось, но не завершилось. Данные будут очищены автоматически после перезапуска сервера."
+        });
+      }
+      return;
+    }
+
+    if (await isAccountDeletionPending(userId)) {
+      send(socket, { type: "error", message: "Аккаунт удаляется. Повторный вход будет недоступен." });
+      return;
+    }
+
+    // ----------------------------------------------
     // Список онлайн-игроков
     // ----------------------------------------------
 
@@ -3411,7 +3481,11 @@ const heartbeatIntervalMs =
     ? configuredHeartbeatInterval
     : 30_000;
 
-initializeGameManager()
+resumePendingAccountDeletions()
+  .then(count => {
+    if (count > 0) log("Завершено прерванных удалений аккаунтов:", count);
+  })
+  .then(() => initializeGameManager())
   .then(async () => {
     // Завершённые партии могли сохраниться перед сбоем, но не успеть
     // попасть в архив и/или статистику. Повторяем финализацию до открытия
