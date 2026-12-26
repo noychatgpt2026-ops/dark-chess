@@ -113,7 +113,8 @@ async function run(): Promise<void> {
     assert((await readJson(join(data, "invitations.json"))).length === 1, "Удалены только связанные приглашения");
     const requests = await readJson(join(data, "publicRequests.json"));
     assert(requests.length === 1 && requests[0].joinedByUserId === null, "Чужая заявка очищена от ссылки на аккаунт");
-    assert((await readJson(join(data, "rematch-offers.json"))).length === 0, "Удалены связанные предложения реванша");
+    const offers = await readJson(join(data, "rematch-offers.json"));
+    assert(offers.length === 1 && offers[0].userId === opponentId, "Удалены только связанные предложения реванша");
 
     const gameChats = await readJson(join(data, "game-chats.json"));
     assert(gameChats[0].messages.length === 1 && gameChats[0].messages[0].authorId === opponentId, "Из игрового чата удалены только сообщения пользователя");
