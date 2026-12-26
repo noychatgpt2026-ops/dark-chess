@@ -1262,7 +1262,7 @@ class _ChessHomePageState extends State<ChessHomePage>
                 mainAxisSize: MainAxisSize.min,
                 children: [
                   DropdownButtonFormField<String>(
-                    value: reason,
+                    initialValue: reason,
                     isExpanded: true,
                     decoration: const InputDecoration(labelText: 'Причина'),
                     items: const [
