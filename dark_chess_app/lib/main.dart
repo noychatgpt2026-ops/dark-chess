@@ -4756,7 +4756,24 @@ void showInvitationDialog() {
                         border: OutlineInputBorder(),
                       ),
                     ),
+                    TextButton(
+                      onPressed: authSubmitting
+                          ? null
+                          : () {
+                              setState(() {
+                                isRegisterMode = !isRegisterMode;
+                                registrationConsentAccepted = false;
+                                errorMessage = '';
+                              });
+                            },
+                      child: Text(
+                        isRegisterMode
+                            ? 'Уже есть аккаунт? Войти'
+                            : 'Нет аккаунта? Зарегистрироваться',
+                      ),
+                    ),
                     if (isRegisterMode) ...[
+
                       const SizedBox(height: 14),
                       CheckboxListTile(
                         value: registrationConsentAccepted,
@@ -4829,22 +4846,6 @@ void showInvitationDialog() {
                                   ? 'Зарегистрироваться'
                                   : 'Войти',
                             ),
-                    ),
-                    TextButton(
-                      onPressed: authSubmitting
-                          ? null
-                          : () {
-                              setState(() {
-                                isRegisterMode = !isRegisterMode;
-                                registrationConsentAccepted = false;
-                                errorMessage = '';
-                              });
-                            },
-                      child: Text(
-                        isRegisterMode
-                            ? 'Уже есть аккаунт? Войти'
-                            : 'Нет аккаунта? Зарегистрироваться',
-                      ),
                     ),
                   ],
                 ),
