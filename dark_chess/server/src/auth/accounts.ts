@@ -4,6 +4,7 @@ import { randomUUID } from "node:crypto";
 import * as bcrypt from "bcryptjs";
 
 import { getDataFilePath } from "../storage/dataDirectory";
+import { isAccountDeletionPending } from "./accountDeletion";
 
 import {
   withFileLock,
@@ -111,7 +112,7 @@ export async function loginAccount(
     item => item.login === normalizedLogin
   );
 
-  if (!account) {
+  if (!account || await isAccountDeletionPending(account.id)) {
     return null;
   }
 
@@ -121,12 +122,18 @@ export async function loginAccount(
 }
 
 export async function getAllAccounts(): Promise<Account[]> {
-  return loadAccounts();
+  const accounts = await loadAccounts();
+  const available: Account[] = [];
+  for (const account of accounts) {
+    if (!await isAccountDeletionPending(account.id)) available.push(account);
+  }
+  return available;
 }
 
 export async function getAccountById(
   userId: string
 ): Promise<Account | null> {
+  if (await isAccountDeletionPending(userId)) return null;
   const accounts = await loadAccounts();
 
   return accounts.find(
@@ -139,10 +146,8 @@ export async function findAccountByLogin(
 ): Promise<Account | null> {
   const normalized = normalizeLogin(login);
   const accounts = await loadAccounts();
-
-  return accounts.find(
-    account => account.login === normalized
-  ) ?? null;
+  const account = accounts.find(item => item.login === normalized) ?? null;
+  return account && !await isAccountDeletionPending(account.id) ? account : null;
 }
 
 export async function changeAccountPassword(
