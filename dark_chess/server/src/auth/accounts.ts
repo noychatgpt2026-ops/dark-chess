@@ -65,13 +65,13 @@ function normalizeLogin(login: string): string {
 export async function registerAccount(
   login: string,
   password: string,
-  consent: RegistrationConsent
+  consent?: RegistrationConsent
 ): Promise<{ success: boolean; message: string; account?: Account }> {
   if (
     consent?.acceptedTerms !== true ||
     consent?.acceptedPrivacy !== true ||
-    consent.termsVersion !== CURRENT_TERMS_VERSION ||
-    consent.privacyPolicyVersion !== CURRENT_PRIVACY_POLICY_VERSION
+    consent?.termsVersion !== CURRENT_TERMS_VERSION ||
+    consent?.privacyPolicyVersion !== CURRENT_PRIVACY_POLICY_VERSION
   ) {
     return {
       success: false,
