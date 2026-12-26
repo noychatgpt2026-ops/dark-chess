@@ -127,6 +127,77 @@ void main() {
     await tester.pumpWidget(const SizedBox.shrink());
     await tester.pump();
   });
+
+  testWidgets('keeps a completed game on screen, removes fog, and requests history',
+      (WidgetTester tester) async {
+    tester.view.physicalSize = const Size(1000, 1400);
+    tester.view.devicePixelRatio = 1;
+    addTearDown(tester.view.resetPhysicalSize);
+    addTearDown(tester.view.resetDevicePixelRatio);
+
+    final emptyBoard = List.generate(
+      8,
+      (_) => List<dynamic>.filled(8, null),
+    );
+    final foggedVisibility = List.generate(
+      8,
+      (_) => List<bool>.filled(8, false),
+    );
+    final sentMessages = <Map<String, dynamic>>[];
+
+    await tester.pumpWidget(
+      DarkChessApp(
+        enableServerConnection: false,
+        initiallyAuthenticated: true,
+        showTestGameBoard: true,
+        testInteractiveBoard: true,
+        testHiddenSquare: true,
+        testMessageHandler: sentMessages.add,
+        testIncomingMessage: {
+          'type': 'game_state',
+          'gameId': 'widget-test-game',
+          'color': 'white',
+          'mode': 'blitz',
+          'currentTurn': 'black',
+          'winner': 'white',
+          'isActive': false,
+          'completedAt': '2026-12-26T10:00:00.000Z',
+          'readOnly': true,
+          'chatAllowed': false,
+          'historyLength': 2,
+          'board': emptyBoard,
+          'visible': foggedVisibility,
+          'clock': {
+            'whiteTimeRemainingMs': 0,
+            'blackTimeRemainingMs': 0,
+            'currentTurn': 'black',
+            'isRunning': false,
+          },
+        },
+      ),
+    );
+    await tester.pump();
+
+    expect(find.byKey(const ValueKey('board-square-3-3')), findsOneWidget);
+    final revealedSquare = tester.widget<Container>(
+      find.byKey(const ValueKey('board-square-3-3')),
+    );
+    expect(
+      (revealedSquare.decoration as BoxDecoration).color,
+      const Color(0xFFC1D9B4),
+    );
+    expect(find.byTooltip('В начало'), findsOneWidget);
+    expect(find.byTooltip('Следующая позиция'), findsOneWidget);
+    expect(
+      sentMessages.any((message) => message['type'] == 'get_history'),
+      isTrue,
+    );
+    expect(find.text('Назад к списку партий'), findsNothing);
+
+    await tester.pumpWidget(const SizedBox.shrink());
+    await tester.pump();
+  });
+
   testWidgets('renders hidden squares as plain black without markers',
       (WidgetTester tester) async {
     tester.view.physicalSize = const Size(1000, 1400);
