@@ -145,6 +145,7 @@ const httpServer = createServer(async (request, response) => {
     });
     response.end(JSON.stringify({
       status: "ok",
+      serverVersion: Версия,
       uptimeSeconds: Math.floor(process.uptime())
     }));
     return;
