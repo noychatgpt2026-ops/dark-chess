@@ -80,7 +80,15 @@ function connect(url: string): Promise<Client> {
 
 async function register(url: string, login: string): Promise<Client> {
   const client = await connect(url);
-  client.send({ type: "register", login, password: "integration-test-password" });
+  client.send({
+    type: "register",
+    login,
+    password: "integration-test-password",
+    acceptedTerms: true,
+    acceptedPrivacy: true,
+    termsVersion: "1.0",
+    privacyPolicyVersion: "1.0"
+  });
   await client.waitFor(m => m.type === "auth_success", "account registration");
   return client;
 }
