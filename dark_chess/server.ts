@@ -1589,6 +1589,10 @@ wss.on("connection", (socket) => {
       type?: unknown;
       login?: unknown;
       password?: unknown;
+      acceptedTerms?: unknown;
+      acceptedPrivacy?: unknown;
+      termsVersion?: unknown;
+      privacyPolicyVersion?: unknown;
       currentPassword?: unknown;
       newPassword?: unknown;
       token?: unknown;
