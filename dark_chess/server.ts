@@ -23,6 +23,7 @@ import {
 } from "./server/src/auth/sessions";
 import {
   deleteAccountData,
+  isAccountDeletionPending,
   markAccountDeletionPending,
   resumePendingAccountDeletions
 } from "./server/src/auth/accountDeletion";
@@ -1378,6 +1379,10 @@ wss.on("connection", (socket) => {
     existingToken?: string
   ) {
     try {
+      if (await isAccountDeletionPending(accountId)) {
+        send(socket, { type: "error", message: "Аккаунт удаляется. Вход невозможен." });
+        return;
+      }
       const token = existingToken ?? await createSession(accountId);
 
       if (socket.readyState !== WebSocket.OPEN) {
@@ -1390,6 +1395,10 @@ wss.on("connection", (socket) => {
       } as Parameters<typeof getOrCreateProfile>[0]);
 
       if (socket.readyState !== WebSocket.OPEN) {
+        return;
+      }
+      if (await isAccountDeletionPending(accountId)) {
+        send(socket, { type: "error", message: "Аккаунт удаляется. Вход невозможен." });
         return;
       }
 
