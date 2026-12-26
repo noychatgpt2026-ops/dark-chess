@@ -76,10 +76,10 @@ async function run(): Promise<void> {
         { authorId: opponentId, text: "keep" }
       ],
       "global-chat-read-state.json": { [userId]: "now", [opponentId]: "later" },
-      "moderation-reports.json": [{
-        reporterId: userId, targetUserId: opponentId,
-        messageText: "moderation evidence", status: "new"
-      }],
+      "moderation-reports.json": [
+        { reporterId: userId, targetUserId: opponentId, messageText: "report by deleted user", status: "new" },
+        { reporterId: opponentId, targetUserId: userId, messageText: "report about deleted user", status: "new" }
+      ],
       "moderation-blocks.json": {
         [userId]: [opponentId],
         [opponentId]: [userId, "another"]
@@ -123,7 +123,8 @@ async function run(): Promise<void> {
     const readState = await readJson(join(data, "global-chat-read-state.json"));
     assert(!(userId in readState) && readState[opponentId], "Удалено состояние прочтения общего чата");
     const reports = await readJson(join(data, "moderation-reports.json"));
-    assert(reports[0].reporterId === "deleted-user" && reports[0].messageText === "moderation evidence", "Материал жалобы сохранён, заявитель обезличен");
+    assert(reports.length === 2 && reports[0].reporterId === "deleted-user" && reports[0].messageText === "report by deleted user", "Материал жалобы сохранён, заявитель обезличен");
+    assert(reports[1].targetUserId === "deleted-user", "Цель жалобы также обезличена");
     const blocks = await readJson(join(data, "moderation-blocks.json"));
     assert(!(userId in blocks) && !blocks[opponentId].includes(userId), "Удалены все связи блокировок");
     let avatarMissing = false;
