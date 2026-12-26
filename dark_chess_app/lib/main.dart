@@ -6754,7 +6754,7 @@ void showInvitationDialog() {
               SizedBox(width: actionButtonGap),
               lobbyActionButton(
                 onPressed: openGlobalChat,
-                icon: Icons.chat_bubble_outline,
+                icon: Icons.groups,
                 label: 'Общий чат',
                 outlined: true,
               ),
