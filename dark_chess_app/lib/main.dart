@@ -3529,6 +3529,38 @@ class _ChessHomePageState extends State<ChessHomePage>
                                 SizedBox(
                                   width: double.infinity,
                                   child: OutlinedButton.icon(
+                                    onPressed: () => showLegalDocument(
+                                      'Пользовательское соглашение',
+                                      'assets/legal/terms_of_use.txt',
+                                    ),
+                                    icon: const Icon(Icons.description_outlined),
+                                    label: const Text('Пользовательское соглашение'),
+                                    style: OutlinedButton.styleFrom(
+                                      foregroundColor: Colors.white,
+                                      padding: const EdgeInsets.symmetric(vertical: 13),
+                                    ),
+                                  ),
+                                ),
+                                const SizedBox(height: 8),
+                                SizedBox(
+                                  width: double.infinity,
+                                  child: OutlinedButton.icon(
+                                    onPressed: () => showLegalDocument(
+                                      'Политика конфиденциальности',
+                                      'assets/legal/privacy_policy.txt',
+                                    ),
+                                    icon: const Icon(Icons.privacy_tip_outlined),
+                                    label: const Text('Политика конфиденциальности'),
+                                    style: OutlinedButton.styleFrom(
+                                      foregroundColor: Colors.white,
+                                      padding: const EdgeInsets.symmetric(vertical: 13),
+                                    ),
+                                  ),
+                                ),
+                                const SizedBox(height: 12),
+                                SizedBox(
+                                  width: double.infinity,
+                                  child: OutlinedButton.icon(
                                     onPressed: showDeleteAccountDialog,
                                     icon: const Icon(Icons.delete_forever),
                                     label: const Text('Удалить аккаунт'),
