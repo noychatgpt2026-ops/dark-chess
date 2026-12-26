@@ -8,7 +8,7 @@ import 'package:material_ui/material_ui.dart';
 import 'package:flutter_secure_storage/flutter_secure_storage.dart';
 import 'package:web_socket_channel/web_socket_channel.dart';
 
-const int appVersion = 2612261515;
+const int appVersion = 2612261530;
 
 String formatVersion(int version) {
   final digits = version.toString().padLeft(10, '0');
@@ -6652,8 +6652,8 @@ void showInvitationDialog() {
   }
 
   Widget buildLobby(double boardSize) {
-    final actionButtonGap = 10.0;
-    final actionButtonWidth = (boardSize - actionButtonGap * 2) / 3;
+    const actionButtonGap = 8.0;
+    final actionButtonWidth = (boardSize - actionButtonGap * 3) / 4;
     const actionButtonHeight = 118.0;
 
     Widget lobbyActionButton({
@@ -6726,6 +6726,12 @@ void showInvitationDialog() {
       );
     }
 
+    void showTournamentsComingSoon() {
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(content: Text('В разработке')),
+      );
+    }
+
     return Column(
       children: [
         SizedBox(
@@ -6737,6 +6743,13 @@ void showInvitationDialog() {
                 icon: Icons.emoji_events,
                 label: 'Рейтинг',
                 outlined: false,
+              ),
+              SizedBox(width: actionButtonGap),
+              lobbyActionButton(
+                onPressed: showTournamentsComingSoon,
+                icon: Icons.emoji_events_outlined,
+                label: 'Турниры',
+                outlined: true,
               ),
               SizedBox(width: actionButtonGap),
               lobbyActionButton(
