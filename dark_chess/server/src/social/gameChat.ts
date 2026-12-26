@@ -110,7 +110,8 @@ export async function markGameChatRead(
 
 export async function getGameChatForPlayer(
   gameId: string,
-  playerId: string
+  playerId: string,
+  excludedAuthorIds: string[] = []
 ): Promise<{ messages: GameChatMessage[]; unreadCount: number }> {
   return withFileLock(chatsFile, async () => {
     const chats = await loadChats();
@@ -118,8 +119,10 @@ export async function getGameChatForPlayer(
     if (!chat) return { messages: [], unreadCount: 0 };
     const readAt = chat.readAtByPlayer?.[playerId] ?? null;
     const readTime = readAt ? Date.parse(readAt) : 0;
+    const excluded = new Set(excludedAuthorIds);
     const unreadCount = chat.messages.filter(message =>
       message.authorId !== playerId &&
+      !excluded.has(message.authorId) &&
       Date.parse(message.createdAt) > readTime
     ).length;
     return { messages: [...chat.messages], unreadCount };
@@ -129,7 +132,8 @@ export async function getGameChatForPlayer(
 
 export async function getGameChatUnreadCountsForPlayer(
   gameIds: string[],
-  playerId: string
+  playerId: string,
+  excludedAuthorIds: string[] = []
 ): Promise<Map<string, number>> {
   return withFileLock(chatsFile, async () => {
     const requestedIds = new Set(gameIds);
@@ -139,12 +143,14 @@ export async function getGameChatUnreadCountsForPlayer(
     if (requestedIds.size === 0) return unreadByGame;
 
     const chats = await loadChats();
+    const excluded = new Set(excludedAuthorIds);
     for (const chat of chats) {
       if (!requestedIds.has(chat.gameId)) continue;
       const readAt = chat.readAtByPlayer?.[playerId] ?? null;
       const readTime = readAt ? Date.parse(readAt) : 0;
       const unreadCount = chat.messages.filter(message =>
         message.authorId !== playerId &&
+        !excluded.has(message.authorId) &&
         Date.parse(message.createdAt) > readTime
       ).length;
       unreadByGame.set(chat.gameId, unreadCount);
@@ -250,15 +256,20 @@ export async function getGlobalChatForPlayer(playerId: string): Promise<{
 }
 
 // Считаем только сообщения других пользователей, пришедшие после последнего прочтения.
-export async function getGlobalChatUnreadCountForPlayer(playerId: string): Promise<number> {
+export async function getGlobalChatUnreadCountForPlayer(
+  playerId: string,
+  excludedAuthorIds: string[] = []
+): Promise<number> {
   return withFileLock(globalChatFile, async () => {
     const [messages, readState] = await Promise.all([
       loadGlobalChat(),
       loadGlobalChatReadState()
     ]);
     const readTime = Date.parse(readState[playerId] ?? "") || 0;
+    const excluded = new Set(excludedAuthorIds);
     return messages.filter(message =>
       message.authorId !== playerId &&
+      !excluded.has(message.authorId) &&
       Date.parse(message.createdAt) > readTime
     ).length;
   });
