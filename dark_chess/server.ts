@@ -2435,16 +2435,19 @@ if (message.type === "cancel_public_request") {
     // Жалоба привязывается к конкретному сохранённому сообщению, а не к произвольному тексту клиента.
     if (message.type === "report_chat_message") {
       const chatType = message.chatType;
+      const validatedChatType = chatType === "global" || chatType === "game"
+        ? chatType
+        : null;
       const chatId = typeof message.chatId === "string" ? message.chatId : null;
       const messageId = typeof message.messageId === "string" ? message.messageId : "";
       const reason = typeof message.reason === "string" ? message.reason.trim() : "";
       const details = typeof message.details === "string" ? message.details.trim() : "";
       let reportedMessage: { authorId: string; text: string } | undefined;
 
-      if (chatType === "global") {
+      if (validatedChatType === "global") {
         const messages = await getGlobalChat();
         reportedMessage = messages.find(item => item.id === messageId);
-      } else if (chatType === "game" && chatId) {
+      } else if (validatedChatType === "game" && chatId) {
         const reportGame = getManagedGame(chatId) ?? await getCompletedGame(chatId);
         if (reportGame && isGameParticipant(reportGame, userId)) {
           const chat = await getGameChatForPlayer(chatId, userId);
@@ -2452,7 +2455,7 @@ if (message.type === "cancel_public_request") {
         }
       }
 
-      if (!reportedMessage || reportedMessage.authorId === userId) {
+      if (!reportedMessage || !validatedChatType || reportedMessage.authorId === userId) {
         send(socket, { type: "chat_report_result", success: false, message: "Сообщение для жалобы не найдено." });
         return;
       }
@@ -2460,7 +2463,7 @@ if (message.type === "cancel_public_request") {
       const result = await createChatModerationReport({
         reporterId: userId,
         targetUserId: reportedMessage.authorId,
-        chatType,
+        chatType: validatedChatType,
         chatId,
         messageId,
         messageText: reportedMessage.text,
