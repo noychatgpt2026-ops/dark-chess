@@ -108,7 +108,7 @@ import {
 } from "./server/src/engine/game";
 
 import { getGameChat, appendGameChatMessage, getGameChatForPlayer, getGameChatUnreadCountsForPlayer, deleteGameChat, getGlobalChat, getGlobalChatForPlayer, getGlobalChatUnreadCountForPlayer, markGlobalChatRead, appendGlobalChatMessage } from "./server/src/social/gameChat";
-import { createChatModerationReport, getBlockedUserIds, isUserBlocked, setUserBlocked } from "./server/src/social/moderation";
+import { createChatModerationReport, getBlockedUserIds, setUserBlocked } from "./server/src/social/moderation";
 import { isGameParticipant } from "./server/src/social/gameAccess";
 import { buildLastMoveAtByUser } from "./server/src/social/leaderboardActivity";
 
