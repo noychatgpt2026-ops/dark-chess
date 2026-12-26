@@ -77,8 +77,8 @@ async function run(): Promise<void> {
       ],
       "global-chat-read-state.json": { [userId]: "now", [opponentId]: "later" },
       "moderation-reports.json": [
-        { reporterId: userId, targetUserId: opponentId, messageText: "report by deleted user", status: "new" },
-        { reporterId: opponentId, targetUserId: userId, messageText: "report about deleted user", status: "new" }
+        { reporterId: userId, targetUserId: opponentId, messageText: "report by deleted user", details: "private reporter comment", status: "new" },
+        { reporterId: opponentId, targetUserId: userId, messageText: "report about deleted user", details: "private target comment", status: "new" }
       ],
       "moderation-blocks.json": {
         [userId]: [opponentId],
@@ -125,6 +125,7 @@ async function run(): Promise<void> {
     const reports = await readJson(join(data, "moderation-reports.json"));
     assert(reports.length === 2 && reports[0].reporterId === "deleted-user" && reports[0].messageText === "report by deleted user", "Материал жалобы сохранён, заявитель обезличен");
     assert(reports[1].targetUserId === "deleted-user", "Цель жалобы также обезличена");
+    assert(reports.every((report: any) => report.details === ""), "Дополнительные комментарии к жалобам очищены");
     const blocks = await readJson(join(data, "moderation-blocks.json"));
     assert(!(userId in blocks) && !blocks[opponentId].includes(userId), "Удалены все связи блокировок");
     let avatarMissing = false;
