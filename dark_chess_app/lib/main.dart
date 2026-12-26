@@ -1,6 +1,7 @@
 import 'dart:async';
 import 'dart:convert';
 import 'package:flutter/foundation.dart' show kIsWeb;
+import 'package:flutter/services.dart' show rootBundle;
 import 'ads/ad_service.dart';
 import 'package:image_picker/image_picker.dart';
 
@@ -156,6 +157,7 @@ class _ChessHomePageState extends State<ChessHomePage>
   bool isRegisterMode = false;
   bool authSubmitting = false;
   bool authAttempted = false;
+  bool registrationConsentAccepted = false;
 
   String connectionStatus = 'Подключение к серверу...';
   int? serverVersion;
@@ -883,6 +885,11 @@ class _ChessHomePageState extends State<ChessHomePage>
     final login = loginController.text.trim();
     final password = passwordController.text;
 
+    if (isRegisterMode && !registrationConsentAccepted) {
+      setState(() => errorMessage = 'Для регистрации необходимо принять документы.');
+      return;
+    }
+
     if (login.isEmpty || password.isEmpty) {
       setState(() {
         errorMessage = 'Введите логин и пароль.';
@@ -899,6 +906,12 @@ class _ChessHomePageState extends State<ChessHomePage>
       'type': isRegisterMode ? 'register' : 'login',
       'login': login,
       'password': password,
+      if (isRegisterMode) ...{
+        'acceptedTerms': registrationConsentAccepted,
+        'acceptedPrivacy': registrationConsentAccepted,
+        'termsVersion': '1.0',
+        'privacyPolicyVersion': '1.0',
+      },
     }));
   }
 
@@ -4592,6 +4605,41 @@ void showInvitationDialog() {
     });
   }
 
+  Future<void> showLegalDocument(String title, String assetPath) async {
+    try {
+      final document = await rootBundle.loadString(assetPath);
+      if (!mounted) return;
+      await showDialog<void>(
+        context: context,
+        builder: (dialogContext) => AlertDialog(
+          backgroundColor: const Color(0xFF1B242E),
+          title: Text(title),
+          content: SizedBox(
+            width: 560,
+            height: MediaQuery.of(dialogContext).size.height * 0.65,
+            child: SingleChildScrollView(
+              child: SelectableText(
+                document,
+                style: const TextStyle(height: 1.45, color: Colors.white70),
+              ),
+            ),
+          ),
+          actions: [
+            TextButton(
+              onPressed: () => Navigator.pop(dialogContext),
+              child: const Text('Закрыть'),
+            ),
+          ],
+        ),
+      );
+    } catch (error) {
+      if (!mounted) return;
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(content: Text('Не удалось открыть документ: $error')),
+      );
+    }
+  }
+
   Widget buildAuthScreen() {
     final title = isRegisterMode
         ? 'Создать аккаунт'
@@ -4676,6 +4724,44 @@ void showInvitationDialog() {
                         border: OutlineInputBorder(),
                       ),
                     ),
+                    if (isRegisterMode) ...[
+                      const SizedBox(height: 14),
+                      CheckboxListTile(
+                        value: registrationConsentAccepted,
+                        onChanged: authSubmitting
+                            ? null
+                            : (value) => setState(() {
+                                  registrationConsentAccepted = value == true;
+                                }),
+                        controlAffinity: ListTileControlAffinity.leading,
+                        contentPadding: EdgeInsets.zero,
+                        dense: true,
+                        title: const Text(
+                          'Принимаю Пользовательское соглашение и Политику конфиденциальности',
+                          style: TextStyle(fontSize: 13),
+                        ),
+                      ),
+                      Wrap(
+                        alignment: WrapAlignment.center,
+                        spacing: 8,
+                        children: [
+                          TextButton(
+                            onPressed: () => showLegalDocument(
+                              'Пользовательское соглашение',
+                              'assets/legal/terms_of_use.txt',
+                            ),
+                            child: const Text('Пользовательское соглашение'),
+                          ),
+                          TextButton(
+                            onPressed: () => showLegalDocument(
+                              'Политика конфиденциальности',
+                              'assets/legal/privacy_policy.txt',
+                            ),
+                            child: const Text('Политика конфиденциальности'),
+                          ),
+                        ],
+                      ),
+                    ],
                     if (errorMessage.isNotEmpty) ...[
                       const SizedBox(height: 12),
                       Text(
@@ -4689,7 +4775,8 @@ void showInvitationDialog() {
                     ],
                     const SizedBox(height: 18),
                     ElevatedButton(
-                      onPressed: authReady && !authSubmitting
+                      onPressed: authReady && !authSubmitting &&
+                              (!isRegisterMode || registrationConsentAccepted)
                           ? submitAuth
                           : null,
                       style: ElevatedButton.styleFrom(
@@ -4717,6 +4804,7 @@ void showInvitationDialog() {
                           : () {
                               setState(() {
                                 isRegisterMode = !isRegisterMode;
+                                registrationConsentAccepted = false;
                                 errorMessage = '';
                               });
                             },
