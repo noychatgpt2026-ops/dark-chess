@@ -91,7 +91,7 @@ jobs:
         run: npx tsx server/src/social/test-moderation.ts
       - name: Test resumable account deletion and anonymization
         run: npx tsx server/src/auth/test-accountDeletion.ts
-      - name: Test registration consent persistence and deletion
+      - name: Test registration consent and WebSocket onboarding
         run: npx tsx server/src/auth/test-consents.ts
       - name: Test game participant access
         run: npx tsx server/src/social/test-gameAccess.ts
