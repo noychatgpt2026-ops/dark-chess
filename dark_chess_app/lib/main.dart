@@ -1399,17 +1399,14 @@ class _ChessHomePageState extends State<ChessHomePage>
                       child: Align(
                         alignment: Alignment.centerLeft,
                         child: Text(
-                          'Сейчас в чате: ' +
-                              (globalChatPlayers.isEmpty
-                                  ? '—'
-                                  : globalChatPlayers.map((player) {
-                                      final playerId = player['userId']?.toString();
-                                      return playerId == currentUserId
-                                          ? 'Вы'
-                                          : (player['nickname']?.toString().trim().isNotEmpty == true
-                                              ? player['nickname'].toString()
-                                              : 'Игрок');
-                                    }).join(', ')),
+                          'Сейчас в чате: ${globalChatPlayers.isEmpty ? '—' : globalChatPlayers.map((player) {
+                            final playerId = player['userId']?.toString();
+                            return playerId == currentUserId
+                                ? 'Вы'
+                                : (player['nickname']?.toString().trim().isNotEmpty == true
+                                    ? player['nickname'].toString()
+                                    : 'Игрок');
+                          }).join(', ')}',
                           style: const TextStyle(
                             color: Color(0xFF91A0B2),
                             fontSize: 13,
