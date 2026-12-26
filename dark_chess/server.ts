@@ -1808,8 +1808,17 @@ requestId?: unknown;
         logError("Не удалось завершить удаление аккаунта:", error);
         send(socket, {
           type: "error",
-          message: "Удаление началось, но не завершилось. Данные будут очищены автоматически после перезапуска сервера."
+          message: "Удаление началось, но не завершилось. Аккаунт заблокирован; очистка повторится при следующем запуске сервера."
         });
+        const failedSockets = onlineUsers.get(userId)?.sockets ?? new Set<WebSocket>();
+        for (const failedSocket of failedSockets) {
+          leaveGlobalChat(userId, failedSocket);
+          failedSocket.close(1011, "Account deletion pending");
+        }
+        onlineUsers.delete(userId);
+        globalChatViewers.delete(userId);
+        broadcastGlobalChatPresence();
+        await broadcastOnlinePlayers();
       }
       return;
     }
