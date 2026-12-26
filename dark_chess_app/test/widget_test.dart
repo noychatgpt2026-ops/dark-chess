@@ -56,7 +56,12 @@ void main() {
     );
 
     expect(find.text('Рейтинг'), findsOneWidget);
+    expect(find.text('Турниры'), findsOneWidget);
     expect(find.text('История игр'), findsOneWidget);
+
+    await tester.tap(find.text('Турниры'));
+    await tester.pump();
+    expect(find.text('В разработке'), findsOneWidget);
     expect(find.text('ЗАЯВКИ НА ИГРУ'), findsOneWidget);
     expect(find.text('Активных партий пока нет.'), findsOneWidget);
     expect(find.byType(DataTable), findsNothing);
