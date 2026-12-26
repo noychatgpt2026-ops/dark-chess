@@ -217,7 +217,12 @@ async function runTest(): Promise<void> {
  const login = `reconnect_${randomUUID().replace(/-/g, "").slice(0, 10)}`;
     const password = "TestPassword_2026";
 
-    const registration = await registerAccount(login, password);
+    const registration = await registerAccount(login, password, {
+      acceptedTerms: true,
+      acceptedPrivacy: true,
+      termsVersion: "1.0",
+      privacyPolicyVersion: "1.0"
+    });
     assert(registration.success && !!registration.account, "Тестовый аккаунт создан");
 
     const account = registration.account!;
