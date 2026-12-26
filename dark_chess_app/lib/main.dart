@@ -1187,6 +1187,141 @@ class _ChessHomePageState extends State<ChessHomePage>
     });
   }
 
+  Future<void> handleChatModerationAction({
+    required Map<String, dynamic> item,
+    required String chatType,
+    String? chatId,
+  }) async {
+    final targetUserId = item['authorId']?.toString() ?? '';
+    final messageId = item['id']?.toString() ?? '';
+    if (targetUserId.isEmpty || messageId.isEmpty || targetUserId == currentUserId) return;
+
+    final action = await showModalBottomSheet<String>(
+      context: context,
+      backgroundColor: const Color(0xFF1B242E),
+      builder: (sheetContext) => SafeArea(
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            ListTile(
+              leading: const Icon(Icons.flag_outlined, color: Colors.orangeAccent),
+              title: const Text('Пожаловаться на сообщение'),
+              onTap: () => Navigator.pop(sheetContext, 'report'),
+            ),
+            ListTile(
+              leading: const Icon(Icons.block, color: Colors.redAccent),
+              title: const Text('Заблокировать пользователя'),
+              onTap: () => Navigator.pop(sheetContext, 'block'),
+            ),
+          ],
+        ),
+      ),
+    );
+    if (!mounted || action == null) return;
+
+    if (action == 'block') {
+      final confirmed = await showDialog<bool>(
+        context: context,
+        builder: (dialogContext) => AlertDialog(
+          title: const Text('Заблокировать пользователя?'),
+          content: const Text(
+            'Сообщения этого пользователя больше не будут показываться вам в чатах.',
+          ),
+          actions: [
+            TextButton(
+              onPressed: () => Navigator.pop(dialogContext, false),
+              child: const Text('Отмена'),
+            ),
+            ElevatedButton(
+              onPressed: () => Navigator.pop(dialogContext, true),
+              child: const Text('Заблокировать'),
+            ),
+          ],
+        ),
+      );
+      if (confirmed == true) {
+        sendMessage({
+          'type': 'block_chat_user',
+          'targetUserId': targetUserId,
+        });
+      }
+      return;
+    }
+
+    if (action == 'report') {
+      String reason = 'Оскорбления или травля';
+      final detailsController = TextEditingController();
+      final submitted = await showDialog<bool>(
+        context: context,
+        builder: (dialogContext) => StatefulBuilder(
+          builder: (context, updateDialog) => AlertDialog(
+            title: const Text('Жалоба на сообщение'),
+            content: SizedBox(
+              width: 380,
+              child: Column(
+                mainAxisSize: MainAxisSize.min,
+                children: [
+                  DropdownButtonFormField<String>(
+                    value: reason,
+                    isExpanded: true,
+                    decoration: const InputDecoration(labelText: 'Причина'),
+                    items: const [
+                      'Оскорбления или травля',
+                      'Спам или реклама',
+                      'Неприемлемый контент',
+                      'Угроза или преследование',
+                      'Нарушение авторских прав',
+                      'Другое',
+                    ].map((value) => DropdownMenuItem(
+                      value: value,
+                      child: Text(value),
+                    )).toList(),
+                    onChanged: (value) {
+                      if (value != null) updateDialog(() => reason = value);
+                    },
+                  ),
+                  const SizedBox(height: 12),
+                  TextField(
+                    controller: detailsController,
+                    maxLength: 1000,
+                    minLines: 2,
+                    maxLines: 4,
+                    decoration: const InputDecoration(
+                      labelText: 'Комментарий (необязательно)',
+                      border: OutlineInputBorder(),
+                    ),
+                  ),
+                ],
+              ),
+            ),
+            actions: [
+              TextButton(
+                onPressed: () => Navigator.pop(dialogContext, false),
+                child: const Text('Отмена'),
+              ),
+              ElevatedButton(
+                onPressed: () => Navigator.pop(dialogContext, true),
+                child: const Text('Отправить жалобу'),
+              ),
+            ],
+          ),
+        ),
+      );
+      final details = detailsController.text.trim();
+      detailsController.dispose();
+      if (submitted == true) {
+        sendMessage({
+          'type': 'report_chat_message',
+          'chatType': chatType,
+          'chatId': chatId,
+          'messageId': messageId,
+          'reason': reason,
+          'details': details,
+        });
+      }
+    }
+  }
+
   void scrollGameChatToBottom() {
     if (!gameChatScrollController.hasClients) return;
     gameChatScrollController.animateTo(
@@ -1261,13 +1396,41 @@ class _ChessHomePageState extends State<ChessHomePage>
                                     child: Column(
                                       crossAxisAlignment: CrossAxisAlignment.start,
                                       children: [
-                                        Text(
-                                          mine ? 'Вы' : (item['authorNickname']?.toString() ?? 'Игрок'),
-                                          style: const TextStyle(
-                                            fontSize: 11,
-                                            color: Color(0xFF55C6A9),
-                                            fontWeight: FontWeight.bold,
-                                          ),
+                                        Row(
+                                          children: [
+                                            Expanded(
+                                              child: Text(
+                                                mine ? 'Вы' : (item['authorNickname']?.toString() ?? 'Игрок'),
+                                                style: const TextStyle(
+                                                  fontSize: 11,
+                                                  color: Color(0xFF55C6A9),
+                                                  fontWeight: FontWeight.bold,
+                                                ),
+                                              ),
+                                            ),
+                                            if (!mine)
+                                              PopupMenuButton<String>(
+                                                tooltip: 'Действия с сообщением',
+                                                iconSize: 18,
+                                                padding: EdgeInsets.zero,
+                                                constraints: const BoxConstraints(minWidth: 32, minHeight: 32),
+                                                onSelected: (_) => handleChatModerationAction(
+                                                  item: item,
+                                                  chatType: 'game',
+                                                  chatId: gameId,
+                                                ),
+                                                itemBuilder: (context) => const [
+                                                  PopupMenuItem(
+                                                    value: 'report',
+                                                    child: Text('Пожаловаться'),
+                                                  ),
+                                                  PopupMenuItem(
+                                                    value: 'block',
+                                                    child: Text('Заблокировать пользователя'),
+                                                  ),
+                                                ],
+                                              ),
+                                          ],
                                         ),
                                         const SizedBox(height: 3),
                                         Text(item['text']?.toString() ?? ''),
@@ -1450,15 +1613,41 @@ class _ChessHomePageState extends State<ChessHomePage>
                                     child: Column(
                                       crossAxisAlignment: CrossAxisAlignment.start,
                                       children: [
-                                        Text(
-                                          mine
-                                              ? 'Вы'
-                                              : (item['authorNickname']?.toString() ?? 'Игрок'),
-                                          style: const TextStyle(
-                                            fontSize: 11,
-                                            color: Color(0xFF55C6A9),
-                                            fontWeight: FontWeight.bold,
-                                          ),
+                                        Row(
+                                          children: [
+                                            Expanded(
+                                              child: Text(
+                                                mine ? 'Вы' : (item['authorNickname']?.toString() ?? 'Игрок'),
+                                                style: const TextStyle(
+                                                  fontSize: 11,
+                                                  color: Color(0xFF55C6A9),
+                                                  fontWeight: FontWeight.bold,
+                                                ),
+                                              ),
+                                            ),
+                                            if (!mine)
+                                              PopupMenuButton<String>(
+                                                tooltip: 'Действия с сообщением',
+                                                iconSize: 18,
+                                                padding: EdgeInsets.zero,
+                                                constraints: const BoxConstraints(minWidth: 32, minHeight: 32),
+                                                onSelected: (_) => handleChatModerationAction(
+                                                  item: item,
+                                                  chatType: 'global',
+                                                  
+                                                ),
+                                                itemBuilder: (context) => const [
+                                                  PopupMenuItem(
+                                                    value: 'report',
+                                                    child: Text('Пожаловаться'),
+                                                  ),
+                                                  PopupMenuItem(
+                                                    value: 'block',
+                                                    child: Text('Заблокировать пользователя'),
+                                                  ),
+                                                ],
+                                              ),
+                                          ],
                                         ),
                                         const SizedBox(height: 3),
                                         Text(item['text']?.toString() ?? ''),
@@ -1570,6 +1759,22 @@ class _ChessHomePageState extends State<ChessHomePage>
 
       // Чаты и список онлайн-игроков обновляют собственные диалоги.
       // Не перестраиваем из-за этих сообщений всю страницу с шахматной доской.
+      if (message['type'] == 'chat_report_result') {
+        final text = message['message']?.toString() ?? 'Результат отправки жалобы неизвестен.';
+        ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(text)));
+        return;
+      }
+
+      if (message['type'] == 'chat_user_block_updated') {
+        final success = message['success'] == true;
+        ScaffoldMessenger.of(context).showSnackBar(SnackBar(
+          content: Text(success
+              ? 'Пользователь заблокирован.'
+              : 'Не удалось заблокировать пользователя.'),
+        ));
+        return;
+      }
+
       if (message['type'] == 'global_chat_presence') {
         final players = message['players'];
         globalChatPlayers = players is List
