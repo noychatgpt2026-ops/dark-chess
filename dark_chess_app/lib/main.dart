@@ -8,7 +8,7 @@ import 'package:material_ui/material_ui.dart';
 import 'package:flutter_secure_storage/flutter_secure_storage.dart';
 import 'package:web_socket_channel/web_socket_channel.dart';
 
-const int appVersion = 2612262030;
+const int appVersion = 2612262100;
 
 String formatVersion(int version) {
   final digits = version.toString().padLeft(10, '0');
@@ -203,6 +203,7 @@ class _ChessHomePageState extends State<ChessHomePage>
   final TextEditingController globalChatController = TextEditingController();
   final ScrollController globalChatScrollController = ScrollController();
   List<Map<String, dynamic>> globalChatMessages = [];
+  List<Map<String, dynamic>> globalChatPlayers = [];
   int globalChatUnreadCount = 0;
   bool globalChatDialogOpen = false;
   StateSetter? globalChatDialogSetState;
@@ -1369,7 +1370,9 @@ class _ChessHomePageState extends State<ChessHomePage>
   Future<void> openGlobalChat() async {
     globalChatDialogOpen = true;
     globalChatUnreadCount = 0;
+    globalChatPlayers = [];
     setState(() {});
+    sendMessage({'type': 'join_global_chat'});
     sendMessage({'type': 'get_global_chat'});
 
     await Navigator.of(context).push<void>(
@@ -1391,6 +1394,30 @@ class _ChessHomePageState extends State<ChessHomePage>
               body: SafeArea(
                 child: Column(
                   children: [
+                    Padding(
+                      padding: const EdgeInsets.fromLTRB(16, 8, 16, 10),
+                      child: Align(
+                        alignment: Alignment.centerLeft,
+                        child: Text(
+                          'Сейчас в чате: ' +
+                              (globalChatPlayers.isEmpty
+                                  ? '—'
+                                  : globalChatPlayers.map((player) {
+                                      final playerId = player['userId']?.toString();
+                                      return playerId == currentUserId
+                                          ? 'Вы'
+                                          : (player['nickname']?.toString().trim().isNotEmpty == true
+                                              ? player['nickname'].toString()
+                                              : 'Игрок');
+                                    }).join(', ')),
+                          style: const TextStyle(
+                            color: Color(0xFF91A0B2),
+                            fontSize: 13,
+                            fontWeight: FontWeight.w500,
+                          ),
+                        ),
+                      ),
+                    ),
                     Expanded(
                       child: globalChatMessages.isEmpty
                           ? const Center(
@@ -1521,6 +1548,8 @@ class _ChessHomePageState extends State<ChessHomePage>
     );
     globalChatDialogOpen = false;
     globalChatDialogSetState = null;
+    globalChatPlayers = [];
+    sendMessage({'type': 'leave_global_chat'});
     if (mounted) setState(() {});
   }
 
@@ -1544,6 +1573,18 @@ class _ChessHomePageState extends State<ChessHomePage>
 
       // Чаты и список онлайн-игроков обновляют собственные диалоги.
       // Не перестраиваем из-за этих сообщений всю страницу с шахматной доской.
+      if (message['type'] == 'global_chat_presence') {
+        final players = message['players'];
+        globalChatPlayers = players is List
+            ? players
+                .whereType<Map>()
+                .map((player) => Map<String, dynamic>.from(player))
+                .toList()
+            : [];
+        globalChatDialogSetState?.call(() {});
+        return;
+      }
+
       if (message['type'] == 'global_chat') {
         final rawGlobalMessages = message['messages'];
         globalChatMessages = rawGlobalMessages is List
@@ -2273,6 +2314,10 @@ class _ChessHomePageState extends State<ChessHomePage>
       }
 
       if (message['type'] == 'auth_success') {
+        // После переподключения повторно регистрируем открытое окно общего чата.
+        if (globalChatDialogOpen) {
+          sendMessage({'type': 'join_global_chat'});
+        }
         // Получаем приглашения, заявки и собственный никнейм для заголовка.
         sendMessage({'type': 'get_invitations'});
         sendMessage({'type': 'get_public_requests'});
