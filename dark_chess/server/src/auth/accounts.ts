@@ -174,21 +174,29 @@ export async function recordAccountActivity(userId: string): Promise<void> {
   const cachedAt = lastActivityWriteAt.get(userId) ?? 0;
   if (now - cachedAt < ACTIVITY_WRITE_INTERVAL_MS) return;
 
+  // Record the event synchronously in memory before disk I/O. The WebSocket
+  // dispatcher can persist it in the background without delaying a move.
+  lastActivityWriteAt.set(userId, now);
+
   await withFileLock(accountsFile, async () => {
-    if (await isAccountDeletionPending(userId)) return;
+    if (await isAccountDeletionPending(userId)) {
+      lastActivityWriteAt.delete(userId);
+      return;
+    }
     const accounts = await loadAccounts();
     const account = accounts.find(item => item.id === userId);
-    if (!account) return;
+    if (!account) {
+      lastActivityWriteAt.delete(userId);
+      return;
+    }
 
     const persistedAt = Date.parse(account.lastActivityAt ?? account.createdAt);
     if (Number.isFinite(persistedAt) && now - persistedAt < ACTIVITY_WRITE_INTERVAL_MS) {
-      lastActivityWriteAt.set(userId, persistedAt);
       return;
     }
 
     account.lastActivityAt = new Date(now).toISOString();
     await saveAccounts(accounts);
-    lastActivityWriteAt.set(userId, now);
   });
 }
 
@@ -223,7 +231,12 @@ export async function markAccountDeletionPendingIfInactive(
     if (!account || await isAccountDeletionPending(userId)) return false;
 
     const activityAt = Date.parse(account.lastActivityAt ?? account.createdAt);
-    if (!Number.isFinite(activityAt) || activityAt > cutoff.getTime()) return false;
+    const recentlySeenAt = lastActivityWriteAt.get(userId) ?? 0;
+    if (
+      !Number.isFinite(activityAt) ||
+      activityAt > cutoff.getTime() ||
+      recentlySeenAt > cutoff.getTime()
+    ) return false;
 
     await markAccountDeletionPending(userId);
     return true;
