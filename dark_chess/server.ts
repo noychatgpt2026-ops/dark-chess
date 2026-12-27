@@ -119,7 +119,7 @@ import {
 } from "./server/src/engine/game";
 
 import { getGameChat, appendGameChatMessage, getGameChatForPlayer, getGameChatUnreadCountsForPlayer, deleteGameChat, getGlobalChat, getGlobalChatForPlayer, getGlobalChatUnreadCountForPlayer, markGlobalChatRead, appendGlobalChatMessage } from "./server/src/social/gameChat";
-import { createChatModerationReport, getBlockedUserIds, setUserBlocked, isChatPostingSuspended } from "./server/src/social/moderation";
+import { createChatModerationReport, getBlockedUserIds, setUserBlocked, isChatPostingSuspended, purgeExpiredModerationReports } from "./server/src/social/moderation";
 import { isGameParticipant } from "./server/src/social/gameAccess";
 import { buildLastMoveAtByUser } from "./server/src/social/leaderboardActivity";
 
@@ -1415,6 +1415,10 @@ async function purgeInactiveAccounts(): Promise<number> {
 
   try {
     const cutoff = getAccountInactivityCutoff();
+    const expiredReports = await purgeExpiredModerationReports(cutoff);
+    if (expiredReports > 0) {
+      log("Удалены устаревшие рассмотренные жалобы:", expiredReports);
+    }
     const candidates = await getInactiveAccountIds(cutoff);
     let marked = 0;
 
