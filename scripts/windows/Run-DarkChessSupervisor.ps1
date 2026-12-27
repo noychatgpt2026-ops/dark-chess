@@ -48,6 +48,26 @@ function Write-SupervisorLog([string]$Message) {
     $line = '{0} {1}' -f (Get-Date -Format 'yyyy-MM-dd HH:mm:ss.fff'), $Message
     Add-Content -LiteralPath $path -Value $line -Encoding UTF8
 }
+$LogRetentionDays = 90
+$ManagedLogNames = @(
+    'supervisor.log', 'supervisor.log.1',
+    'node.out.log', 'node.out.log.1',
+    'node.err.log', 'node.err.log.1',
+    'caddy.out.log', 'caddy.out.log.1',
+    'caddy.err.log', 'caddy.err.log.1',
+    'caddy-validate.log'
+)
+function Remove-ExpiredManagedLogs {
+    $cutoff = [DateTime]::UtcNow.AddDays(-$LogRetentionDays)
+    $expired = @(Get-ChildItem -LiteralPath $LogDirectory -File -ErrorAction SilentlyContinue |
+        Where-Object {
+            $ManagedLogNames -contains $_.Name -and $_.LastWriteTimeUtc -lt $cutoff
+        })
+    foreach ($file in $expired) {
+        Remove-Item -LiteralPath $file.FullName -Force
+    }
+    return $expired.Count
+}
 function Start-ManagedProcess([string]$Name, [string]$FilePath, [string[]]$Arguments, [string]$WorkingDirectory) {
     $stdout = Join-Path $LogDirectory "$Name.out.log"
     $stderr = Join-Path $LogDirectory "$Name.err.log"
@@ -204,6 +224,9 @@ function Start-Caddy {
 }
 
 Write-SupervisorLog "Supervisor started. Root=$Root"
+$removedLogs = Remove-ExpiredManagedLogs
+if ($removedLogs -gt 0) { Write-SupervisorLog "Removed $removedLogs expired diagnostic log file(s) older than $LogRetentionDays days." }
+$nextLogPrune = (Get-Date).AddHours(24)
 $nodeEntry = $null
 $caddyEntry = $null
 $nodeFailures = 0
@@ -213,6 +236,15 @@ try {
     $caddyEntry = Start-Caddy
     while ($true) {
         Start-Sleep -Seconds 10
+        if ((Get-Date) -ge $nextLogPrune) {
+            try {
+                $removedLogs = Remove-ExpiredManagedLogs
+                if ($removedLogs -gt 0) { Write-SupervisorLog "Removed $removedLogs expired diagnostic log file(s) older than $LogRetentionDays days." }
+            } catch {
+                Write-SupervisorLog "Log retention cleanup failed: $($_.Exception.Message)"
+            }
+            $nextLogPrune = (Get-Date).AddHours(24)
+        }
         if ($null -ne $nodeEntry) {
             $nodeEntry.Process.Refresh()
             if ($nodeEntry.Process.HasExited) {
