@@ -61,7 +61,7 @@ function Remove-ExpiredManagedLogs {
     $cutoff = [DateTime]::UtcNow.AddDays(-$LogRetentionDays)
     $expired = @(Get-ChildItem -LiteralPath $LogDirectory -File -ErrorAction SilentlyContinue |
         Where-Object {
-            $ManagedLogNames -contains $_.Name -and $_.LastWriteTimeUtc -lt $cutoff
+            $ManagedLogNames -contains $_.Name -and $_.CreationTimeUtc -lt $cutoff
         })
     $removed = 0
     foreach ($file in $expired) {
@@ -71,6 +71,7 @@ function Remove-ExpiredManagedLogs {
         } catch {
             # A process may still hold an old stdout/stderr file open. Do not
             # interrupt supervision; retry the expired file on the next pass.
+            Write-SupervisorLog "Could not remove expired log $($file.Name); will retry after it is released."
         }
     }
     return $removed
