@@ -11,25 +11,45 @@ Write-Host 'No files, services, tasks or settings will be changed.'
 
 if (Test-Path -LiteralPath $Caddyfile) {
     $caddyLines = @(Get-Content -LiteralPath $Caddyfile -Encoding UTF8)
-    $logDirectives = @($caddyLines | Where-Object {
-        $_ -match '^\s*log(?:\s|$)' -and $_ -notmatch '^\s*#'
-    })
-    if ($logDirectives.Count -eq 0) {
-        Write-Warning 'No explicit Caddy log directive found. This does not rule out logs from other infrastructure components.'
+    $logBlocks = [System.Collections.Generic.List[string]]::new()
+    for ($i = 0; $i -lt $caddyLines.Count; $i++) {
+        $line = $caddyLines[$i]
+        if ($line -match '^\s*log(?:\s|$)' -and $line -notmatch '^\s*#') {
+            $block = [System.Collections.Generic.List[string]]::new()
+            $block.Add($line)
+            $depth = ([regex]::Matches($line, '\{')).Count - ([regex]::Matches($line, '\}')).Count
+            while ($depth -gt 0 -and $i + 1 -lt $caddyLines.Count) {
+                $i++
+                $nextLine = $caddyLines[$i]
+                $block.Add($nextLine)
+                $depth += ([regex]::Matches($nextLine, '\{')).Count - ([regex]::Matches($nextLine, '\}')).Count
+            }
+            $logBlocks.Add(($block -join [Environment]::NewLine))
+        }
+    }
+
+    if ($logBlocks.Count -eq 0) {
+        Write-Warning 'No explicit Caddy log directive found. Imported snippets and logs from other infrastructure components are not covered by this scan.'
     } else {
-        Write-Host "Explicit Caddy log directive lines: $($logDirectives.Count)"
+        Write-Host "Explicit Caddy log directive blocks: $($logBlocks.Count)"
         $fileTargets = @()
-        foreach ($line in $logDirectives) {
-            if ($line -match 'output\s+file\s+("[^"]+"|[^\s}]+)') {
-                $fileTargets += $Matches[1].Trim('"')
+        foreach ($block in $logBlocks) {
+            foreach ($match in [regex]::Matches($block, '(?im)\boutput\s+file\s+("[^"]+"|[^\s}]+)')) {
+                $fileTargets += $match.Groups[1].Value.Trim('"')
             }
         }
         if ($fileTargets.Count -gt 0) {
             Write-Host 'Caddy file log targets:'
             $fileTargets | Sort-Object -Unique | ForEach-Object { Write-Host "  $_" }
         } else {
-            Write-Host 'No file output target was identified on the log directive lines; inspect the Caddyfile manually for nested/multiline output blocks.'
+            Write-Warning 'Caddy log directives were found, but no file output target was identified. Check whether logs go to stdout/stderr or use an imported snippet.'
         }
+    }
+
+    $imports = @($caddyLines | Where-Object { $_ -match '^\s*import\s+' -and $_ -notmatch '^\s*#' })
+    if ($imports.Count -gt 0) {
+        Write-Warning 'Caddyfile contains import directives; imported files must be inspected separately:'
+        $imports | ForEach-Object { Write-Host "  $_" }
     }
 } else {
     Write-Warning "Caddyfile not found: $Caddyfile"
