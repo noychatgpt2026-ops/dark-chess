@@ -199,6 +199,10 @@ export async function deleteAccountData(userId: string): Promise<void> {
     }
     return state;
   });
+  await mutateObjectFile("moderation-suspensions.json", state => {
+    delete state[userId];
+    return state;
+  });
 
   // Active-game records are removed by the WebSocket handler before this
   // cleanup; this filter is also required for crash recovery at server startup.
