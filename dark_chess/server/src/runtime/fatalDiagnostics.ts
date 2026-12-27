@@ -43,7 +43,11 @@ export function pruneExpiredFatalLogs(
 
   for (const candidate of [filePath, `${filePath}.1`]) {
     try {
-      if (statSync(candidate).mtimeMs >= cutoff) continue;
+      const stats = statSync(candidate);
+      const createdAt = stats.birthtimeMs > 0
+        ? Math.min(stats.birthtimeMs, stats.mtimeMs)
+        : stats.mtimeMs;
+      if (createdAt >= cutoff) continue;
       unlinkSync(candidate);
       removed++;
     } catch (error) {
