@@ -268,11 +268,11 @@ async function runTest(): Promise<void> {
 
     await waitForLog(
       serverLines,
-      `Отключился пользователь ${account.id}`
+      "Все устройства пользователя отключились."
     );
 
     assert(
-      serverLines.some(line => line.includes(`Отключился пользователь ${account.id}`)),
+      serverLines.some(line => line.includes("Все устройства пользователя отключились.")),
       "Сервер обнаружил внезапное отключение первого соединения"
     );
 
