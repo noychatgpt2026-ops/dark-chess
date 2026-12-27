@@ -31,7 +31,7 @@ jobs:
         run: flutter pub get
       - name: Analyze
         run: flutter analyze
-      - name: Run Flutter widget tests
+      - name: Run Flutter widget tests including registration consent UI
         run: flutter test
 
   backend:
