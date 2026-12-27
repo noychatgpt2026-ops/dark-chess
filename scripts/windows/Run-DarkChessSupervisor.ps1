@@ -63,10 +63,17 @@ function Remove-ExpiredManagedLogs {
         Where-Object {
             $ManagedLogNames -contains $_.Name -and $_.LastWriteTimeUtc -lt $cutoff
         })
+    $removed = 0
     foreach ($file in $expired) {
-        Remove-Item -LiteralPath $file.FullName -Force
+        try {
+            Remove-Item -LiteralPath $file.FullName -Force -ErrorAction Stop
+            $removed++
+        } catch {
+            # A process may still hold an old stdout/stderr file open. Do not
+            # interrupt supervision; retry the expired file on the next pass.
+        }
     }
-    return $expired.Count
+    return $removed
 }
 function Start-ManagedProcess([string]$Name, [string]$FilePath, [string[]]$Arguments, [string]$WorkingDirectory) {
     $stdout = Join-Path $LogDirectory "$Name.out.log"
