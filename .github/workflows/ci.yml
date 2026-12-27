@@ -200,7 +200,7 @@ jobs:
             $beforeCount = @(Get-ChildItem -LiteralPath $testRoot -File -Recurse).Count
             $auditOutput = (& (Join-Path $PWD 'scripts/windows/Test-DarkChessLogConfiguration.ps1') -Root $testRoot 2>&1 | Out-String)
             Write-Host $auditOutput
-            if ($auditOutput -notmatch 'Caddy file log targets' -or $auditOutput -notmatch 'fixture\\access\.log') {
+            if ($auditOutput -notmatch 'Caddy file log targets' -or -not $auditOutput.Contains('C:\fixture\access.log')) {
               throw 'Audit did not detect the file output in a multiline Caddy log block.'
             }
             $afterHash = (Get-FileHash -LiteralPath $sampleLog -Algorithm SHA256).Hash
