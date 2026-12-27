@@ -458,7 +458,7 @@ async function finalizeCompletedGame(
 
   if (logResult) {
     log(
-      `Результат партии ${gameId} записан: ` +
+      "Результат партии записан: " +
       (winner === "white"
         ? "победили белые"
         : winner === "black"
@@ -1496,7 +1496,7 @@ wss.on("connection", (socket) => {
       try {
         await recordAccountActivity(accountId);
       } catch (error) {
-        logError("Не удалось обновить время активности аккаунта:", accountId, error);
+        logError("Не удалось обновить время активности аккаунта:", error);
       }
       if (await isAccountDeletionPending(accountId)) {
         send(socket, { type: "error", message: "Аккаунт удаляется. Вход невозможен." });
@@ -1522,7 +1522,7 @@ wss.on("connection", (socket) => {
         });
       }
 
-      log(`Авторизован пользователь ${accountLogin}`);
+      log("Успешная авторизация пользователя.");
 
       send(socket, {
         type: "auth_success",
@@ -1903,7 +1903,7 @@ requestId?: unknown;
         onlineUsers.delete(userId);
         globalChatViewers.delete(userId);
 
-        log("Аккаунт и связанные данные удалены:", userId);
+        log("Аккаунт и связанные данные удалены.");
         await broadcastOnlinePlayers();
         broadcastGlobalChatPresence();
       } catch (error) {
@@ -1931,7 +1931,7 @@ requestId?: unknown;
     }
 
     void recordAccountActivity(userId).catch(error => {
-      logError("Не удалось обновить время активности аккаунта:", userId, error);
+      logError("Не удалось обновить время активности аккаунта:", error);
     });
 
     // ----------------------------------------------
@@ -3500,7 +3500,7 @@ if (message.type === "cancel_public_request") {
 
         executedPremoves++;
         log(
-          `${currentManagedGame.id} ${nextColor}: premove ` +
+          `${nextColor}: premove ` +
           `${queuedMove.from.row},${queuedMove.from.col} -> ` +
           `${queuedMove.to.row},${queuedMove.to.col}`
         );
@@ -3516,7 +3516,7 @@ if (message.type === "cancel_public_request") {
       }
 
       log(
-        `${currentManagedGame.id} ${color}: ` +
+        `${color}: ` +
         `${message.from.row},${message.from.col} -> ` +
         `${message.to.row},${message.to.col}`
       );
@@ -3604,7 +3604,7 @@ if (message.type === "cancel_public_request") {
     } finally {
       if (getOnlineSockets(userId).length === 0) {
         onlineUsers.delete(userId);
-        log(`Отключился пользователь ${userId}: все устройства вышли из сети`);
+        log("Все устройства пользователя отключились.");
         await broadcastOnlinePlayers();
       }
     }
@@ -3658,7 +3658,7 @@ initializeAccountActivityTracking()
         await finalizeCompletedGame(game.id, false);
       } catch (error) {
         logError(
-          `Не удалось восстановить результат завершённой партии ${game.id}:`,
+          "Не удалось восстановить результат завершённой партии:",
           error
         );
       }
