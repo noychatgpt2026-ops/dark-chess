@@ -1758,6 +1758,11 @@ requestId?: unknown;
     // ----------------------------------------------
 
     if (message.type === "delete_account") {
+      if (deletingUsers.has(userId)) {
+        send(socket, { type: "error", message: "Удаление аккаунта уже выполняется." });
+        return;
+      }
+
       if (typeof message.password !== "string") {
         send(socket, { type: "error", message: "Для удаления аккаунта укажите пароль." });
         return;
@@ -1773,6 +1778,13 @@ requestId?: unknown;
         return;
       }
 
+      // Re-check after password verification: another socket may have started
+      // deletion while bcrypt was running.
+      if (deletingUsers.has(userId)) {
+        send(socket, { type: "error", message: "Удаление аккаунта уже выполняется." });
+        return;
+      }
+
       try {
         deletingUsers.add(userId);
         await markAccountDeletionPending(userId);
@@ -1780,39 +1792,46 @@ requestId?: unknown;
         const accountGames = getAllManagedGames().filter(game =>
           game.whitePlayerId === userId || game.blackPlayerId === userId
         );
-        for (const game of accountGames) {
-          if (game.completedAt || game.state.winner) {
-            if (!game.completedAt) await completeManagedGame(game.id);
-            await finalizeCompletedGame(game.id, false);
-          } else if (hasEachPlayerMadeAtLeastMoves(
-            game,
-            MIN_MOVES_PER_PLAYER_TO_SAVE_ON_RESIGNATION
-          )) {
-            const winner: Color = game.whitePlayerId === userId ? "black" : "white";
-            const finished = await finishManagedGame(game.id, winner, "resignation");
-            if (finished) await finalizeCompletedGame(game.id, false);
-          } else {
-            await deleteGameChat(game.id);
-            const removed = await removeManagedGame(game.id);
-            if (removed) {
-              plannedMoves.delete(game.id);
-              const participants = [
-                game.whitePlayerId,
-                game.blackPlayerId
-              ];
-              for (const participantId of participants) {
-                for (const participantSocket of getOnlineSockets(participantId)) {
-                  send(participantSocket, {
-                    type: "game_discarded",
-                    gameId: game.id,
-                    message: "Партия удалена вместе с аккаунтом одного из участников."
-                  });
-                  sendMyGames(participantSocket, participantId);
-                }
-              }
-              removeGameConnections(game.id);
+        for (const listedGame of accountGames) {
+          await withGameOperationLock(listedGame.id, async () => {
+            const game = getManagedGame(listedGame.id);
+            if (!game || (game.whitePlayerId !== userId && game.blackPlayerId !== userId)) {
+              return;
             }
-          }
+
+            if (game.completedAt || game.state.winner) {
+              if (!game.completedAt) await completeManagedGame(game.id);
+              await finalizeCompletedGame(game.id, false);
+            } else if (hasEachPlayerMadeAtLeastMoves(
+              game,
+              MIN_MOVES_PER_PLAYER_TO_SAVE_ON_RESIGNATION
+            )) {
+              const winner: Color = game.whitePlayerId === userId ? "black" : "white";
+              const finished = await finishManagedGame(game.id, winner, "resignation");
+              if (finished) await finalizeCompletedGame(game.id, false);
+            } else {
+              await deleteGameChat(game.id);
+              const removed = await removeManagedGame(game.id);
+              if (removed) {
+                plannedMoves.delete(game.id);
+                const participants = [
+                  game.whitePlayerId,
+                  game.blackPlayerId
+                ];
+                for (const participantId of participants) {
+                  for (const participantSocket of getOnlineSockets(participantId)) {
+                    send(participantSocket, {
+                      type: "game_discarded",
+                      gameId: game.id,
+                      message: "Партия удалена вместе с аккаунтом одного из участников."
+                    });
+                    sendMyGames(participantSocket, participantId);
+                  }
+                }
+                removeGameConnections(game.id);
+              }
+            }
+          });
         }
 
         await deleteAccountData(userId);
