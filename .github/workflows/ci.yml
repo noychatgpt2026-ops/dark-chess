@@ -177,3 +177,38 @@ jobs:
             }
             Write-Host "PASS: $file"
           }
+
+      - name: Execute read-only log audit against isolated fixture
+        shell: powershell
+        run: |
+          $testRoot = Join-Path $env:RUNNER_TEMP ("dark-chess-log-audit-" + [guid]::NewGuid().ToString('N'))
+          $caddyDir = Join-Path $testRoot 'CADDY'
+          $logDir = Join-Path $testRoot 'logs'
+          $dataDir = Join-Path $testRoot 'dark_chess\data'
+          New-Item -ItemType Directory -Force -Path $caddyDir, $logDir, $dataDir | Out-Null
+          try {
+            @'
+          example.test {
+              log {
+                  output file "C:\\fixture\\access.log"
+              }
+          }
+          '@ | Set-Content -LiteralPath (Join-Path $caddyDir 'Caddyfile') -Encoding UTF8
+            $sampleLog = Join-Path $logDir 'supervisor.log'
+            'fixture-log-content' | Set-Content -LiteralPath $sampleLog -Encoding UTF8
+            $beforeHash = (Get-FileHash -LiteralPath $sampleLog -Algorithm SHA256).Hash
+            $beforeCount = @(Get-ChildItem -LiteralPath $testRoot -File -Recurse).Count
+            $auditOutput = (& (Join-Path $PWD 'scripts/windows/Test-DarkChessLogConfiguration.ps1') -Root $testRoot 2>&1 | Out-String)
+            Write-Host $auditOutput
+            if ($auditOutput -notmatch 'Caddy file log targets' -or $auditOutput -notmatch 'fixture\\access\.log') {
+              throw 'Audit did not detect the file output in a multiline Caddy log block.'
+            }
+            $afterHash = (Get-FileHash -LiteralPath $sampleLog -Algorithm SHA256).Hash
+            $afterCount = @(Get-ChildItem -LiteralPath $testRoot -File -Recurse).Count
+            if ($beforeHash -ne $afterHash -or $beforeCount -ne $afterCount) {
+              throw 'Read-only audit unexpectedly modified the fixture.'
+            }
+            Write-Host 'PASS: audit detected multiline Caddy output and left fixture files unchanged.'
+          } finally {
+            Remove-Item -LiteralPath $testRoot -Recurse -Force -ErrorAction SilentlyContinue
+          }
