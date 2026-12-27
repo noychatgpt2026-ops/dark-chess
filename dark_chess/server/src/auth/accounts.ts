@@ -4,7 +4,7 @@ import { randomUUID } from "node:crypto";
 import * as bcrypt from "bcryptjs";
 
 import { getDataFilePath } from "../storage/dataDirectory";
-import { getPendingAccountDeletionIds, isAccountDeletionPending } from "./accountDeletion";
+import { getPendingAccountDeletionIds, isAccountDeletionPending, markAccountDeletionPending } from "./accountDeletion";
 
 import {
   withFileLock,
@@ -16,6 +16,7 @@ export interface Account {
   login: string;
   passwordHash: string;
   createdAt: string;
+  lastActivityAt?: string;
   consent?: {
     termsVersion: string;
     privacyPolicyVersion: string;
@@ -34,6 +35,8 @@ export const CURRENT_TERMS_VERSION = "1.0";
 export const CURRENT_PRIVACY_POLICY_VERSION = "1.0";
 
 const accountsFile = getDataFilePath("accounts.json");
+const ACTIVITY_WRITE_INTERVAL_MS = 6 * 60 * 60 * 1000;
+const lastActivityWriteAt = new Map<string, number>();
 
 async function loadAccounts(): Promise<Account[]> {
   try {
@@ -112,11 +115,13 @@ export async function registerAccount(
       };
     }
 
+    const createdAt = new Date().toISOString();
     const account: Account = {
       id: randomUUID(),
       login: normalizedLogin,
       passwordHash,
-      createdAt: new Date().toISOString(),
+      createdAt,
+      lastActivityAt: createdAt,
       consent: {
         termsVersion: consent.termsVersion,
         privacyPolicyVersion: consent.privacyPolicyVersion,
@@ -132,6 +137,96 @@ export async function registerAccount(
       message: "Аккаунт успешно создан.",
       account
     };
+  });
+}
+
+/**
+ * Backfills legacy accounts once when activity tracking is introduced.
+ * Existing users receive a fresh two-year grace period because their historical
+ * activity cannot be reconstructed reliably from the old account records.
+ */
+export async function initializeAccountActivityTracking(): Promise<number> {
+  return withFileLock(accountsFile, async () => {
+    const accounts = await loadAccounts();
+    const now = Date.now();
+    const nowIso = new Date(now).toISOString();
+    let updated = 0;
+
+    for (const account of accounts) {
+      const parsed = Date.parse(account.lastActivityAt ?? "");
+      if (!Number.isFinite(parsed)) {
+        account.lastActivityAt = nowIso;
+        updated++;
+      }
+      const activityAt = Date.parse(account.lastActivityAt!);
+      lastActivityWriteAt.set(account.id, Number.isFinite(activityAt) ? activityAt : now);
+    }
+
+    if (updated > 0) await saveAccounts(accounts);
+    return updated;
+  });
+}
+
+/** Update activity at most once per six hours, avoiding disk writes per message. */
+export async function recordAccountActivity(userId: string): Promise<void> {
+  if (!userId) return;
+  const now = Date.now();
+  const cachedAt = lastActivityWriteAt.get(userId) ?? 0;
+  if (now - cachedAt < ACTIVITY_WRITE_INTERVAL_MS) return;
+
+  await withFileLock(accountsFile, async () => {
+    if (await isAccountDeletionPending(userId)) return;
+    const accounts = await loadAccounts();
+    const account = accounts.find(item => item.id === userId);
+    if (!account) return;
+
+    const persistedAt = Date.parse(account.lastActivityAt ?? account.createdAt);
+    if (Number.isFinite(persistedAt) && now - persistedAt < ACTIVITY_WRITE_INTERVAL_MS) {
+      lastActivityWriteAt.set(userId, persistedAt);
+      return;
+    }
+
+    account.lastActivityAt = new Date(now).toISOString();
+    await saveAccounts(accounts);
+    lastActivityWriteAt.set(userId, now);
+  });
+}
+
+/** Remove stale in-memory activity metadata after an account is deleted. */
+export function forgetAccountActivity(userId: string): void {
+  lastActivityWriteAt.delete(userId);
+}
+
+export async function getInactiveAccountIds(cutoff: Date): Promise<string[]> {
+  const cutoffMs = cutoff.getTime();
+  const accounts = await getAllAccounts();
+  return accounts
+    .filter(account => {
+      const activityAt = Date.parse(account.lastActivityAt ?? account.createdAt);
+      return Number.isFinite(activityAt) && activityAt <= cutoffMs;
+    })
+    .map(account => account.id);
+}
+
+/**
+ * Atomically re-check inactivity while holding the account store lock, then
+ * write the deletion tombstone before releasing it. Activity updates use the
+ * same lock, so a just-active account cannot be purged from a stale candidate list.
+ */
+export async function markAccountDeletionPendingIfInactive(
+  userId: string,
+  cutoff: Date
+): Promise<boolean> {
+  return withFileLock(accountsFile, async () => {
+    const accounts = await loadAccounts();
+    const account = accounts.find(item => item.id === userId);
+    if (!account || await isAccountDeletionPending(userId)) return false;
+
+    const activityAt = Date.parse(account.lastActivityAt ?? account.createdAt);
+    if (!Number.isFinite(activityAt) || activityAt > cutoff.getTime()) return false;
+
+    await markAccountDeletionPending(userId);
+    return true;
   });
 }
 
