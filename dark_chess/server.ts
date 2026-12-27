@@ -1926,11 +1926,9 @@ requestId?: unknown;
       return;
     }
 
-    try {
-      await recordAccountActivity(userId);
-    } catch (error) {
+    void recordAccountActivity(userId).catch(error => {
       logError("Не удалось обновить время активности аккаунта:", userId, error);
-    }
+    });
 
     // ----------------------------------------------
     // Список онлайн-игроков
