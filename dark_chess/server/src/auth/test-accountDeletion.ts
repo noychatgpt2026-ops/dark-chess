@@ -162,6 +162,34 @@ async function run(): Promise<void> {
     assert(!afterResume.some((account: any) => account.id === interruptedUserId), "Незавершённое удаление автоматически завершено");
     assert(!(await deletion.isAccountDeletionPending(interruptedUserId)), "Маркер прерванного удаления очищен после восстановления");
 
+    // Simulate a real crash/failure after credentials were removed but before
+    // profile cleanup. The marker must survive and startup recovery must finish.
+    const partialUserId = "partial-user";
+    const accountsAfterResume = await readJson(join(data, "accounts.json"));
+    accountsAfterResume.push({ id: partialUserId, login: "partial", passwordHash: "hash" });
+    await writeFile(join(data, "accounts.json"), JSON.stringify(accountsAfterResume), "utf8");
+    const sessionsAfterResume = await readJson(join(data, "sessions.json"));
+    sessionsAfterResume.push({ userId: partialUserId, tokenHash: "partial-token", expiresAt: Date.now() + 100000 });
+    await writeFile(join(data, "sessions.json"), JSON.stringify(sessionsAfterResume), "utf8");
+    const profilesBeforeFailure = await readJson(join(data, "profiles.json"));
+    profilesBeforeFailure.push({ userId: partialUserId, nickname: "Partial" });
+    await writeFile(join(data, "profiles.json"), JSON.stringify(profilesBeforeFailure), "utf8");
+    await writeFile(join(data, "profiles.json"), "{broken-json", "utf8");
+
+    let cleanupFailed = false;
+    try { await deletion.deleteAccountData(partialUserId); }
+    catch { cleanupFailed = true; }
+    assert(cleanupFailed, "Повреждённое хранилище останавливает удаление без потери маркера");
+    assert(await deletion.isAccountDeletionPending(partialUserId), "После частичного удаления остаётся маркер восстановления");
+    assert(!(await readJson(join(data, "accounts.json"))).some((account: any) => account.id === partialUserId), "Частичное удаление уже удалило учётные данные");
+    assert(!(await readJson(join(data, "sessions.json"))).some((session: any) => session.userId === partialUserId), "Частичное удаление уже отозвало сессии");
+
+    await writeFile(join(data, "profiles.json"), JSON.stringify(profilesBeforeFailure), "utf8");
+    const recoveredPartial = await deletion.resumePendingAccountDeletions();
+    assert(recoveredPartial === 1, "Повторный запуск завершает удаление после ошибки хранилища");
+    assert(!(await readJson(join(data, "profiles.json"))).some((profile: any) => profile.userId === partialUserId), "Восстановление удаляет профиль после частичного сбоя");
+    assert(!(await deletion.isAccountDeletionPending(partialUserId)), "После восстановления частичного удаления маркер снят");
+
     console.log("\nВсе тесты удаления аккаунта пройдены.");
   } finally {
     if (previousDirectory === undefined) delete process.env.DARK_CHESS_DATA_DIR;
