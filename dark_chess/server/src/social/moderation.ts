@@ -203,3 +203,18 @@ export async function removeReportedMessage(
   if (removed) await setModerationReportStatus(reportId, "reviewed");
   return { success: true, removed };
 }
+
+
+/** Resolved reports are retained for at most two years from submission. */
+export async function purgeExpiredModerationReports(cutoff: Date): Promise<number> {
+  const cutoffMs = cutoff.getTime();
+  return withFileLock(reportsFile, async () => {
+    const reports = await readJson<ChatModerationReport[]>(reportsFile, []);
+    const remaining = reports.filter(report =>
+      report.status === "new" || Date.parse(report.createdAt) > cutoffMs
+    );
+    const removed = reports.length - remaining.length;
+    if (removed > 0) await writeJson(reportsFile, remaining);
+    return removed;
+  });
+}
