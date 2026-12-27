@@ -160,7 +160,8 @@ jobs:
         run: |
           $files = @(
             'scripts/windows/Run-DarkChessSupervisor.ps1',
-            'scripts/windows/Install-DarkChessTask.ps1'
+            'scripts/windows/Install-DarkChessTask.ps1',
+            'scripts/windows/Test-DarkChessLogConfiguration.ps1'
           )
           foreach ($file in $files) {
             $tokens = $null
