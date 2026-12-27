@@ -4775,19 +4775,23 @@ void showInvitationDialog() {
                     if (isRegisterMode) ...[
 
                       const SizedBox(height: 14),
-                      CheckboxListTile(
-                        value: registrationConsentAccepted,
-                        onChanged: authSubmitting
-                            ? null
-                            : (value) => setState(() {
-                                  registrationConsentAccepted = value == true;
-                                }),
-                        controlAffinity: ListTileControlAffinity.leading,
-                        contentPadding: EdgeInsets.zero,
-                        dense: true,
-                        title: const Text(
-                          'Принимаю Пользовательское соглашение и Политику конфиденциальности',
-                          style: TextStyle(fontSize: 13),
+                      Material(
+                        color: const Color(0xFF1B242E),
+                        borderRadius: BorderRadius.circular(8),
+                        child: CheckboxListTile(
+                          value: registrationConsentAccepted,
+                          onChanged: authSubmitting
+                              ? null
+                              : (value) => setState(() {
+                                    registrationConsentAccepted = value == true;
+                                  }),
+                          controlAffinity: ListTileControlAffinity.leading,
+                          contentPadding: EdgeInsets.zero,
+                          dense: true,
+                          title: const Text(
+                            'Принимаю Пользовательское соглашение и Политику конфиденциальности',
+                            style: TextStyle(fontSize: 13),
+                          ),
                         ),
                       ),
                       Wrap(
