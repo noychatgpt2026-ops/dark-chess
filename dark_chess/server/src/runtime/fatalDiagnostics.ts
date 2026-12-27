@@ -10,6 +10,9 @@ import { dirname, join } from "node:path";
 import { dataDirectory } from "../storage/dataDirectory";
 
 const MAX_LOG_BYTES = 5 * 1024 * 1024;
+export const FATAL_LOG_RETENTION_DAYS = 90;
+const RETENTION_MS = FATAL_LOG_RETENTION_DAYS * 24 * 60 * 60 * 1000;
+const PRUNE_INTERVAL_MS = 24 * 60 * 60 * 1000;
 const logFilePath = join(dataDirectory, "runtime-errors.log");
 
 let registered = false;
@@ -23,6 +26,32 @@ function formatError(error: unknown): string {
   }
 
   return String(error);
+}
+
+/**
+ * Remove the current fatal log or its single rotated copy when its last
+ * modification is older than the retention window. A recently appended file
+ * receives a fresh mtime and therefore remains available.
+ */
+export function pruneExpiredFatalLogs(
+  filePath = logFilePath,
+  now = Date.now(),
+  retentionMs = RETENTION_MS
+): number {
+  let removed = 0;
+  const cutoff = now - retentionMs;
+
+  for (const candidate of [filePath, `${filePath}.1`]) {
+    try {
+      if (statSync(candidate).mtimeMs >= cutoff) continue;
+      unlinkSync(candidate);
+      removed++;
+    } catch (error) {
+      if ((error as NodeJS.ErrnoException).code !== "ENOENT") throw error;
+    }
+  }
+
+  return removed;
 }
 
 function rotateLogIfNeeded(filePath: string): void {
@@ -66,6 +95,25 @@ export function registerFatalErrorDiagnostics(
 
   registered = true;
 
+  const prune = (): void => {
+    try {
+      pruneExpiredFatalLogs(filePath);
+    } catch (error) {
+      // Retention maintenance must never interfere with server availability.
+      try {
+        process.stderr.write(
+          `Failed to prune expired fatal logs: ${formatError(error)}\n`
+        );
+      } catch {
+        // Ignore diagnostic failure.
+      }
+    }
+  };
+
+  prune();
+  const pruneTimer = setInterval(prune, PRUNE_INTERVAL_MS);
+  pruneTimer.unref();
+
   process.on("uncaughtExceptionMonitor", (error, origin) => {
     const entry = [
       "",
@@ -80,6 +128,9 @@ export function registerFatalErrorDiagnostics(
 
     try {
       mkdirSync(dirname(filePath), { recursive: true });
+      // Prune before writing so an expired file cannot be kept indefinitely
+      // merely because the server has no further fatal events.
+      pruneExpiredFatalLogs(filePath);
       rotateLogIfNeeded(filePath);
       appendFileSync(filePath, entry, {
         encoding: "utf8",
