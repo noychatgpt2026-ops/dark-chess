@@ -1,4 +1,4 @@
-import { mkdtemp, rm } from "node:fs/promises";
+import { mkdtemp, readFile, rm, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 
@@ -82,6 +82,18 @@ async function run(): Promise<void> {
     assert(await moderation.isChatPostingSuspended("suspended-user"), "Ограничение отправки сообщений применяется");
     assert(await moderation.setChatPostingSuspended("suspended-user", false), "Оператор может снять ограничение отправки сообщений");
     assert(!(await moderation.isChatPostingSuspended("suspended-user")), "После снятия ограничения отправка снова разрешена");
+
+    const reportsPath = join(process.env.DARK_CHESS_DATA_DIR!, "moderation-reports.json");
+    const storedReports = JSON.parse(await readFile(reportsPath, "utf8"));
+    const expiredReport = storedReports.find((item: any) => item.id === first.reportId);
+    expiredReport.createdAt = "2020-01-01T00:00:00.000Z";
+    await writeFile(reportsPath, JSON.stringify(storedReports), "utf8");
+    const reportCutoff = new Date();
+    reportCutoff.setUTCFullYear(reportCutoff.getUTCFullYear() - 2);
+    const expiredCount = await moderation.purgeExpiredModerationReports(reportCutoff);
+    assert(expiredCount === 1, "Рассмотренные жалобы старше двух лет автоматически удаляются");
+    const remainingReports = await moderation.getModerationReports();
+    assert(!remainingReports.some(item => item.id === first.reportId) && remainingReports.some(item => item.id === gameReport.reportId), "Новые жалобы сохраняются, пока не истёк срок хранения");
 
     const unblocked = await moderation.setUserBlocked("reader", "muted-user", false);
     assert(unblocked.success && !unblocked.blocked, "Блокировку можно снять");
