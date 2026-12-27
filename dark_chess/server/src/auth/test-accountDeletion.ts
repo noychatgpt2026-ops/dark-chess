@@ -83,6 +83,10 @@ async function run(): Promise<void> {
       "moderation-blocks.json": {
         [userId]: [opponentId],
         [opponentId]: [userId, "another"]
+      },
+      "moderation-suspensions.json": {
+        [userId]: { suspendedAt: "2026-01-01T00:00:00.000Z" },
+        [opponentId]: { suspendedAt: "2026-01-02T00:00:00.000Z" }
       }
     };
 
@@ -128,6 +132,8 @@ async function run(): Promise<void> {
     assert(reports.every((report: any) => report.details === ""), "Дополнительные комментарии к жалобам очищены");
     const blocks = await readJson(join(data, "moderation-blocks.json"));
     assert(!(userId in blocks) && !blocks[opponentId].includes(userId), "Удалены все связи блокировок");
+    const suspensions = await readJson(join(data, "moderation-suspensions.json"));
+    assert(!(userId in suspensions) && suspensions[opponentId], "Снято ограничение отправки сообщений удалённого аккаунта");
     let avatarMissing = false;
     try { await readFile(join(data, "avatars", userId + ".png")); }
     catch (error) { avatarMissing = (error as NodeJS.ErrnoException).code === "ENOENT"; }
