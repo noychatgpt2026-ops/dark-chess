@@ -190,7 +190,7 @@ jobs:
             @'
           example.test {
               log {
-                  output file "C:\\fixture\\access.log"
+                  output file "C:\fixture\access.log"
               }
           }
           '@ | Set-Content -LiteralPath (Join-Path $caddyDir 'Caddyfile') -Encoding UTF8
