@@ -33,6 +33,11 @@ jobs:
         run: flutter analyze
       - name: Run Flutter widget tests including registration consent UI
         run: flutter test
+      - name: Build release web app and verify public legal pages
+        run: |
+          flutter build web --release --no-tree-shake-icons --dart-define=SERVER_WS_URL=wss://darkchess.duckdns.org
+          test -s build/web/privacy-policy.html
+          test -s build/web/terms-of-use.html
 
   backend:
     name: TypeScript and server tests
