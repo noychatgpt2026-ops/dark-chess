@@ -91,6 +91,8 @@ jobs:
         run: npx tsx server/src/social/test-moderation.ts
       - name: Test resumable account deletion and anonymization
         run: npx tsx server/src/auth/test-accountDeletion.ts
+      - name: Test two-year inactivity tracking and purge eligibility
+        run: npx tsx server/src/auth/test-accountActivity.ts
       - name: Test registration consent and login-registration UI
         run: npx tsx server/src/auth/test-consents.ts
       - name: Test game participant access
