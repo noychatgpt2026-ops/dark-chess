@@ -40,6 +40,8 @@ npx tsx server/src/social/moderation-admin.ts suspend-chat <userId>
 npx tsx server/src/social/moderation-admin.ts unsuspend-chat <userId>
 ```
 
+Ограничение сохраняется до ручного снятия оператором; автоматического срока истечения пока нет. После снятия пользователь снова может отправлять сообщения.
+
 Если жалоба не подтверждена:
 
 ```powershell
