@@ -186,6 +186,7 @@ jobs:
           $logDir = Join-Path $testRoot 'logs'
           $dataDir = Join-Path $testRoot 'dark_chess\data'
           New-Item -ItemType Directory -Force -Path $caddyDir, $logDir, $dataDir | Out-Null
+          $transcriptPath = Join-Path $env:RUNNER_TEMP ("dark-chess-log-audit-" + [guid]::NewGuid().ToString('N') + ".txt")
           try {
             @'
           example.test {
@@ -198,8 +199,13 @@ jobs:
             'fixture-log-content' | Set-Content -LiteralPath $sampleLog -Encoding UTF8
             $beforeHash = (Get-FileHash -LiteralPath $sampleLog -Algorithm SHA256).Hash
             $beforeCount = @(Get-ChildItem -LiteralPath $testRoot -File -Recurse).Count
-            $auditOutput = (& (Join-Path $PWD 'scripts/windows/Test-DarkChessLogConfiguration.ps1') -Root $testRoot 2>&1 | Out-String)
-            Write-Host $auditOutput
+            Start-Transcript -LiteralPath $transcriptPath -Force | Out-Null
+            try {
+              & (Join-Path $PWD 'scripts/windows/Test-DarkChessLogConfiguration.ps1') -Root $testRoot
+            } finally {
+              Stop-Transcript | Out-Null
+            }
+            $auditOutput = Get-Content -LiteralPath $transcriptPath -Raw
             if ($auditOutput -notmatch 'Caddy file log targets' -or $auditOutput -notlike '*access.log*') {
               throw 'Audit did not detect the file output in a multiline Caddy log block.'
             }
@@ -211,4 +217,5 @@ jobs:
             Write-Host 'PASS: audit detected multiline Caddy output and left fixture files unchanged.'
           } finally {
             Remove-Item -LiteralPath $testRoot -Recurse -Force -ErrorAction SilentlyContinue
+            Remove-Item -LiteralPath $transcriptPath -Force -ErrorAction SilentlyContinue
           }
