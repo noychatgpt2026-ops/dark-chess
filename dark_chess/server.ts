@@ -14,7 +14,12 @@ import {
   changeAccountPassword,
   getAccountById,
   findAccountByLogin,
-  getAllAccounts
+  getAllAccounts,
+  initializeAccountActivityTracking,
+  recordAccountActivity,
+  getInactiveAccountIds,
+  markAccountDeletionPendingIfInactive,
+  forgetAccountActivity
 } from "./server/src/auth/accounts";
 
 import {
@@ -1347,6 +1352,93 @@ function attachUserToGames(accountId: string, socket: WebSocket) {
   return games;
 }
 
+/**
+ * Prepare every active game before removing an account. Each game is handled
+ * under the same queue as moves, resignations and clock expiry.
+ */
+async function prepareAccountForDeletion(userId: string): Promise<void> {
+  const accountGames = getAllManagedGames().filter(game =>
+    game.whitePlayerId === userId || game.blackPlayerId === userId
+  );
+
+  for (const listedGame of accountGames) {
+    await withGameOperationLock(listedGame.id, async () => {
+      const game = getManagedGame(listedGame.id);
+      if (!game || (game.whitePlayerId !== userId && game.blackPlayerId !== userId)) {
+        return;
+      }
+
+      if (game.completedAt || game.state.winner) {
+        if (!game.completedAt) await completeManagedGame(game.id);
+        await finalizeCompletedGame(game.id, false);
+      } else if (hasEachPlayerMadeAtLeastMoves(
+        game,
+        MIN_MOVES_PER_PLAYER_TO_SAVE_ON_RESIGNATION
+      )) {
+        const winner: Color = game.whitePlayerId === userId ? "black" : "white";
+        const finished = await finishManagedGame(game.id, winner, "resignation");
+        if (finished) await finalizeCompletedGame(game.id, false);
+      } else {
+        await deleteGameChat(game.id);
+        const removed = await removeManagedGame(game.id);
+        if (removed) {
+          plannedMoves.delete(game.id);
+          const participants = [game.whitePlayerId, game.blackPlayerId];
+          for (const participantId of participants) {
+            for (const participantSocket of getOnlineSockets(participantId)) {
+              send(participantSocket, {
+                type: "game_discarded",
+                gameId: game.id,
+                message: "Партия удалена вместе с аккаунтом одного из участников."
+              });
+              sendMyGames(participantSocket, participantId);
+            }
+          }
+          removeGameConnections(game.id);
+        }
+      }
+    });
+  }
+}
+
+function getAccountInactivityCutoff(now = new Date()): Date {
+  const cutoff = new Date(now);
+  cutoff.setUTCFullYear(cutoff.getUTCFullYear() - 2);
+  return cutoff;
+}
+
+let inactivityCleanupRunning = false;
+
+async function purgeInactiveAccounts(): Promise<number> {
+  if (inactivityCleanupRunning) return 0;
+  inactivityCleanupRunning = true;
+
+  try {
+    const cutoff = getAccountInactivityCutoff();
+    const candidates = await getInactiveAccountIds(cutoff);
+    let marked = 0;
+
+    for (const candidateId of candidates) {
+      // An online user is active even if they have not sent a message recently.
+      if (onlineUsers.has(candidateId)) continue;
+      if (await markAccountDeletionPendingIfInactive(candidateId, cutoff)) {
+        marked++;
+      }
+    }
+
+    // Also retries deletions left pending by a previous interrupted attempt.
+    const completed = await resumePendingAccountDeletions(prepareAccountForDeletion);
+    for (const candidateId of candidates) forgetAccountActivity(candidateId);
+
+    if (marked > 0 || completed > 0) {
+      log("Очистка неактивных аккаунтов:", { marked, completed });
+    }
+    return completed;
+  } finally {
+    inactivityCleanupRunning = false;
+  }
+}
+
 // --------------------------------------------------
 // WebSocket
 // --------------------------------------------------
@@ -1396,6 +1488,11 @@ wss.on("connection", (socket) => {
 
       if (socket.readyState !== WebSocket.OPEN) {
         return;
+      }
+      try {
+        await recordAccountActivity(accountId);
+      } catch (error) {
+        logError("Не удалось обновить время активности аккаунта:", accountId, error);
       }
       if (await isAccountDeletionPending(accountId)) {
         send(socket, { type: "error", message: "Аккаунт удаляется. Вход невозможен." });
@@ -1789,52 +1886,9 @@ requestId?: unknown;
         deletingUsers.add(userId);
         await markAccountDeletionPending(userId);
 
-        const accountGames = getAllManagedGames().filter(game =>
-          game.whitePlayerId === userId || game.blackPlayerId === userId
-        );
-        for (const listedGame of accountGames) {
-          await withGameOperationLock(listedGame.id, async () => {
-            const game = getManagedGame(listedGame.id);
-            if (!game || (game.whitePlayerId !== userId && game.blackPlayerId !== userId)) {
-              return;
-            }
-
-            if (game.completedAt || game.state.winner) {
-              if (!game.completedAt) await completeManagedGame(game.id);
-              await finalizeCompletedGame(game.id, false);
-            } else if (hasEachPlayerMadeAtLeastMoves(
-              game,
-              MIN_MOVES_PER_PLAYER_TO_SAVE_ON_RESIGNATION
-            )) {
-              const winner: Color = game.whitePlayerId === userId ? "black" : "white";
-              const finished = await finishManagedGame(game.id, winner, "resignation");
-              if (finished) await finalizeCompletedGame(game.id, false);
-            } else {
-              await deleteGameChat(game.id);
-              const removed = await removeManagedGame(game.id);
-              if (removed) {
-                plannedMoves.delete(game.id);
-                const participants = [
-                  game.whitePlayerId,
-                  game.blackPlayerId
-                ];
-                for (const participantId of participants) {
-                  for (const participantSocket of getOnlineSockets(participantId)) {
-                    send(participantSocket, {
-                      type: "game_discarded",
-                      gameId: game.id,
-                      message: "Партия удалена вместе с аккаунтом одного из участников."
-                    });
-                    sendMyGames(participantSocket, participantId);
-                  }
-                }
-                removeGameConnections(game.id);
-              }
-            }
-          });
-        }
-
+        await prepareAccountForDeletion(userId);
         await deleteAccountData(userId);
+        forgetAccountActivity(userId);
 
         const userSockets = onlineUsers.get(userId)?.sockets ?? new Set<WebSocket>();
         for (const userSocket of userSockets) {
@@ -1870,6 +1924,12 @@ requestId?: unknown;
     if (deletingUsers.has(userId)) {
       send(socket, { type: "error", message: "Аккаунт удаляется. Повторный вход будет недоступен." });
       return;
+    }
+
+    try {
+      await recordAccountActivity(userId);
+    } catch (error) {
+      logError("Не удалось обновить время активности аккаунта:", userId, error);
     }
 
     // ----------------------------------------------
@@ -3556,34 +3616,19 @@ const heartbeatIntervalMs =
     ? configuredHeartbeatInterval
     : 30_000;
 
-initializeGameManager()
+initializeAccountActivityTracking()
+  .then(async updated => {
+    if (updated > 0) {
+      log("Добавлена дата последней активности для старых аккаунтов:", updated);
+    }
+    await initializeGameManager();
+  })
   .then(async () => {
-    const resumedDeletions = await resumePendingAccountDeletions(async userId => {
-      const affectedGames = getAllManagedGames().filter(game =>
-        game.whitePlayerId === userId || game.blackPlayerId === userId
-      );
-      for (const game of affectedGames) {
-        if (game.completedAt || game.state.winner) {
-          if (!game.completedAt) await completeManagedGame(game.id);
-          await finalizeCompletedGame(game.id, false);
-        } else if (hasEachPlayerMadeAtLeastMoves(
-          game,
-          MIN_MOVES_PER_PLAYER_TO_SAVE_ON_RESIGNATION
-        )) {
-          const winner: Color = game.whitePlayerId === userId ? "black" : "white";
-          const finished = await finishManagedGame(game.id, winner, "resignation");
-          if (finished) await finalizeCompletedGame(game.id, false);
-        } else {
-          await deleteGameChat(game.id);
-          await removeManagedGame(game.id);
-          removeGameConnections(game.id);
-          plannedMoves.delete(game.id);
-        }
-      }
-    });
+    const resumedDeletions = await resumePendingAccountDeletions(prepareAccountForDeletion);
     if (resumedDeletions > 0) {
       log("Завершено прерванных удалений аккаунтов:", resumedDeletions);
     }
+    await purgeInactiveAccounts();
     // Завершённые партии могли сохраниться перед сбоем, но не успеть
     // попасть в архив и/или статистику. Повторяем финализацию до открытия
     // сервера игрокам; запись рейтинга защищена gameId от дублирования.
@@ -3606,6 +3651,13 @@ initializeGameManager()
 
       // Heartbeat обнаруживает оборванные сетевые соединения.
       // После terminate срабатывает обычная очистка и клиент может войти снова.
+      // Recheck inactivity daily; all dates are measured by the server.
+      setInterval(() => {
+        void purgeInactiveAccounts().catch(error => {
+          logError("Ошибка очистки неактивных аккаунтов:", error);
+        });
+      }, 24 * 60 * 60 * 1000);
+
       setInterval(() => {
         for (const socket of wss.clients) {
           if (socket.readyState !== WebSocket.OPEN) {
