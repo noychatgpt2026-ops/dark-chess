@@ -135,3 +135,71 @@ export async function setModerationReportStatus(
     return true;
   });
 }
+
+
+const suspensionsFile = getDataFilePath("moderation-suspensions.json");
+
+type ChatSuspensionState = Record<string, { suspendedAt: string }>;
+
+export async function isChatPostingSuspended(userId: string): Promise<boolean> {
+  if (!userId) return false;
+  return withFileLock(suspensionsFile, async () => {
+    const state = await readJson<ChatSuspensionState>(suspensionsFile, {});
+    return Object.prototype.hasOwnProperty.call(state, userId);
+  });
+}
+
+export async function setChatPostingSuspended(
+  userId: string,
+  suspended: boolean
+): Promise<boolean> {
+  if (!userId || userId.length > 128) return false;
+  return withFileLock(suspensionsFile, async () => {
+    const state = await readJson<ChatSuspensionState>(suspensionsFile, {});
+    if (suspended) {
+      state[userId] ??= { suspendedAt: new Date().toISOString() };
+    } else {
+      delete state[userId];
+    }
+    await writeJson(suspensionsFile, state);
+    return true;
+  });
+}
+
+/** Remove the exact reported chat message while preserving the report as evidence. */
+export async function removeReportedMessage(
+  reportId: string
+): Promise<{ success: boolean; removed: boolean }> {
+  const report = await withFileLock(reportsFile, async () => {
+    const reports = await readJson<ChatModerationReport[]>(reportsFile, []);
+    return reports.find(item => item.id === reportId) ?? null;
+  });
+  if (!report) return { success: false, removed: false };
+
+  let removed = false;
+  if (report.chatType === "global") {
+    const file = getDataFilePath("global-chat.json");
+    removed = await withFileLock(file, async () => {
+      const messages = await readJson<Array<{ id: string }>>(file, []);
+      const remaining = messages.filter(message => message.id !== report.messageId);
+      if (remaining.length === messages.length) return false;
+      await writeJson(file, remaining);
+      return true;
+    });
+  } else if (report.chatType === "game" && report.chatId) {
+    const file = getDataFilePath("game-chats.json");
+    removed = await withFileLock(file, async () => {
+      const chats = await readJson<Array<{ gameId: string; messages: Array<{ id: string }> }>>(file, []);
+      const chat = chats.find(item => item.gameId === report.chatId);
+      if (!chat) return false;
+      const remaining = chat.messages.filter(message => message.id !== report.messageId);
+      if (remaining.length === chat.messages.length) return false;
+      chat.messages = remaining;
+      await writeJson(file, chats);
+      return true;
+    });
+  }
+
+  if (removed) await setModerationReportStatus(reportId, "reviewed");
+  return { success: true, removed };
+}
