@@ -119,7 +119,7 @@ import {
 } from "./server/src/engine/game";
 
 import { getGameChat, appendGameChatMessage, getGameChatForPlayer, getGameChatUnreadCountsForPlayer, deleteGameChat, getGlobalChat, getGlobalChatForPlayer, getGlobalChatUnreadCountForPlayer, markGlobalChatRead, appendGlobalChatMessage } from "./server/src/social/gameChat";
-import { createChatModerationReport, getBlockedUserIds, setUserBlocked } from "./server/src/social/moderation";
+import { createChatModerationReport, getBlockedUserIds, setUserBlocked, isChatPostingSuspended } from "./server/src/social/moderation";
 import { isGameParticipant } from "./server/src/social/gameAccess";
 import { buildLastMoveAtByUser } from "./server/src/social/leaderboardActivity";
 
@@ -2726,6 +2726,14 @@ if (message.type === "cancel_public_request") {
         return;
       }
 
+      if (await isChatPostingSuspended(userId)) {
+        send(socket, {
+          type: "error",
+          message: "Возможность отправлять сообщения в чат временно ограничена модератором."
+        });
+        return;
+      }
+
       const author = onlineUsers.get(userId);
       const messages = await appendGlobalChatMessage(
         userId,
@@ -2783,6 +2791,14 @@ if (message.type === "cancel_public_request") {
         send(socket, {
           type: "error",
           message: "Сообщение должно содержать от 1 до 1000 символов."
+        });
+        return;
+      }
+
+      if (await isChatPostingSuspended(userId)) {
+        send(socket, {
+          type: "error",
+          message: "Возможность отправлять сообщения в чат временно ограничена модератором."
         });
         return;
       }
