@@ -158,10 +158,11 @@ class _ChessHomePageState extends State<ChessHomePage>
   bool authSubmitting = false;
   bool authAttempted = false;
   bool registrationTermsAccepted = false;
-  bool registrationPrivacyAccepted = false;
+  bool registrationPersonalDataConsentAccepted = false;
   bool isConsentUpdateRequired = false;
   String currentTermsVersion = '1.0';
   String currentPrivacyPolicyVersion = '1.0';
+  String currentPersonalDataConsentVersion = '1.0';
 
   String connectionStatus = 'Подключение к серверу...';
   int? serverVersion;
@@ -890,7 +891,7 @@ class _ChessHomePageState extends State<ChessHomePage>
     final password = passwordController.text;
 
     if (isConsentUpdateRequired) {
-      if (!registrationTermsAccepted || !registrationPrivacyAccepted) {
+      if (!registrationTermsAccepted || !registrationPersonalDataConsentAccepted) {
         setState(() => errorMessage = 'Отдельно примите Пользовательское соглашение и дайте согласие на обработку персональных данных.');
         return;
       }
@@ -901,15 +902,16 @@ class _ChessHomePageState extends State<ChessHomePage>
       channel!.sink.add(jsonEncode({
         'type': 'accept_documents',
         'acceptedTerms': registrationTermsAccepted,
-        'acceptedPrivacy': registrationPrivacyAccepted,
+        'acceptedPersonalDataConsent': registrationPersonalDataConsentAccepted,
         'termsVersion': currentTermsVersion,
         'privacyPolicyVersion': currentPrivacyPolicyVersion,
+        'personalDataConsentVersion': currentPersonalDataConsentVersion,
       }));
       return;
     }
 
     if (isRegisterMode &&
-        (!registrationTermsAccepted || !registrationPrivacyAccepted)) {
+        (!registrationTermsAccepted || !registrationPersonalDataConsentAccepted)) {
       setState(() => errorMessage = 'Отдельно примите Пользовательское соглашение и дайте согласие на обработку персональных данных.');
       return;
     }
@@ -932,9 +934,10 @@ class _ChessHomePageState extends State<ChessHomePage>
       'password': password,
       if (isRegisterMode) ...{
         'acceptedTerms': registrationTermsAccepted,
-        'acceptedPrivacy': registrationPrivacyAccepted,
+        'acceptedPersonalDataConsent': registrationPersonalDataConsentAccepted,
         'termsVersion': currentTermsVersion,
         'privacyPolicyVersion': currentPrivacyPolicyVersion,
+        'personalDataConsentVersion': currentPersonalDataConsentVersion,
       },
     }));
   }
@@ -1902,15 +1905,17 @@ class _ChessHomePageState extends State<ChessHomePage>
             serverVersion = (message['serverVersion'] as num?)?.toInt();
             currentTermsVersion = message['termsVersion']?.toString() ?? currentTermsVersion;
             currentPrivacyPolicyVersion = message['privacyPolicyVersion']?.toString() ?? currentPrivacyPolicyVersion;
+            currentPersonalDataConsentVersion = message['personalDataConsentVersion']?.toString() ?? currentPersonalDataConsentVersion;
             break;
 
           case 'consent_required':
             isConsentUpdateRequired = true;
             isRegisterMode = false;
             registrationTermsAccepted = false;
-            registrationPrivacyAccepted = false;
+            registrationPersonalDataConsentAccepted = false;
             currentTermsVersion = message['termsVersion']?.toString() ?? currentTermsVersion;
             currentPrivacyPolicyVersion = message['privacyPolicyVersion']?.toString() ?? currentPrivacyPolicyVersion;
+            currentPersonalDataConsentVersion = message['personalDataConsentVersion']?.toString() ?? currentPersonalDataConsentVersion;
             authReady = true;
             authSubmitting = false;
             connectionStatus = 'Требуется подтверждение документов';
@@ -1921,7 +1926,7 @@ class _ChessHomePageState extends State<ChessHomePage>
             isAuthenticated = true;
             isConsentUpdateRequired = false;
             registrationTermsAccepted = false;
-            registrationPrivacyAccepted = false;
+            registrationPersonalDataConsentAccepted = false;
             authReady = false;
             authSubmitting = false;
             reconnectAttempts = 0;
@@ -4788,7 +4793,7 @@ void showInvitationDialog() {
                                 isRegisterMode = !isRegisterMode;
                                 isConsentUpdateRequired = false;
                                 registrationTermsAccepted = false;
-                                registrationPrivacyAccepted = false;
+                                registrationPersonalDataConsentAccepted = false;
                                 errorMessage = '';
                               });
                             },
@@ -4848,17 +4853,17 @@ void showInvitationDialog() {
                         color: const Color(0xFF1B242E),
                         borderRadius: BorderRadius.circular(8),
                         child: CheckboxListTile(
-                          value: registrationPrivacyAccepted,
+                          value: registrationPersonalDataConsentAccepted,
                           onChanged: authSubmitting
                               ? null
                               : (value) => setState(() {
-                                    registrationPrivacyAccepted = value == true;
+                                    registrationPersonalDataConsentAccepted = value == true;
                                   }),
                           controlAffinity: ListTileControlAffinity.leading,
                           contentPadding: EdgeInsets.zero,
                           dense: true,
                           title: const Text(
-                            'Даю отдельное согласие на обработку персональных данных в соответствии с Политикой конфиденциальности',
+                            'Даю отдельное согласие на обработку персональных данных',
                             style: TextStyle(fontSize: 13),
                           ),
                         ),
@@ -4881,6 +4886,13 @@ void showInvitationDialog() {
                             ),
                             child: const Text('Политика конфиденциальности'),
                           ),
+                          TextButton(
+                            onPressed: () => showLegalDocument(
+                              'Согласие на обработку персональных данных',
+                              'assets/legal/personal_data_consent.txt',
+                            ),
+                            child: const Text('Согласие на обработку ПД'),
+                          ),
                         ],
                       ),
                     ],
@@ -4898,7 +4910,7 @@ void showInvitationDialog() {
                     const SizedBox(height: 18),
                     ElevatedButton(
                       onPressed: authReady && !authSubmitting &&
-                              (!(isRegisterMode || isConsentUpdateRequired) || (registrationTermsAccepted && registrationPrivacyAccepted))
+                              (!(isRegisterMode || isConsentUpdateRequired) || (registrationTermsAccepted && registrationPersonalDataConsentAccepted))
                           ? submitAuth
                           : null,
                       style: ElevatedButton.styleFrom(
