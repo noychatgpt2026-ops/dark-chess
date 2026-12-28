@@ -219,9 +219,10 @@ async function runTest(): Promise<void> {
 
     const registration = await registerAccount(login, password, {
       acceptedTerms: true,
-      acceptedPrivacy: true,
+      acceptedPersonalDataConsent: true,
       termsVersion: "1.0",
-      privacyPolicyVersion: "1.0"
+      privacyPolicyVersion: "1.0",
+      personalDataConsentVersion: "1.0"
     });
     assert(registration.success && !!registration.account, "Тестовый аккаунт создан");
 
