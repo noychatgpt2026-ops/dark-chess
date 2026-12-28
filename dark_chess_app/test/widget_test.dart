@@ -83,6 +83,7 @@ void main() {
           'type': 'consent_required',
           'termsVersion': '1.0',
           'privacyPolicyVersion': '1.0',
+          'personalDataConsentVersion': '1.0',
           'message': 'Для продолжения подтвердите актуальные документы.',
         },
       ),
@@ -91,6 +92,7 @@ void main() {
 
     expect(find.text('Подтверждение документов'), findsOneWidget);
     expect(find.byType(CheckboxListTile), findsNWidgets(2));
+    expect(find.text('Согласие на обработку ПД'), findsOneWidget);
     expect(find.text('Принять и продолжить'), findsOneWidget);
     expect(find.text('Нет аккаунта? Зарегистрироваться'), findsNothing);
 
