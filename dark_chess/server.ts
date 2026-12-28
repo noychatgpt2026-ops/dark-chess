@@ -32,6 +32,11 @@ import {
   markAccountDeletionPending,
   resumePendingAccountDeletions
 } from "./server/src/auth/accountDeletion";
+import {
+  beginUserOperation,
+  finishUserOperation,
+  waitForUserOperations
+} from "./server/src/auth/userOperationGate";
 
 import {
   getOrCreateProfile,
@@ -1661,11 +1666,32 @@ wss.on("connection", (socket) => {
   // ------------------------------------------------
 
   socket.on("message", (data) => {
+    const rawMessage = data.toString();
+    let messageTypeForTracking: unknown = null;
+    try {
+      const preview: unknown = JSON.parse(rawMessage);
+      if (typeof preview === "object" && preview !== null && !Array.isArray(preview)) {
+        messageTypeForTracking = (preview as { type?: unknown }).type;
+      }
+    } catch {
+      // The main handler below returns the normal malformed-message response.
+    }
+
+    const operationUserId = userId;
+    const tracksUserOperation = operationUserId !== null && messageTypeForTracking !== "delete_account";
+    if (tracksUserOperation) {
+      if (deletingUsers.has(operationUserId)) {
+        send(socket, { type: "error", message: "Аккаунт удаляется. Повторный вход будет недоступен." });
+        return;
+      }
+      beginUserOperation(operationUserId);
+    }
+
     void (async () => {
     let parsed: unknown;
 
     try {
-      parsed = JSON.parse(data.toString());
+      parsed = JSON.parse(rawMessage);
     } catch {
       send(socket, {
         type: "error",
@@ -1889,6 +1915,9 @@ requestId?: unknown;
       try {
         deletingUsers.add(userId);
         await markAccountDeletionPending(userId);
+        // Stop new requests synchronously above, then let already-running requests finish
+        // before removing data so a delayed write cannot recreate deleted personal data.
+        await waitForUserOperations(userId);
 
         await prepareAccountForDeletion(userId);
         await deleteAccountData(userId);
@@ -3553,6 +3582,10 @@ if (message.type === "cancel_public_request") {
         type: "error",
         message: "Внутренняя ошибка сервера. Повторите действие."
       });
+    }).finally(() => {
+      if (tracksUserOperation && operationUserId !== null) {
+        finishUserOperation(operationUserId);
+      }
     });
   });
 
