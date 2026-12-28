@@ -20,21 +20,25 @@ export interface Account {
   consent?: {
     termsVersion: string;
     privacyPolicyVersion: string;
+    personalDataConsentVersion: string;
     acceptedAt: string;
     termsAcceptedAt?: string;
+    personalDataConsentAcceptedAt?: string;
     privacyPolicyAcceptedAt?: string;
   };
 }
 
 export interface RegistrationConsent {
   acceptedTerms: boolean;
-  acceptedPrivacy: boolean;
+  acceptedPersonalDataConsent: boolean;
   termsVersion: string;
   privacyPolicyVersion: string;
+  personalDataConsentVersion: string;
 }
 
 export const CURRENT_TERMS_VERSION = "1.0";
 export const CURRENT_PRIVACY_POLICY_VERSION = "1.0";
+export const CURRENT_PERSONAL_DATA_CONSENT_VERSION = "1.0";
 
 const accountsFile = getDataFilePath("accounts.json");
 const ACTIVITY_WRITE_INTERVAL_MS = 6 * 60 * 60 * 1000;
@@ -75,9 +79,10 @@ export async function registerAccount(
   if (
     !consent ||
     consent.acceptedTerms !== true ||
-    consent.acceptedPrivacy !== true ||
+    consent.acceptedPersonalDataConsent !== true ||
     consent.termsVersion !== CURRENT_TERMS_VERSION ||
-    consent.privacyPolicyVersion !== CURRENT_PRIVACY_POLICY_VERSION
+    consent.privacyPolicyVersion !== CURRENT_PRIVACY_POLICY_VERSION ||
+    consent.personalDataConsentVersion !== CURRENT_PERSONAL_DATA_CONSENT_VERSION
   ) {
     return {
       success: false,
@@ -118,6 +123,7 @@ export async function registerAccount(
     }
 
     const createdAt = new Date().toISOString();
+    const consentAcceptedAt = new Date().toISOString();
     const account: Account = {
       id: randomUUID(),
       login: normalizedLogin,
@@ -127,9 +133,10 @@ export async function registerAccount(
       consent: {
         termsVersion: consent.termsVersion,
         privacyPolicyVersion: consent.privacyPolicyVersion,
-        acceptedAt: new Date().toISOString(),
-        termsAcceptedAt: new Date().toISOString(),
-        privacyPolicyAcceptedAt: new Date().toISOString()
+        personalDataConsentVersion: consent.personalDataConsentVersion,
+        acceptedAt: consentAcceptedAt,
+        termsAcceptedAt: consentAcceptedAt,
+        personalDataConsentAcceptedAt: consentAcceptedAt
       }
     };
 
@@ -157,9 +164,10 @@ export async function acceptCurrentAccountDocuments(
   if (
     !userId ||
     consent.acceptedTerms !== true ||
-    consent.acceptedPrivacy !== true ||
+    consent.acceptedPersonalDataConsent !== true ||
     consent.termsVersion !== CURRENT_TERMS_VERSION ||
-    consent.privacyPolicyVersion !== CURRENT_PRIVACY_POLICY_VERSION
+    consent.privacyPolicyVersion !== CURRENT_PRIVACY_POLICY_VERSION ||
+    consent.personalDataConsentVersion !== CURRENT_PERSONAL_DATA_CONSENT_VERSION
   ) {
     return { success: false, message: "Необходимо отдельно принять действующие документы." };
   }
@@ -176,9 +184,10 @@ export async function acceptCurrentAccountDocuments(
     account.consent = {
       termsVersion: consent.termsVersion,
       privacyPolicyVersion: consent.privacyPolicyVersion,
+      personalDataConsentVersion: consent.personalDataConsentVersion,
       acceptedAt,
       termsAcceptedAt: acceptedAt,
-      privacyPolicyAcceptedAt: acceptedAt
+      personalDataConsentAcceptedAt: acceptedAt
     };
     await saveAccounts(accounts);
     return { success: true, message: "Документы приняты." };
