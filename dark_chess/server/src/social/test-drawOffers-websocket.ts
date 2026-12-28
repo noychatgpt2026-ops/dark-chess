@@ -73,9 +73,10 @@ async function register(url: string, login: string): Promise<Client> {
     login,
     password: "integration-test-password",
     acceptedTerms: true,
-    acceptedPrivacy: true,
+    acceptedPersonalDataConsent: true,
     termsVersion: "1.0",
-    privacyPolicyVersion: "1.0"
+    privacyPolicyVersion: "1.0",
+    personalDataConsentVersion: "1.0"
   });
   await client.waitFor(m => m.type === "auth_success", "account registration");
   return client;
