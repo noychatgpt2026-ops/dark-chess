@@ -169,11 +169,13 @@ async function run(): Promise<void> {
 
     white.send({ type: "offer_draw" });
     await white.waitFor(m => m.type === "game_state" && m.gameId === gameId && m.drawOfferBy === "white", "offer in first game before switching");
+    const beforeSelectSecond = black.messages.length;
     black.send({ type: "select_game", gameId: secondGameId });
-    const selectedSecond = await black.waitFor(m => m.type === "game_state" && m.gameId === secondGameId, "select second active game");
+    const selectedSecond = await black.waitFor(m => black!.messages.indexOf(m) >= beforeSelectSecond && m.type === "game_state" && m.gameId === secondGameId, "select second active game");
     assert(selectedSecond.drawOfferBy === null, "Во второй партии нет предложения ничьей из первой партии");
+    const beforeReturnFirst = black.messages.length;
     black.send({ type: "select_game", gameId });
-    const selectedFirst = await black.waitFor(m => m.type === "game_state" && m.gameId === gameId && m.drawOfferBy === "white", "return to first active game");
+    const selectedFirst = await black.waitFor(m => black!.messages.indexOf(m) >= beforeReturnFirst && m.type === "game_state" && m.gameId === gameId && m.drawOfferBy === "white", "return to first active game");
     assert(selectedFirst.drawOfferBy === "white", "При возврате в первую партию её ожидающее предложение восстановлено");
     black.send({ type: "decline_draw" });
     await white.waitFor(m => m.type === "draw_offer_declined" && m.gameId === gameId, "clear switching test offer");
@@ -181,10 +183,12 @@ async function run(): Promise<void> {
 
     // После переключения явно выбираем первую партию на обоих клиентах,
     // чтобы следующие проверки не зависели от порядка доставки событий.
+    const beforeWhiteReselect = white.messages.length;
     white.send({ type: "select_game", gameId });
-    await white.waitFor(m => m.type === "game_state" && m.gameId === gameId && m.drawOfferBy === null, "white reselects first game");
+    await white.waitFor(m => white!.messages.indexOf(m) >= beforeWhiteReselect && m.type === "game_state" && m.gameId === gameId && m.drawOfferBy === null, "white reselects first game");
+    const beforeBlackReselect = black.messages.length;
     black.send({ type: "select_game", gameId });
-    await black.waitFor(m => m.type === "game_state" && m.gameId === gameId && m.drawOfferBy === null, "black reselects first game");
+    await black.waitFor(m => black!.messages.indexOf(m) >= beforeBlackReselect && m.type === "game_state" && m.gameId === gameId && m.drawOfferBy === null, "black reselects first game");
 
     // Offer -> second offer rejected -> recipient declines -> offerer notified.
     white.send({ type: "offer_draw" });
