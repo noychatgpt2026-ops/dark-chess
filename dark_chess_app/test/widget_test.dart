@@ -74,6 +74,30 @@ void main() {
     await tester.pump();
   });
 
+  testWidgets('shows separate consent controls when an existing account needs updated documents',
+      (WidgetTester tester) async {
+    await tester.pumpWidget(
+      const DarkChessApp(
+        enableServerConnection: false,
+        testIncomingMessage: {
+          'type': 'consent_required',
+          'termsVersion': '1.0',
+          'privacyPolicyVersion': '1.0',
+          'message': 'Для продолжения подтвердите актуальные документы.',
+        },
+      ),
+    );
+    await tester.pump();
+
+    expect(find.text('Подтверждение документов'), findsOneWidget);
+    expect(find.byType(CheckboxListTile), findsNWidgets(2));
+    expect(find.text('Принять и продолжить'), findsOneWidget);
+    expect(find.text('Нет аккаунта? Зарегистрироваться'), findsNothing);
+
+    await tester.pumpWidget(const SizedBox.shrink());
+    await tester.pump();
+  });
+
   testWidgets('shows the simplified lobby and opens game history separately',
       (WidgetTester tester) async {
     await tester.pumpWidget(
