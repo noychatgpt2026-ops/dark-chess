@@ -24,6 +24,22 @@ async function run(): Promise<void> {
     });
     assert(!noConsent.success, "Регистрация без согласия отклоняется");
 
+    const termsOnly = await accounts.registerAccount("terms_only", "password123", {
+      acceptedTerms: true,
+      acceptedPrivacy: false,
+      termsVersion: "1.0",
+      privacyPolicyVersion: "1.0"
+    });
+    assert(!termsOnly.success, "Одного принятия пользовательского соглашения недостаточно");
+
+    const privacyOnly = await accounts.registerAccount("privacy_only", "password123", {
+      acceptedTerms: false,
+      acceptedPrivacy: true,
+      termsVersion: "1.0",
+      privacyPolicyVersion: "1.0"
+    });
+    assert(!privacyOnly.success, "Одного согласия на обработку персональных данных недостаточно");
+
     const wrongVersion = await accounts.registerAccount("wrong_version", "password123", {
       acceptedTerms: true,
       acceptedPrivacy: true,
@@ -44,6 +60,8 @@ async function run(): Promise<void> {
     const consent = stored[0]?.consent;
     assert(consent?.termsVersion === "1.0" && consent?.privacyPolicyVersion === "1.0", "Версии документов сохранены в записи аккаунта");
     assert(typeof consent?.acceptedAt === "string" && !Number.isNaN(Date.parse(consent.acceptedAt)), "Время принятия устанавливает сервер");
+    assert(typeof consent?.termsAcceptedAt === "string" && !Number.isNaN(Date.parse(consent.termsAcceptedAt)), "Отдельное время принятия пользовательского соглашения сохраняется сервером");
+    assert(typeof consent?.privacyPolicyAcceptedAt === "string" && !Number.isNaN(Date.parse(consent.privacyPolicyAcceptedAt)), "Отдельное время согласия на обработку персональных данных сохраняется сервером");
 
     const deletion = await import("./accountDeletion");
     await deletion.deleteAccountData(result.account!.id);
