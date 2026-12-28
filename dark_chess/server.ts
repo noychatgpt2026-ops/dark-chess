@@ -10,6 +10,9 @@ import { Position, getPossibleMoves } from "./server/src/engine/moves";
 
 import {
   registerAccount,
+  acceptCurrentAccountDocuments,
+  CURRENT_TERMS_VERSION,
+  CURRENT_PRIVACY_POLICY_VERSION,
   loginAccount,
   changeAccountPassword,
   getAccountById,
@@ -1461,6 +1464,9 @@ wss.on("connection", (socket) => {
   });
 
   let userId: string | null = null;
+  let pendingConsentAccountId: string | null = null;
+  let pendingConsentLogin: string | null = null;
+  let pendingConsentToken: string | undefined;
   let currentGameId: string | null = null;
   let authenticating = false;
 
@@ -1484,6 +1490,32 @@ wss.on("connection", (socket) => {
         send(socket, { type: "error", message: "Аккаунт удаляется. Вход невозможен." });
         return;
       }
+      const accountRecord = await getAccountById(accountId);
+      if (!accountRecord) {
+        send(socket, { type: "error", message: "Аккаунт не найден. Войдите снова." });
+        return;
+      }
+      const consent = accountRecord.consent;
+      if (
+        consent?.termsVersion !== CURRENT_TERMS_VERSION ||
+        consent?.privacyPolicyVersion !== CURRENT_PRIVACY_POLICY_VERSION ||
+        !consent.termsAcceptedAt ||
+        !consent.privacyPolicyAcceptedAt
+      ) {
+        pendingConsentAccountId = accountId;
+        pendingConsentLogin = accountLogin;
+        pendingConsentToken = existingToken;
+        send(socket, {
+          type: "consent_required",
+          termsVersion: CURRENT_TERMS_VERSION,
+          privacyPolicyVersion: CURRENT_PRIVACY_POLICY_VERSION,
+          message: "Для продолжения необходимо отдельно принять Пользовательское соглашение и дать согласие на обработку персональных данных."
+        });
+        return;
+      }
+      pendingConsentAccountId = null;
+      pendingConsentLogin = null;
+      pendingConsentToken = undefined;
       const token = existingToken ?? await createSession(accountId);
 
       if (socket.readyState !== WebSocket.OPEN) {
@@ -1764,6 +1796,34 @@ requestId?: unknown;
       authenticating = true;
 
       try {
+        if (message.type === "accept_documents") {
+          if (!pendingConsentAccountId || !pendingConsentLogin) {
+            send(socket, { type: "error", message: "Нет ожидающего подтверждения документов. Повторите вход." });
+            return;
+          }
+          const consentResult = await acceptCurrentAccountDocuments(
+            pendingConsentAccountId,
+            {
+              acceptedTerms: message.acceptedTerms === true,
+              acceptedPrivacy: message.acceptedPrivacy === true,
+              termsVersion: typeof message.termsVersion === "string" ? message.termsVersion : "",
+              privacyPolicyVersion: typeof message.privacyPolicyVersion === "string" ? message.privacyPolicyVersion : ""
+            }
+          );
+          if (!consentResult.success) {
+            send(socket, { type: "error", message: consentResult.message });
+            return;
+          }
+          const acceptedAccountId = pendingConsentAccountId;
+          const acceptedLogin = pendingConsentLogin;
+          const acceptedToken = pendingConsentToken;
+          pendingConsentAccountId = null;
+          pendingConsentLogin = null;
+          pendingConsentToken = undefined;
+          await joinGame(acceptedAccountId, acceptedLogin, acceptedToken);
+          return;
+        }
+
         if (
           message.type === "register" ||
           message.type === "login"
