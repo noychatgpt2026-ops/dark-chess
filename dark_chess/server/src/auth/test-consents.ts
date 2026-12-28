@@ -1,4 +1,4 @@
-import { mkdtemp, mkdir, readFile, rm } from "node:fs/promises";
+import { mkdtemp, mkdir, readFile, rm, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 
@@ -62,6 +62,31 @@ async function run(): Promise<void> {
     assert(typeof consent?.acceptedAt === "string" && !Number.isNaN(Date.parse(consent.acceptedAt)), "Время принятия устанавливает сервер");
     assert(typeof consent?.termsAcceptedAt === "string" && !Number.isNaN(Date.parse(consent.termsAcceptedAt)), "Отдельное время принятия пользовательского соглашения сохраняется сервером");
     assert(typeof consent?.privacyPolicyAcceptedAt === "string" && !Number.isNaN(Date.parse(consent.privacyPolicyAcceptedAt)), "Отдельное время согласия на обработку персональных данных сохраняется сервером");
+
+    // Simulate an account created before consent tracking was introduced.
+    const legacyAccounts = JSON.parse(await readFile(join(data, "accounts.json"), "utf8"));
+    delete legacyAccounts[0].consent;
+    await writeFile(join(data, "accounts.json"), JSON.stringify(legacyAccounts), "utf8");
+
+    const incompleteRenewal = await accounts.acceptCurrentAccountDocuments(result.account!.id, {
+      acceptedTerms: true,
+      acceptedPrivacy: false,
+      termsVersion: accounts.CURRENT_TERMS_VERSION,
+      privacyPolicyVersion: accounts.CURRENT_PRIVACY_POLICY_VERSION
+    });
+    assert(!incompleteRenewal.success, "Существующий аккаунт не может принять только один документ");
+
+    const renewed = await accounts.acceptCurrentAccountDocuments(result.account!.id, {
+      acceptedTerms: true,
+      acceptedPrivacy: true,
+      termsVersion: accounts.CURRENT_TERMS_VERSION,
+      privacyPolicyVersion: accounts.CURRENT_PRIVACY_POLICY_VERSION
+    });
+    assert(renewed.success, "Существующий аккаунт может отдельно подтвердить актуальные документы");
+    const renewedAccounts = JSON.parse(await readFile(join(data, "accounts.json"), "utf8"));
+    const renewedConsent = renewedAccounts[0]?.consent;
+    assert(renewedConsent?.termsVersion === "1.0" && renewedConsent?.privacyPolicyVersion === "1.0", "Для существующего аккаунта сохранены актуальные версии документов");
+    assert(typeof renewedConsent?.termsAcceptedAt === "string" && typeof renewedConsent?.privacyPolicyAcceptedAt === "string", "Для существующего аккаунта сохранены отдельные серверные отметки времени");
 
     const deletion = await import("./accountDeletion");
     await deletion.deleteAccountData(result.account!.id);
