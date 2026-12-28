@@ -1515,7 +1515,7 @@ wss.on("connection", (socket) => {
           termsVersion: CURRENT_TERMS_VERSION,
           privacyPolicyVersion: CURRENT_PRIVACY_POLICY_VERSION,
           personalDataConsentVersion: CURRENT_PERSONAL_DATA_CONSENT_VERSION,
-          message: "Для продолжения необходимо отдельно принять Пользовательское соглашение и дать согласие на обработку персональных данных."
+          message: "Для продолжения необходимо отдельно принять Пользовательское соглашение и дать согласие на обработку персональных данных. Если вы не согласны, запросите удаление аккаунта по адресу noy.info@gmail.com."
         });
         return;
       }
