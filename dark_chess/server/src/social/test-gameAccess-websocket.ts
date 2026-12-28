@@ -1,5 +1,5 @@
 import { spawn, type ChildProcessWithoutNullStreams } from "node:child_process";
-import { mkdtemp, rm } from "node:fs/promises";
+import { mkdtemp, readFile, rm, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join, resolve } from "node:path";
 import { randomUUID } from "node:crypto";
@@ -208,6 +208,7 @@ async function run(): Promise<void> {
   let duplicateWhiteSession: TestClient | null = null;
   let earlyWhite: TestClient | null = null;
   let earlyBlack: TestClient | null = null;
+  let legacyClient: TestClient | null = null;
 
   try {
     const server = spawn(
@@ -227,6 +228,54 @@ async function run(): Promise<void> {
     await waitForServer(server);
     const url = "ws://127.0.0.1:3000";
     const suffix = randomUUID().replace(/-/g, "").slice(0, 8);
+
+    // Existing accounts created before consent tracking must explicitly renew consent.
+    const legacyRegistration = await registerClient(url, `legacy${suffix}`);
+    const legacyLogin = legacyRegistration.login;
+    const legacyPassword = legacyRegistration.password;
+    await closeClient(legacyRegistration);
+    const accountsPath = join(testDirectory, "data", "accounts.json");
+    const accountsBeforeRenewal = JSON.parse(await readFile(accountsPath, "utf8"));
+    const legacyAccount = accountsBeforeRenewal.find((account: ServerMessage) => account.login === legacyLogin);
+    assert(!!legacyAccount, "Legacy account fixture exists in persistent storage");
+    delete legacyAccount.consent;
+    await writeFile(accountsPath, JSON.stringify(accountsBeforeRenewal), "utf8");
+
+    legacyClient = await createClient(url);
+    legacyClient.send({ type: "login", login: legacyLogin, password: legacyPassword });
+    const consentPrompt = await legacyClient.waitFor(
+      message => message.type === "consent_required",
+      "legacy account consent renewal prompt"
+    );
+    assert(
+      consentPrompt.termsVersion === "1.0" &&
+        consentPrompt.privacyPolicyVersion === "1.0" &&
+        consentPrompt.personalDataConsentVersion === "1.0",
+      "Legacy login is gated until all current document versions are accepted"
+    );
+    legacyClient.send({
+      type: "accept_documents",
+      acceptedTerms: true,
+      acceptedPersonalDataConsent: true,
+      termsVersion: "1.0",
+      privacyPolicyVersion: "1.0",
+      personalDataConsentVersion: "1.0"
+    });
+    await legacyClient.waitFor(
+      message => message.type === "auth_success",
+      "legacy account login after explicit consent renewal"
+    );
+    const accountsAfterRenewal = JSON.parse(await readFile(accountsPath, "utf8"));
+    const renewedLegacyAccount = accountsAfterRenewal.find((account: ServerMessage) => account.login === legacyLogin);
+    assert(
+      renewedLegacyAccount?.consent?.termsVersion === "1.0" &&
+        renewedLegacyAccount?.consent?.personalDataConsentVersion === "1.0" &&
+        typeof renewedLegacyAccount?.consent?.termsAcceptedAt === "string" &&
+        typeof renewedLegacyAccount?.consent?.personalDataConsentAcceptedAt === "string",
+      "Server records current versions and separate timestamps for the legacy account"
+    );
+    await closeClient(legacyClient);
+    legacyClient = null;
 
     white = await registerClient(url, `w${suffix}`);
     black = await registerClient(url, `b${suffix}`);
@@ -866,6 +915,7 @@ async function run(): Promise<void> {
     console.log("\nВсе WebSocket integration tests доступа, сдачи и чата пройдены.");
   } finally {
     await closeClient(earlyBlack);
+    await closeClient(legacyClient);
     await closeClient(duplicateWhiteSession);
     await closeClient(earlyWhite);
     await closeClient(spectator);
