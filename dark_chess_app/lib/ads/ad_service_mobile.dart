@@ -23,7 +23,8 @@ class YandexMobileAdsService implements AdService {
         defaultValue: true,
       );
 
-  // Personal-data targeting stays disabled until an explicit consent flow exists.
+  // Yandex SDK consent stays false until a dedicated, legally reviewed ad-consent flow exists.
+  // The app's general personal-data consent is not forwarded as ad-SDK consent.
 
   bool _initialized = false;
   bool _fullscreenAdShowing = false;
