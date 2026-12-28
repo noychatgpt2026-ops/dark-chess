@@ -48,6 +48,8 @@
 Дополнительная информация о настройках конфиденциальности SDK:
 https://ads.yandex.com/helpcenter/ru/easy/integration/android/advanced-settings/security-privacy
 https://ads.yandex.com/helpcenter/en/dev/android/ad-id
+Политика конфиденциальности Яндекса: https://yandex.ru/legal/confidential/
+Политика конфиденциальности NetAngels: https://www.netangels.ru/company/privacy-policy/
 
 5. Хранение и защита данных
 
