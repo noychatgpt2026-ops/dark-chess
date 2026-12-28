@@ -172,10 +172,14 @@ async function run(): Promise<void> {
     const beforeSelectSecond = black.messages.length;
     black.send({ type: "select_game", gameId: secondGameId });
     const selectedSecond = await black.waitFor(m => black!.messages.indexOf(m) >= beforeSelectSecond && m.type === "game_state" && m.gameId === secondGameId, "select second active game");
+    const beforeSecondChat = black.messages.length;
+    await black.waitFor(m => black!.messages.indexOf(m) >= beforeSecondChat && m.type === "game_chat" && m.gameId === secondGameId, "second game selection fully completed");
     assert(selectedSecond.drawOfferBy === null, "Во второй партии нет предложения ничьей из первой партии");
     const beforeReturnFirst = black.messages.length;
     black.send({ type: "select_game", gameId });
     const selectedFirst = await black.waitFor(m => black!.messages.indexOf(m) >= beforeReturnFirst && m.type === "game_state" && m.gameId === gameId && m.drawOfferBy === "white", "return to first active game");
+    const beforeFirstChat = black.messages.length;
+    await black.waitFor(m => black!.messages.indexOf(m) >= beforeFirstChat && m.type === "game_chat" && m.gameId === gameId, "first game selection fully completed");
     assert(selectedFirst.drawOfferBy === "white", "При возврате в первую партию её ожидающее предложение восстановлено");
     black.send({ type: "decline_draw" });
     await white.waitFor(m => m.type === "draw_offer_declined" && m.gameId === gameId, "clear switching test offer");
@@ -186,9 +190,13 @@ async function run(): Promise<void> {
     const beforeWhiteReselect = white.messages.length;
     white.send({ type: "select_game", gameId });
     await white.waitFor(m => white!.messages.indexOf(m) >= beforeWhiteReselect && m.type === "game_state" && m.gameId === gameId && m.drawOfferBy === null, "white reselects first game");
+    const beforeWhiteChat = white.messages.length;
+    await white.waitFor(m => white!.messages.indexOf(m) >= beforeWhiteChat && m.type === "game_chat" && m.gameId === gameId, "white selection fully completed");
     const beforeBlackReselect = black.messages.length;
     black.send({ type: "select_game", gameId });
     await black.waitFor(m => black!.messages.indexOf(m) >= beforeBlackReselect && m.type === "game_state" && m.gameId === gameId && m.drawOfferBy === null, "black reselects first game");
+    const beforeBlackChat = black.messages.length;
+    await black.waitFor(m => black!.messages.indexOf(m) >= beforeBlackChat && m.type === "game_chat" && m.gameId === gameId, "black selection fully completed");
 
     // Offer -> second offer rejected -> recipient declines -> offerer notified.
     white.send({ type: "offer_draw" });
