@@ -46,6 +46,34 @@ void main() {
     await tester.pump();
   });
 
+  testWidgets('keeps terms acceptance and personal data consent independent',
+      (WidgetTester tester) async {
+    await tester.pumpWidget(
+      const DarkChessApp(enableServerConnection: false),
+    );
+
+    await tester.tap(find.text('Нет аккаунта? Зарегистрироваться'));
+    await tester.pump();
+
+    final consentTiles = find.byType(CheckboxListTile);
+    expect(consentTiles, findsNWidgets(2));
+    expect(tester.widget<CheckboxListTile>(consentTiles.at(0)).value, isFalse);
+    expect(tester.widget<CheckboxListTile>(consentTiles.at(1)).value, isFalse);
+
+    await tester.tap(consentTiles.at(0));
+    await tester.pump();
+    expect(tester.widget<CheckboxListTile>(consentTiles.at(0)).value, isTrue);
+    expect(tester.widget<CheckboxListTile>(consentTiles.at(1)).value, isFalse);
+
+    await tester.tap(consentTiles.at(1));
+    await tester.pump();
+    expect(tester.widget<CheckboxListTile>(consentTiles.at(0)).value, isTrue);
+    expect(tester.widget<CheckboxListTile>(consentTiles.at(1)).value, isTrue);
+
+    await tester.pumpWidget(const SizedBox.shrink());
+    await tester.pump();
+  });
+
   testWidgets('shows the simplified lobby and opens game history separately',
       (WidgetTester tester) async {
     await tester.pumpWidget(
