@@ -33,6 +33,10 @@ jobs:
         run: flutter analyze
       - name: Run Flutter widget tests including registration consent UI
         run: flutter test
+      - name: Build Android debug APK to validate native SDK integration
+        run: |
+          flutter build apk --debug --no-tree-shake-icons
+          test -s build/app/outputs/flutter-apk/app-debug.apk
       - name: Build release web app and verify public legal pages
         run: |
           flutter build web --release --no-tree-shake-icons --dart-define=SERVER_WS_URL=wss://darkchess.duckdns.org
