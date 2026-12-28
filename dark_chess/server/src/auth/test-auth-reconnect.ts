@@ -1,7 +1,7 @@
 import { spawn, type ChildProcess } from "node:child_process";
 import { createServer } from "node:net";
 import { existsSync } from "node:fs";
-import { mkdtemp, rm } from "node:fs/promises";
+import { mkdtemp, readFile, rm, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join, resolve } from "node:path";
 import { randomUUID } from "node:crypto";
@@ -154,7 +154,7 @@ function authenticate(
         return;
       }
 
-      if (message.type === "auth_success" || message.type === "error") {
+      if (message.type === "auth_success" || message.type === "error" || message.type === "consent_required") {
         clearTimeout(timeout);
         socket.off("message", onMessage);
         resolvePromise(message);
@@ -229,6 +229,14 @@ async function runTest(): Promise<void> {
     const account = registration.account!;
     const token = await createSession(account.id);
 
+    // Simulate a pre-existing account whose old record has no standalone consent.
+    const accountsPath = join(dataDirectory, "accounts.json");
+    const storedAccounts = JSON.parse(await readFile(accountsPath, "utf8"));
+    const storedAccount = storedAccounts.find((item: Record<string, any>) => item.id === account.id);
+    assert(!!storedAccount, "Legacy account exists in test storage");
+    delete storedAccount.consent;
+    await writeFile(accountsPath, JSON.stringify(storedAccounts), "utf8");
+
 
     child = spawn(
       process.execPath,
@@ -260,8 +268,32 @@ async function runTest(): Promise<void> {
     const firstResult = await authenticate(firstSocket, token);
 
     assert(
-      firstResult.type === "auth_success",
-      "Первое подключение успешно авторизуется"
+      firstResult.type === "consent_required",
+      "Сохранённая сессия старого аккаунта требует отдельного согласия"
+    );
+    firstSocket.send(JSON.stringify({
+      type: "accept_documents",
+      acceptedTerms: true,
+      acceptedPersonalDataConsent: true,
+      termsVersion: "1.0",
+      privacyPolicyVersion: "1.0",
+      personalDataConsentVersion: "1.0"
+    }));
+    const acceptedLegacySession = await new Promise<ServerMessage>((resolvePromise, reject) => {
+      const timeout = setTimeout(() => reject(new Error("Не получен auth_success после принятия документов.")), 5000);
+      const onMessage = (raw: Buffer) => {
+        let message: ServerMessage;
+        try { message = JSON.parse(raw.toString()) as ServerMessage; } catch { return; }
+        if (message.type !== "auth_success" && message.type !== "error") return;
+        clearTimeout(timeout);
+        firstSocket!.off("message", onMessage);
+        resolvePromise(message);
+      };
+      firstSocket!.on("message", onMessage);
+    });
+    assert(
+      acceptedLegacySession.type === "auth_success",
+      "Старая сохранённая сессия продолжает работу только после явного принятия документов"
     );
 
     // Имитируем внезапный обрыв сети, а не штатное закрытие WebSocket.
