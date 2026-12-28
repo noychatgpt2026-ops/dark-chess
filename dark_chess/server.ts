@@ -13,6 +13,7 @@ import {
   acceptCurrentAccountDocuments,
   CURRENT_TERMS_VERSION,
   CURRENT_PRIVACY_POLICY_VERSION,
+  CURRENT_PERSONAL_DATA_CONSENT_VERSION,
   loginAccount,
   changeAccountPassword,
   getAccountById,
@@ -1475,7 +1476,8 @@ wss.on("connection", (socket) => {
     message: "Войдите в аккаунт или зарегистрируйтесь.",
     serverVersion: Версия,
     termsVersion: CURRENT_TERMS_VERSION,
-    privacyPolicyVersion: CURRENT_PRIVACY_POLICY_VERSION
+    privacyPolicyVersion: CURRENT_PRIVACY_POLICY_VERSION,
+    personalDataConsentVersion: CURRENT_PERSONAL_DATA_CONSENT_VERSION
   });
 
   // ------------------------------------------------
@@ -1501,8 +1503,9 @@ wss.on("connection", (socket) => {
       if (
         consent?.termsVersion !== CURRENT_TERMS_VERSION ||
         consent?.privacyPolicyVersion !== CURRENT_PRIVACY_POLICY_VERSION ||
+        consent?.personalDataConsentVersion !== CURRENT_PERSONAL_DATA_CONSENT_VERSION ||
         !consent.termsAcceptedAt ||
-        !consent.privacyPolicyAcceptedAt
+        !consent.personalDataConsentAcceptedAt
       ) {
         pendingConsentAccountId = accountId;
         pendingConsentLogin = accountLogin;
@@ -1511,6 +1514,7 @@ wss.on("connection", (socket) => {
           type: "consent_required",
           termsVersion: CURRENT_TERMS_VERSION,
           privacyPolicyVersion: CURRENT_PRIVACY_POLICY_VERSION,
+          personalDataConsentVersion: CURRENT_PERSONAL_DATA_CONSENT_VERSION,
           message: "Для продолжения необходимо отдельно принять Пользовательское соглашение и дать согласие на обработку персональных данных."
         });
         return;
@@ -1807,9 +1811,10 @@ requestId?: unknown;
             pendingConsentAccountId,
             {
               acceptedTerms: message.acceptedTerms === true,
-              acceptedPrivacy: message.acceptedPrivacy === true,
+              acceptedPersonalDataConsent: message.acceptedPersonalDataConsent === true,
               termsVersion: typeof message.termsVersion === "string" ? message.termsVersion : "",
-              privacyPolicyVersion: typeof message.privacyPolicyVersion === "string" ? message.privacyPolicyVersion : ""
+              privacyPolicyVersion: typeof message.privacyPolicyVersion === "string" ? message.privacyPolicyVersion : "",
+              personalDataConsentVersion: typeof message.personalDataConsentVersion === "string" ? message.personalDataConsentVersion : ""
             }
           );
           if (!consentResult.success) {
@@ -1847,9 +1852,10 @@ requestId?: unknown;
               message.password,
               {
                 acceptedTerms: message.acceptedTerms === true,
-                acceptedPrivacy: message.acceptedPrivacy === true,
+                acceptedPersonalDataConsent: message.acceptedPersonalDataConsent === true,
                 termsVersion: typeof message.termsVersion === "string" ? message.termsVersion : "",
-                privacyPolicyVersion: typeof message.privacyPolicyVersion === "string" ? message.privacyPolicyVersion : ""
+                privacyPolicyVersion: typeof message.privacyPolicyVersion === "string" ? message.privacyPolicyVersion : "",
+                personalDataConsentVersion: typeof message.personalDataConsentVersion === "string" ? message.personalDataConsentVersion : ""
               }
             );
 
