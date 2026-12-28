@@ -9,6 +9,8 @@
 - 152-ФЗ, статья 6 (основания обработки): https://www.consultant.ru/document/cons_doc_LAW_61801/315f051396c88f1e4f827ba3f2ae313d999a1873/
 - 152-ФЗ, статья 9 (согласие): https://www.consultant.ru/document/cons_doc_LAW_61801/6c94959bc017ac80140621762d2ac59f6006b08c/
 - 152-ФЗ, статья 18 (обязанности оператора и локализация): https://www.consultant.ru/document/cons_doc_LAW_61801/cbf4e15b7c330f9372e876cdf2bc928bad7950ef/
+- 152-ФЗ, статья 12 (трансграничная передача и отдельное уведомление): https://www.consultant.ru/document/cons_doc_LAW_61801/e4ebbe1780de623c7cf32a59ca82a7bb523a25dd/
+- 152-ФЗ, статья 22 (уведомление оператора): https://www.consultant.ru/document/cons_doc_LAW_61801/d996966e22e1320c9de1ab82d9f6be12c3d9d765/
 
 | Цель | Данные | Возможное основание для проверки | Что подтвердить |
 |---|---|---|---|
