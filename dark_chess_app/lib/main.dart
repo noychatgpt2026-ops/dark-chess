@@ -159,6 +159,9 @@ class _ChessHomePageState extends State<ChessHomePage>
   bool authAttempted = false;
   bool registrationTermsAccepted = false;
   bool registrationPrivacyAccepted = false;
+  bool isConsentUpdateRequired = false;
+  String currentTermsVersion = '1.0';
+  String currentPrivacyPolicyVersion = '1.0';
 
   String connectionStatus = 'Подключение к серверу...';
   int? serverVersion;
@@ -886,6 +889,25 @@ class _ChessHomePageState extends State<ChessHomePage>
     final login = loginController.text.trim();
     final password = passwordController.text;
 
+    if (isConsentUpdateRequired) {
+      if (!registrationTermsAccepted || !registrationPrivacyAccepted) {
+        setState(() => errorMessage = 'Отдельно примите Пользовательское соглашение и дайте согласие на обработку персональных данных.');
+        return;
+      }
+      setState(() {
+        authSubmitting = true;
+        errorMessage = '';
+      });
+      channel!.sink.add(jsonEncode({
+        'type': 'accept_documents',
+        'acceptedTerms': registrationTermsAccepted,
+        'acceptedPrivacy': registrationPrivacyAccepted,
+        'termsVersion': currentTermsVersion,
+        'privacyPolicyVersion': currentPrivacyPolicyVersion,
+      }));
+      return;
+    }
+
     if (isRegisterMode &&
         (!registrationTermsAccepted || !registrationPrivacyAccepted)) {
       setState(() => errorMessage = 'Отдельно примите Пользовательское соглашение и дайте согласие на обработку персональных данных.');
@@ -911,8 +933,8 @@ class _ChessHomePageState extends State<ChessHomePage>
       if (isRegisterMode) ...{
         'acceptedTerms': registrationTermsAccepted,
         'acceptedPrivacy': registrationPrivacyAccepted,
-        'termsVersion': '1.0',
-        'privacyPolicyVersion': '1.0',
+        'termsVersion': currentTermsVersion,
+        'privacyPolicyVersion': currentPrivacyPolicyVersion,
       },
     }));
   }
@@ -1878,10 +1900,28 @@ class _ChessHomePageState extends State<ChessHomePage>
         switch (message['type']) {
           case 'auth_required':
             serverVersion = (message['serverVersion'] as num?)?.toInt();
+            currentTermsVersion = message['termsVersion']?.toString() ?? currentTermsVersion;
+            currentPrivacyPolicyVersion = message['privacyPolicyVersion']?.toString() ?? currentPrivacyPolicyVersion;
+            break;
+
+          case 'consent_required':
+            isConsentUpdateRequired = true;
+            isRegisterMode = false;
+            registrationTermsAccepted = false;
+            registrationPrivacyAccepted = false;
+            currentTermsVersion = message['termsVersion']?.toString() ?? currentTermsVersion;
+            currentPrivacyPolicyVersion = message['privacyPolicyVersion']?.toString() ?? currentPrivacyPolicyVersion;
+            authReady = true;
+            authSubmitting = false;
+            connectionStatus = 'Требуется подтверждение документов';
+            errorMessage = message['message']?.toString() ?? 'Для продолжения подтвердите актуальные документы.';
             break;
 
           case 'auth_success':
             isAuthenticated = true;
+            isConsentUpdateRequired = false;
+            registrationTermsAccepted = false;
+            registrationPrivacyAccepted = false;
             authReady = false;
             authSubmitting = false;
             reconnectAttempts = 0;
@@ -4676,9 +4716,11 @@ void showInvitationDialog() {
   }
 
   Widget buildAuthScreen() {
-    final title = isRegisterMode
-        ? 'Создать аккаунт'
-        : 'Вход в аккаунт';
+    final title = isConsentUpdateRequired
+        ? 'Подтверждение документов'
+        : isRegisterMode
+            ? 'Создать аккаунт'
+            : 'Вход в аккаунт';
 
     return Scaffold(
       appBar: AppBar(
@@ -4730,18 +4772,21 @@ void showInvitationDialog() {
                     const SizedBox(height: 8),
                     Text(
                       authReady
-                          ? 'Введите данные аккаунта.'
+                          ? (isConsentUpdateRequired
+                              ? 'Для продолжения подтвердите актуальные документы.'
+                              : 'Введите данные аккаунта.')
                           : connectionStatus,
                       textAlign: TextAlign.center,
                       style: const TextStyle(color: Colors.white70),
                     ),
                     const SizedBox(height: 22),
-                    TextButton(
+                    if (!isConsentUpdateRequired) TextButton(
                       onPressed: authSubmitting
                           ? null
                           : () {
                               setState(() {
                                 isRegisterMode = !isRegisterMode;
+                                isConsentUpdateRequired = false;
                                 registrationTermsAccepted = false;
                                 registrationPrivacyAccepted = false;
                                 errorMessage = '';
@@ -4755,7 +4800,7 @@ void showInvitationDialog() {
                     ),
                     TextField(
                       controller: loginController,
-                      enabled: authReady && !authSubmitting,
+                      enabled: authReady && !authSubmitting && !isConsentUpdateRequired,
                       textInputAction: TextInputAction.next,
                       autocorrect: false,
                       decoration: const InputDecoration(
@@ -4767,7 +4812,7 @@ void showInvitationDialog() {
                     const SizedBox(height: 14),
                     TextField(
                       controller: passwordController,
-                      enabled: authReady && !authSubmitting,
+                      enabled: authReady && !authSubmitting && !isConsentUpdateRequired,
                       obscureText: true,
                       onSubmitted: (_) => submitAuth(),
                       decoration: const InputDecoration(
@@ -4776,7 +4821,7 @@ void showInvitationDialog() {
                         border: OutlineInputBorder(),
                       ),
                     ),
-                    if (isRegisterMode) ...[
+                    if (isRegisterMode || isConsentUpdateRequired) ...[
 
                       const SizedBox(height: 14),
                       Material(
@@ -4853,7 +4898,7 @@ void showInvitationDialog() {
                     const SizedBox(height: 18),
                     ElevatedButton(
                       onPressed: authReady && !authSubmitting &&
-                              (!isRegisterMode || (registrationTermsAccepted && registrationPrivacyAccepted))
+                              (!(isRegisterMode || isConsentUpdateRequired) || (registrationTermsAccepted && registrationPrivacyAccepted))
                           ? submitAuth
                           : null,
                       style: ElevatedButton.styleFrom(
@@ -4870,9 +4915,11 @@ void showInvitationDialog() {
                               ),
                             )
                           : Text(
-                              isRegisterMode
-                                  ? 'Зарегистрироваться'
-                                  : 'Войти',
+                              isConsentUpdateRequired
+                                  ? 'Принять и продолжить'
+                                  : isRegisterMode
+                                      ? 'Зарегистрироваться'
+                                      : 'Войти',
                             ),
                     ),
                   ],
