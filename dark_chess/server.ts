@@ -1473,7 +1473,9 @@ wss.on("connection", (socket) => {
   send(socket, {
     type: "auth_required",
     message: "Войдите в аккаунт или зарегистрируйтесь.",
-    serverVersion: Версия
+    serverVersion: Версия,
+    termsVersion: CURRENT_TERMS_VERSION,
+    privacyPolicyVersion: CURRENT_PRIVACY_POLICY_VERSION
   });
 
   // ------------------------------------------------
