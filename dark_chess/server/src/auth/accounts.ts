@@ -21,6 +21,8 @@ export interface Account {
     termsVersion: string;
     privacyPolicyVersion: string;
     acceptedAt: string;
+    termsAcceptedAt?: string;
+    privacyPolicyAcceptedAt?: string;
   };
 }
 
@@ -125,7 +127,9 @@ export async function registerAccount(
       consent: {
         termsVersion: consent.termsVersion,
         privacyPolicyVersion: consent.privacyPolicyVersion,
-        acceptedAt: new Date().toISOString()
+        acceptedAt: new Date().toISOString(),
+        termsAcceptedAt: new Date().toISOString(),
+        privacyPolicyAcceptedAt: new Date().toISOString()
       }
     };
 
