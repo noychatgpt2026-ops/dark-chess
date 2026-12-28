@@ -157,7 +157,8 @@ class _ChessHomePageState extends State<ChessHomePage>
   bool isRegisterMode = false;
   bool authSubmitting = false;
   bool authAttempted = false;
-  bool registrationConsentAccepted = false;
+  bool registrationTermsAccepted = false;
+  bool registrationPrivacyAccepted = false;
 
   String connectionStatus = 'Подключение к серверу...';
   int? serverVersion;
@@ -885,8 +886,9 @@ class _ChessHomePageState extends State<ChessHomePage>
     final login = loginController.text.trim();
     final password = passwordController.text;
 
-    if (isRegisterMode && !registrationConsentAccepted) {
-      setState(() => errorMessage = 'Для регистрации необходимо принять документы.');
+    if (isRegisterMode &&
+        (!registrationTermsAccepted || !registrationPrivacyAccepted)) {
+      setState(() => errorMessage = 'Отдельно примите Пользовательское соглашение и дайте согласие на обработку персональных данных.');
       return;
     }
 
@@ -907,8 +909,8 @@ class _ChessHomePageState extends State<ChessHomePage>
       'login': login,
       'password': password,
       if (isRegisterMode) ...{
-        'acceptedTerms': registrationConsentAccepted,
-        'acceptedPrivacy': registrationConsentAccepted,
+        'acceptedTerms': registrationTermsAccepted,
+        'acceptedPrivacy': registrationPrivacyAccepted,
         'termsVersion': '1.0',
         'privacyPolicyVersion': '1.0',
       },
@@ -4740,7 +4742,8 @@ void showInvitationDialog() {
                           : () {
                               setState(() {
                                 isRegisterMode = !isRegisterMode;
-                                registrationConsentAccepted = false;
+                                registrationTermsAccepted = false;
+                                registrationPrivacyAccepted = false;
                                 errorMessage = '';
                               });
                             },
@@ -4780,17 +4783,37 @@ void showInvitationDialog() {
                         color: const Color(0xFF1B242E),
                         borderRadius: BorderRadius.circular(8),
                         child: CheckboxListTile(
-                          value: registrationConsentAccepted,
+                          value: registrationTermsAccepted,
                           onChanged: authSubmitting
                               ? null
                               : (value) => setState(() {
-                                    registrationConsentAccepted = value == true;
+                                    registrationTermsAccepted = value == true;
                                   }),
                           controlAffinity: ListTileControlAffinity.leading,
                           contentPadding: EdgeInsets.zero,
                           dense: true,
                           title: const Text(
-                            'Принимаю Пользовательское соглашение и Политику конфиденциальности',
+                            'Принимаю Пользовательское соглашение',
+                            style: TextStyle(fontSize: 13),
+                          ),
+                        ),
+                      ),
+                      const SizedBox(height: 8),
+                      Material(
+                        color: const Color(0xFF1B242E),
+                        borderRadius: BorderRadius.circular(8),
+                        child: CheckboxListTile(
+                          value: registrationPrivacyAccepted,
+                          onChanged: authSubmitting
+                              ? null
+                              : (value) => setState(() {
+                                    registrationPrivacyAccepted = value == true;
+                                  }),
+                          controlAffinity: ListTileControlAffinity.leading,
+                          contentPadding: EdgeInsets.zero,
+                          dense: true,
+                          title: const Text(
+                            'Даю отдельное согласие на обработку персональных данных в соответствии с Политикой конфиденциальности',
                             style: TextStyle(fontSize: 13),
                           ),
                         ),
@@ -4830,7 +4853,7 @@ void showInvitationDialog() {
                     const SizedBox(height: 18),
                     ElevatedButton(
                       onPressed: authReady && !authSubmitting &&
-                              (!isRegisterMode || registrationConsentAccepted)
+                              (!isRegisterMode || (registrationTermsAccepted && registrationPrivacyAccepted))
                           ? submitAuth
                           : null,
                       style: ElevatedButton.styleFrom(
