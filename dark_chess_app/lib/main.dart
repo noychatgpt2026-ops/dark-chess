@@ -1909,6 +1909,8 @@ class _ChessHomePageState extends State<ChessHomePage>
             break;
 
           case 'consent_required':
+            isAuthenticated = false;
+            currentUserId = null;
             isConsentUpdateRequired = true;
             isRegisterMode = false;
             registrationTermsAccepted = false;
