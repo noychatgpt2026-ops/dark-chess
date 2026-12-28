@@ -149,6 +149,42 @@ export async function registerAccount(
  * Existing users receive a fresh two-year grace period because their historical
  * activity cannot be reconstructed reliably from the old account records.
  */
+/** Persist a separately confirmed, current pair of legal documents for an existing account. */
+export async function acceptCurrentAccountDocuments(
+  userId: string,
+  consent: RegistrationConsent
+): Promise<{ success: boolean; message: string }> {
+  if (
+    !userId ||
+    consent.acceptedTerms !== true ||
+    consent.acceptedPrivacy !== true ||
+    consent.termsVersion !== CURRENT_TERMS_VERSION ||
+    consent.privacyPolicyVersion !== CURRENT_PRIVACY_POLICY_VERSION
+  ) {
+    return { success: false, message: "Необходимо отдельно принять действующие документы." };
+  }
+
+  return withFileLock(accountsFile, async () => {
+    if (await isAccountDeletionPending(userId)) {
+      return { success: false, message: "Аккаунт находится в процессе удаления." };
+    }
+    const accounts = await loadAccounts();
+    const account = accounts.find(item => item.id === userId);
+    if (!account) return { success: false, message: "Аккаунт не найден." };
+
+    const acceptedAt = new Date().toISOString();
+    account.consent = {
+      termsVersion: consent.termsVersion,
+      privacyPolicyVersion: consent.privacyPolicyVersion,
+      acceptedAt,
+      termsAcceptedAt: acceptedAt,
+      privacyPolicyAcceptedAt: acceptedAt
+    };
+    await saveAccounts(accounts);
+    return { success: true, message: "Документы приняты." };
+  });
+}
+
 export async function initializeAccountActivityTracking(): Promise<number> {
   return withFileLock(accountsFile, async () => {
     const accounts = await loadAccounts();
