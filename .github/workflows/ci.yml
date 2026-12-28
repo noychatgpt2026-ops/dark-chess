@@ -100,6 +100,8 @@ jobs:
         run: npx tsx server/src/auth/test-accountActivity.ts
       - name: Test registration consent and login-registration UI
         run: npx tsx server/src/auth/test-consents.ts
+      - name: Test draining in-flight requests before account deletion
+        run: npx tsx server/src/auth/test-userOperationGate.ts
       - name: Test game participant access
         run: npx tsx server/src/social/test-gameAccess.ts
       - name: Test WebSocket access to completed games and private chat
