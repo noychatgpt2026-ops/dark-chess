@@ -33,10 +33,18 @@ jobs:
         run: flutter analyze
       - name: Run Flutter widget tests including registration consent UI
         run: flutter test
-      - name: Build Android debug APK to validate native SDK integration
+      - name: Build Android debug APK and inspect merged permissions
         run: |
           flutter build apk --debug --no-tree-shake-icons
-          test -s build/app/outputs/flutter-apk/app-debug.apk
+          apk="build/app/outputs/flutter-apk/app-debug.apk"
+          test -s "$apk"
+          aapt="$(find "${ANDROID_HOME:-$ANDROID_SDK_ROOT}/build-tools" -type f -name aapt | sort -V | tail -n 1)"
+          test -n "$aapt"
+          "$aapt" dump permissions "$apk" | tee /tmp/dark-chess-android-permissions.txt
+          if grep -Fq 'com.google.android.gms.permission.AD_ID' /tmp/dark-chess-android-permissions.txt; then
+            echo 'Unexpected Android Advertising ID permission in merged APK manifest.'
+            exit 1
+          fi
       - name: Build release web app and verify public legal pages
         run: |
           flutter build web --release --no-tree-shake-icons --dart-define=SERVER_WS_URL=wss://darkchess.duckdns.org
