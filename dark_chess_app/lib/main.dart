@@ -3607,6 +3607,22 @@ class _ChessHomePageState extends State<ChessHomePage>
                                     ),
                                   ),
                                 ),
+                                const SizedBox(height: 8),
+                                SizedBox(
+                                  width: double.infinity,
+                                  child: OutlinedButton.icon(
+                                    onPressed: () => showLegalDocument(
+                                      'Согласие на обработку персональных данных',
+                                      'assets/legal/personal_data_consent.txt',
+                                    ),
+                                    icon: const Icon(Icons.fact_check_outlined),
+                                    label: const Text('Согласие на обработку ПД'),
+                                    style: OutlinedButton.styleFrom(
+                                      foregroundColor: Colors.white,
+                                      padding: const EdgeInsets.symmetric(vertical: 13),
+                                    ),
+                                  ),
+                                ),
                                 const SizedBox(height: 12),
                                 SizedBox(
                                   width: double.infinity,
