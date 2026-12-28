@@ -110,9 +110,10 @@ async function registerClient(url: string, login: string): Promise<TestClient> {
     login,
     password,
     acceptedTerms: true,
-    acceptedPrivacy: true,
+    acceptedPersonalDataConsent: true,
     termsVersion: "1.0",
-    privacyPolicyVersion: "1.0"
+    privacyPolicyVersion: "1.0",
+    personalDataConsentVersion: "1.0"
   });
   await client.waitFor(
     message => message.type === "auth_success",
