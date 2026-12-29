@@ -96,7 +96,7 @@ export async function sendTurnPush(
   await Promise.all(devices.map(async device => {
     try {
       const response = await fetch(
-        `https://vkpns.rustore.ru/v1/projects/${encodeURIComponent(projectId)}/messages:send`,
+        `https://vkpns-dg.rustore.ru/v1/projects/${encodeURIComponent(projectId)}/messages:send`,
         {
           method: "POST",
           headers: {
