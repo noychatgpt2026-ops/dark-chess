@@ -8,6 +8,7 @@ import 'package:image_picker/image_picker.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:flutter_secure_storage/flutter_secure_storage.dart';
 import 'package:web_socket_channel/web_socket_channel.dart';
+import 'package:flutter_rustore_push/flutter_rustore_push.dart';
 
 const int appVersion = 2612262115;
 
@@ -142,6 +143,8 @@ class _ChessHomePageState extends State<ChessHomePage>
   int _lastPublishedBadgeCount = -1;
   int _badgeSyncGeneration = 0;
   bool _badgePermissionRequested = false;
+  String? _pushToken;
+  String? _pendingPushGameId;
 
   Future<void> _syncAppIconBadge() async {
     if (kIsWeb || defaultTargetPlatform != TargetPlatform.android) return;
@@ -171,6 +174,66 @@ class _ChessHomePageState extends State<ChessHomePage>
       debugPrint('Ошибка обновления счётчика партий на иконке: $error');
     }
   }
+  void _initializePushNotifications() {
+    if (kIsWeb || defaultTargetPlatform != TargetPlatform.android) return;
+
+    try {
+      RustorePushClient.attachCallbacks(
+        onNewToken: (value) {
+          _pushToken = value;
+          _registerPushTokenIfReady();
+        },
+        onMessageOpenedApp: (value) {
+          _handlePushOpened(value);
+        },
+        onError: (value) {
+          debugPrint('Ошибка RuStore Push SDK: $value');
+        },
+      );
+
+      RustorePushClient.getToken().then((value) {
+        _pushToken = value;
+        _registerPushTokenIfReady();
+      }, onError: (Object error) {
+        debugPrint('Не удалось получить push-токен RuStore: $error');
+      });
+
+      RustorePushClient.getInitialMessage().then((value) {
+        if (value != null) _handlePushOpened(value);
+      }, onError: (Object error) {
+        debugPrint('Не удалось прочитать начальное push-сообщение: $error');
+      });
+    } catch (error) {
+      debugPrint('Не удалось инициализировать RuStore Push SDK: $error');
+    }
+  }
+
+  void _registerPushTokenIfReady() {
+    final token = _pushToken;
+    if (!isAuthenticated || token == null || token.isEmpty || channel == null) {
+      return;
+    }
+    sendMessage({
+      'type': 'register_push_token',
+      'token': token,
+    });
+  }
+
+  void _handlePushOpened(dynamic message) {
+    final data = message.data;
+    if (data is! Map) return;
+    final gameId = data['gameId']?.toString();
+    if (gameId == null || gameId.isEmpty) return;
+
+    _pendingPushGameId = gameId;
+    if (isAuthenticated) {
+      _pendingPushGameId = null;
+      WidgetsBinding.instance.addPostFrameCallback((_) {
+        if (mounted && isAuthenticated) selectGame(gameId);
+      });
+    }
+  }
+
   // Рекламный адаптер выбирается по платформе: Yandex Games для Web,
   // безопасная пустая реализация для остальных платформ.
   final AdService adService = createAdService();
@@ -440,6 +503,7 @@ class _ChessHomePageState extends State<ChessHomePage>
       }
     });
     unawaited(initializeAdsSafely());
+    _initializePushNotifications();
     isAuthenticated = widget.initiallyAuthenticated;
     authReady = widget.initiallyAuthenticated;
 
@@ -1986,6 +2050,14 @@ class _ChessHomePageState extends State<ChessHomePage>
             connectionStatus = 'Аккаунт подтверждён';
             errorMessage = '';
             sendMessage({'type': 'get_game_tables'});
+            _registerPushTokenIfReady();
+            final pendingGameId = _pendingPushGameId;
+            if (pendingGameId != null && pendingGameId.isNotEmpty) {
+              _pendingPushGameId = null;
+              WidgetsBinding.instance.addPostFrameCallback((_) {
+                if (mounted && isAuthenticated) selectGame(pendingGameId);
+              });
+            }
             break;
 
           case 'lobby':
@@ -3623,7 +3695,30 @@ class _ChessHomePageState extends State<ChessHomePage>
                                       ),
                                       value: profile['notificationsEnabled'] == true,
                                       activeThumbColor: const Color(0xFF55C6A9),
-                                      onChanged: (enabled) {
+                                      onChanged: (enabled) async {
+                                        if (enabled &&
+                                            !kIsWeb &&
+                                            defaultTargetPlatform == TargetPlatform.android) {
+                                          try {
+                                            final granted = await _appBadgeChannel
+                                                .invokeMethod<bool>('requestPermission');
+                                            if (granted != true) {
+                                              if (mounted) {
+                                                ScaffoldMessenger.of(context).showSnackBar(
+                                                  const SnackBar(
+                                                    content: Text(
+                                                      'Разрешите уведомления в настройках Android.',
+                                                    ),
+                                                  ),
+                                                );
+                                              }
+                                              return;
+                                            }
+                                          } catch (error) {
+                                            debugPrint('Не удалось запросить разрешение на уведомления: $error');
+                                            return;
+                                          }
+                                        }
                                         updateNotificationSetting(() {
                                           profile['notificationsEnabled'] = enabled;
                                         });
