@@ -38,6 +38,7 @@ dependencies:
   flutter_secure_storage: ^11.2.0
   image_picker: ^1.2.4
   yandex_mobileads: ^8.8.0
+  flutter_rustore_push: ^7.6.0
 
 dev_dependencies:
   flutter_test:
