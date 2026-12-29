@@ -38,26 +38,28 @@ try {
     $cutoff = [DateTime]::UtcNow.AddDays(-90)
     $old = $cutoff.AddDays(-2)
     $recent = [DateTime]::UtcNow
+    $invalidCreationTime = [DateTime]::new(1960, 1, 1, 0, 0, 0, [DateTimeKind]::Utc)
 
     $oldCreated = Join-Path $testRoot 'old-created.log'
     'old creation timestamp' | Set-Content -LiteralPath $oldCreated
-    [System.IO.File]::SetCreationTimeUtc($oldCreated, $old)
-    [System.IO.File]::SetLastWriteTimeUtc($oldCreated, $recent)
 
     $invalidCreated = Join-Path $testRoot 'invalid-created.log'
     'invalid creation timestamp' | Set-Content -LiteralPath $invalidCreated
-    [System.IO.File]::SetCreationTimeUtc($invalidCreated, [DateTime]::new(1960, 1, 1, 0, 0, 0, [DateTimeKind]::Utc))
-    [System.IO.File]::SetLastWriteTimeUtc($invalidCreated, $old)
 
     $recentCreated = Join-Path $testRoot 'recent-created.log'
     'recent creation timestamp' | Set-Content -LiteralPath $recentCreated
-    [System.IO.File]::SetCreationTimeUtc($recentCreated, $recent)
-    [System.IO.File]::SetLastWriteTimeUtc($recentCreated, $old)
 
-    $invalidInfo = Get-Item -LiteralPath $invalidCreated
-    $unixEpoch = [DateTime]::new(1970, 1, 1, 0, 0, 0, [DateTimeKind]::Utc)
-    if ($invalidInfo.CreationTimeUtc -ge $unixEpoch) {
-        throw 'Test filesystem did not preserve the pre-1970 sentinel creation timestamp.'
+    # Mock only filesystem metadata: Windows filesystems may clamp pre-1970
+    # creation times, so inject the sentinel value while deleting real fixture files.
+    $script:MockLogEntries = @(
+        [pscustomobject]@{ Name = 'old-created.log'; FullName = $oldCreated; CreationTimeUtc = $old; LastWriteTimeUtc = $recent },
+        [pscustomobject]@{ Name = 'invalid-created.log'; FullName = $invalidCreated; CreationTimeUtc = $invalidCreationTime; LastWriteTimeUtc = $old },
+        [pscustomobject]@{ Name = 'recent-created.log'; FullName = $recentCreated; CreationTimeUtc = $recent; LastWriteTimeUtc = $old }
+    )
+    function Get-ChildItem {
+        [CmdletBinding()]
+        param([string]$LiteralPath, [switch]$File)
+        return $script:MockLogEntries
     }
 
     $removed = Remove-ExpiredManagedLogs
