@@ -208,6 +208,17 @@ class _ChessHomePageState extends State<ChessHomePage>
     }
   }
 
+  Future<void> _refreshPushToken() async {
+    if (kIsWeb || defaultTargetPlatform != TargetPlatform.android) return;
+    try {
+      final token = await RustorePushClient.getToken();
+      _pushToken = token;
+      _registerPushTokenIfReady();
+    } catch (error) {
+      debugPrint('Push-токен пока недоступен: $error');
+    }
+  }
+
   void _registerPushTokenIfReady() {
     final token = _pushToken;
     if (!isAuthenticated || token == null || token.isEmpty || channel == null) {
@@ -3726,6 +3737,9 @@ class _ChessHomePageState extends State<ChessHomePage>
                                           'type': 'set_notification_settings',
                                           'enabled': enabled,
                                         });
+                                        if (enabled) {
+                                          unawaited(_refreshPushToken());
+                                        }
                                       },
                                     );
                                   },
