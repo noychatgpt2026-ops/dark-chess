@@ -55,7 +55,8 @@ try {
     [System.IO.File]::SetLastWriteTimeUtc($recentCreated, $old)
 
     $invalidInfo = Get-Item -LiteralPath $invalidCreated
-    if ($invalidInfo.CreationTimeUtc -ge [DateTime]::UnixEpoch) {
+    $unixEpoch = [DateTime]::new(1970, 1, 1, 0, 0, 0, [DateTimeKind]::Utc)
+    if ($invalidInfo.CreationTimeUtc -ge $unixEpoch) {
         throw 'Test filesystem did not preserve the pre-1970 sentinel creation timestamp.'
     }
 
