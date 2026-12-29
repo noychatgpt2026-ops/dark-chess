@@ -916,11 +916,10 @@ function broadcastGameLists(gameId: string) {
     return;
   }
 
-  for (const color of ["white", "black"] as Color[]) {
-    const accountId = color === "white"
-      ? managedGame.whitePlayerId
-      : managedGame.blackPlayerId;
-    for (const socket of getGameConnections(gameId, color)) {
+  for (const accountId of [managedGame.whitePlayerId, managedGame.blackPlayerId]) {
+    // Refresh every active session, not only sockets currently viewing this game.
+    // The launcher badge counts turns across all of the user's simultaneous games.
+    for (const socket of getOnlineSockets(accountId)) {
       sendMyGames(socket, accountId);
     }
   }
