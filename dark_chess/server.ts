@@ -2193,6 +2193,11 @@ requestId?: unknown;
         return;
       }
       try {
+        const profile = await getProfile(userId);
+        if (profile?.notificationsEnabled !== true) {
+          send(socket, { type: "push_token_not_registered", reason: "notifications_disabled" });
+          return;
+        }
         await registerPushDevice(userId, message.token);
         send(socket, { type: "push_token_registered" });
       } catch (error) {
