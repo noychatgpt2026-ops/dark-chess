@@ -20,6 +20,15 @@ void main() {
   runApp(const DarkChessApp());
 }
 
+int countGamesWhereYourTurn(Iterable<Map<String, dynamic>> games) {
+  return games.where((game) =>
+    game['completedAt'] == null &&
+    game['winner'] == null &&
+    game['yourTurn'] == true
+  ).length;
+}
+
+
 class DarkChessApp extends StatelessWidget {
   const DarkChessApp({
     super.key,
@@ -137,11 +146,7 @@ class _ChessHomePageState extends State<ChessHomePage>
   Future<void> _syncAppIconBadge() async {
     if (kIsWeb || defaultTargetPlatform != TargetPlatform.android) return;
 
-    final count = myGames.where((game) =>
-      game['completedAt'] == null &&
-      game['winner'] == null &&
-      game['yourTurn'] == true
-    ).length;
+    final count = countGamesWhereYourTurn(myGames);
     final generation = ++_badgeSyncGeneration;
     if (count == _lastPublishedBadgeCount) return;
 
