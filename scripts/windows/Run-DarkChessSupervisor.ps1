@@ -59,6 +59,7 @@ $ManagedLogNames = @(
 )
 function Remove-ExpiredManagedLogs {
     $cutoff = [DateTime]::UtcNow.AddDays(-$LogRetentionDays)
+    $minimumValidCreationTime = [DateTime]::new(1970, 1, 1, 0, 0, 0, [DateTimeKind]::Utc)
     $expired = @(Get-ChildItem -LiteralPath $LogDirectory -File -ErrorAction SilentlyContinue |
         Where-Object {
             if ($ManagedLogNames -notcontains $_.Name) { return $false }
@@ -67,7 +68,7 @@ function Remove-ExpiredManagedLogs {
             # In that case use the last modification time rather than treating
             # the file as newly created or silently skipping its retention limit.
             $effectiveTimestamp = $_.CreationTimeUtc
-            if ($effectiveTimestamp -lt [DateTime]::UnixEpoch) {
+            if ($effectiveTimestamp -lt $minimumValidCreationTime) {
                 $effectiveTimestamp = $_.LastWriteTimeUtc
             }
             $effectiveTimestamp -lt $cutoff
