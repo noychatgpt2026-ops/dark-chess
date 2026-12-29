@@ -3707,6 +3707,7 @@ class _ChessHomePageState extends State<ChessHomePage>
                                       value: profile['notificationsEnabled'] == true,
                                       activeThumbColor: const Color(0xFF55C6A9),
                                       onChanged: (enabled) async {
+                                        final messenger = ScaffoldMessenger.of(context);
                                         if (enabled &&
                                             !kIsWeb &&
                                             defaultTargetPlatform == TargetPlatform.android) {
@@ -3715,7 +3716,7 @@ class _ChessHomePageState extends State<ChessHomePage>
                                                 .invokeMethod<bool>('requestPermission');
                                             if (granted != true) {
                                               if (mounted) {
-                                                ScaffoldMessenger.of(context).showSnackBar(
+                                                messenger.showSnackBar(
                                                   const SnackBar(
                                                     content: Text(
                                                       'Разрешите уведомления в настройках Android.',
