@@ -4,6 +4,20 @@ import 'package:material_ui/material_ui.dart';
 import 'package:dark_chess_app/main.dart';
 
 void main() {
+  test('counts only unfinished games where it is the current player turn', () {
+    expect(
+      countGamesWhereYourTurn([
+        {'gameId': 'a', 'yourTurn': true, 'completedAt': null, 'winner': null},
+        {'gameId': 'b', 'yourTurn': false, 'completedAt': null, 'winner': null},
+        {'gameId': 'c', 'yourTurn': true, 'completedAt': '2026-12-29T10:00:00Z', 'winner': null},
+        {'gameId': 'd', 'yourTurn': true, 'completedAt': null, 'winner': 'white'},
+        {'gameId': 'e', 'yourTurn': true, 'completedAt': null, 'winner': null},
+      ]),
+      2,
+    );
+    expect(countGamesWhereYourTurn([]), 0);
+  });
+
   testWidgets('shows the login screen without opening a server connection',
       (WidgetTester tester) async {
     await tester.pumpWidget(
