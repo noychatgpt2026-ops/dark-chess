@@ -22,6 +22,19 @@ subprojects {
     project.evaluationDependsOn(":app")
 }
 
+// Keep Java and Kotlin bytecode targets aligned for every Android plugin module.
+// flutter_rustore_push otherwise inherits the runner JDK's Kotlin target (25)
+// while its Java tasks default to 1.8, causing Gradle target validation to fail.
+subprojects {
+    tasks.withType<JavaCompile>().configureEach {
+        sourceCompatibility = JavaVersion.VERSION_17.toString()
+        targetCompatibility = JavaVersion.VERSION_17.toString()
+    }
+    tasks.withType<org.jetbrains.kotlin.gradle.tasks.KotlinCompile>().configureEach {
+        compilerOptions.jvmTarget.set(org.jetbrains.kotlin.gradle.dsl.JvmTarget.JVM_17)
+    }
+}
+
 // AGP's release-only lintVital detector currently crashes inside
 // image_picker_android (CommentDetector / JavaDocParser NoSuchMethodError).
 // Keep normal compilation and other checks, but skip the broken release lint task
