@@ -191,13 +191,6 @@ class _ChessHomePageState extends State<ChessHomePage>
         },
       );
 
-      RustorePushClient.getToken().then((value) {
-        _pushToken = value;
-        _registerPushTokenIfReady();
-      }, onError: (Object error) {
-        debugPrint('Не удалось получить push-токен RuStore: $error');
-      });
-
       RustorePushClient.getInitialMessage().then((value) {
         if (value != null) _handlePushOpened(value);
       }, onError: (Object error) {
@@ -211,6 +204,11 @@ class _ChessHomePageState extends State<ChessHomePage>
   Future<void> _refreshPushToken() async {
     if (kIsWeb || defaultTargetPlatform != TargetPlatform.android) return;
     try {
+      final available = await RustorePushClient.available();
+      if (!available) {
+        debugPrint('RuStore Push недоступен: на устройстве нет активного приложения-дистрибьютора.');
+        return;
+      }
       final token = await RustorePushClient.getToken();
       _pushToken = token;
       _registerPushTokenIfReady();
@@ -221,7 +219,7 @@ class _ChessHomePageState extends State<ChessHomePage>
 
   void _registerPushTokenIfReady() {
     final token = _pushToken;
-    if (!isAuthenticated || token == null || token.isEmpty || channel == null) {
+    if (!isAuthenticated || !currentUserNotificationsEnabled || token == null || token.isEmpty || channel == null) {
       return;
     }
     sendMessage({
@@ -347,6 +345,7 @@ class _ChessHomePageState extends State<ChessHomePage>
   String? currentUserId;
   String? currentUserNickname;
   String? currentUserAvatar;
+  bool currentUserNotificationsEnabled = false;
   bool openProfileAfterResponse = false;
   Map<String, dynamic>? publicProfile;
   String? publicProfileUserId;
@@ -2057,11 +2056,15 @@ class _ChessHomePageState extends State<ChessHomePage>
             if (authProfile is Map) {
               currentUserNickname = authProfile['nickname']?.toString();
               currentUserAvatar = authProfile['avatar']?.toString();
+              currentUserNotificationsEnabled =
+                  authProfile['notificationsEnabled'] == true;
             }
             connectionStatus = 'Аккаунт подтверждён';
             errorMessage = '';
             sendMessage({'type': 'get_game_tables'});
-            _registerPushTokenIfReady();
+            if (currentUserNotificationsEnabled) {
+              unawaited(_refreshPushToken());
+            }
             final pendingGameId = _pendingPushGameId;
             if (pendingGameId != null && pendingGameId.isNotEmpty) {
               _pendingPushGameId = null;
@@ -3734,12 +3737,21 @@ class _ChessHomePageState extends State<ChessHomePage>
                                         updateNotificationSetting(() {
                                           profile['notificationsEnabled'] = enabled;
                                         });
+                                        currentUserNotificationsEnabled = enabled;
                                         sendMessage({
                                           'type': 'set_notification_settings',
                                           'enabled': enabled,
                                         });
                                         if (enabled) {
                                           unawaited(_refreshPushToken());
+                                        } else {
+                                          final token = _pushToken;
+                                          if (token != null && token.isNotEmpty) {
+                                            sendMessage({
+                                              'type': 'unregister_push_token',
+                                              'token': token,
+                                            });
+                                          }
                                         }
                                       },
                                     );
