@@ -35,6 +35,21 @@ subprojects {
     }
 }
 
+// Re-apply after every Android/Flutter plugin has configured its compile tasks.
+// Some library plugins (including flutter_rustore_push) reset Java compatibility
+// to 1.8 during project evaluation, after the initial subproject configuration.
+gradle.projectsEvaluated {
+    allprojects {
+        tasks.withType<JavaCompile>().configureEach {
+            sourceCompatibility = JavaVersion.VERSION_17.toString()
+            targetCompatibility = JavaVersion.VERSION_17.toString()
+        }
+        tasks.withType<org.jetbrains.kotlin.gradle.tasks.KotlinCompile>().configureEach {
+            compilerOptions.jvmTarget.set(org.jetbrains.kotlin.gradle.dsl.JvmTarget.JVM_17)
+        }
+    }
+}
+
 // AGP's release-only lintVital detector currently crashes inside
 // image_picker_android (CommentDetector / JavaDocParser NoSuchMethodError).
 // Keep normal compilation and other checks, but skip the broken release lint task
