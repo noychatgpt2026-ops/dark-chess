@@ -114,7 +114,16 @@ export async function sendTurnPush(
                 type: "your_turn",
                 gameId
               },
-              android: { ttl: "86400s" }
+              android: {
+                ttl: "86400s",
+                notification: {
+                  title: "Ваш ход",
+                  body: `${opponentNickname} сделал ход. Ваш ход в ${modeTitle}.`,
+                  channel_id: "game_turn_alerts",
+                  icon: "ic_stat_chess_badge",
+                  color: "#55C6A9"
+                }
+              }
             }
           }),
           signal: AbortSignal.timeout(10_000)
