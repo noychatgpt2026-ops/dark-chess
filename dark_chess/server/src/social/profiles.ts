@@ -20,6 +20,7 @@ export interface Profile {
   avatar: string | null;
   createdAt: string;
   nicknameHistory: NicknameChange[];
+  notificationsEnabled: boolean;
 }
 
 const profilesFile = getDataFilePath("profiles.json");
@@ -50,7 +51,11 @@ async function loadProfiles(): Promise<Profile[]> {
       throw new Error("Некорректный файл профилей.");
     }
 
-    return profiles as Profile[];
+    return profiles.map(profile => ({
+      ...profile,
+      // Старые профили получают безопасное значение по умолчанию: выключено.
+      notificationsEnabled: profile.notificationsEnabled === true
+    })) as Profile[];
   } catch (error) {
     if ((error as NodeJS.ErrnoException).code === "ENOENT") {
       return [];
@@ -110,7 +115,8 @@ export async function getOrCreateProfile(
         nickname,
         avatar: null,
         createdAt: account.createdAt,
-        nicknameHistory: []
+        nicknameHistory: [],
+        notificationsEnabled: false
       };
 
       profiles.push(profile);
@@ -229,3 +235,27 @@ export async function changeAvatar(
     })
   );
 }
+
+export async function setProfileNotificationsEnabled(
+  userId: string,
+  enabled: boolean
+): Promise<{ success: boolean; message: string; profile?: Profile }> {
+  return withMutationLock(() =>
+    withFileLock(profilesFile, async () => {
+      const profiles = await loadProfiles();
+      const profile = profiles.find(item => item.userId === userId);
+      if (!profile) {
+        return { success: false, message: "Профиль не найден." };
+      }
+
+      profile.notificationsEnabled = enabled;
+      await saveProfiles(profiles);
+      return {
+        success: true,
+        message: "Настройки уведомлений сохранены.",
+        profile
+      };
+    })
+  );
+}
+
