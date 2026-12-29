@@ -1,7 +1,7 @@
 import 'dart:async';
 import 'dart:convert';
-import 'package:flutter/foundation.dart' show kIsWeb;
-import 'package:flutter/services.dart' show rootBundle;
+import 'package:flutter/foundation.dart' show kIsWeb, defaultTargetPlatform, TargetPlatform, debugPrint;
+import 'package:flutter/services.dart' show rootBundle, MethodChannel, PlatformException;
 import 'ads/ad_service.dart';
 import 'package:image_picker/image_picker.dart';
 
@@ -128,6 +128,44 @@ class _ChessHomePageState extends State<ChessHomePage>
   );
 
   static const FlutterSecureStorage secureStorage = FlutterSecureStorage();
+  static const MethodChannel _appBadgeChannel =
+      MethodChannel('com.darkchess.app/icon_badge');
+  int _lastPublishedBadgeCount = -1;
+  int _badgeSyncGeneration = 0;
+  bool _badgePermissionRequested = false;
+
+  Future<void> _syncAppIconBadge() async {
+    if (kIsWeb || defaultTargetPlatform != TargetPlatform.android) return;
+
+    final count = myGames.where((game) =>
+      game['completedAt'] == null &&
+      game['winner'] == null &&
+      game['yourTurn'] == true
+    ).length;
+    final generation = ++_badgeSyncGeneration;
+    if (count == _lastPublishedBadgeCount) return;
+
+    try {
+      if (count > 0 && !_badgePermissionRequested) {
+        _badgePermissionRequested = true;
+        final granted = await _appBadgeChannel.invokeMethod<bool>('requestPermission');
+        if (generation != _badgeSyncGeneration || granted != true) return;
+      }
+
+      if (generation != _badgeSyncGeneration) return;
+      final updated = await _appBadgeChannel.invokeMethod<bool>(
+        'setCount',
+        {'count': count},
+      );
+      if (generation == _badgeSyncGeneration && updated == true) {
+        _lastPublishedBadgeCount = count;
+      }
+    } on PlatformException catch (error) {
+      debugPrint('Не удалось обновить счётчик партий на иконке: ${error.message}');
+    } catch (error) {
+      debugPrint('Ошибка обновления счётчика партий на иконке: $error');
+    }
+  }
   // Рекламный адаптер выбирается по платформе: Yandex Games для Web,
   // безопасная пустая реализация для остальных платформ.
   final AdService adService = createAdService();
@@ -1909,6 +1947,7 @@ class _ChessHomePageState extends State<ChessHomePage>
             break;
 
           case 'consent_required':
+            myGames = [];
             isAuthenticated = false;
             currentUserId = null;
             isConsentUpdateRequired = true;
@@ -1925,6 +1964,7 @@ class _ChessHomePageState extends State<ChessHomePage>
             break;
 
           case 'auth_success':
+            myGames = [];
             isAuthenticated = true;
             isConsentUpdateRequired = false;
             registrationTermsAccepted = false;
@@ -2536,6 +2576,13 @@ class _ChessHomePageState extends State<ChessHomePage>
           processMessage();
           if (shouldRefreshBoard) refreshBoardCells();
         });
+      }
+
+      if (messageType == 'my_games' ||
+          messageType == 'auth_success' ||
+          messageType == 'consent_required' ||
+          messageType == 'account_deleted') {
+        unawaited(_syncAppIconBadge());
       }
 
       if (message['type'] == 'my_games' && currentGameId != null) {
