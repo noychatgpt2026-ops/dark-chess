@@ -50,6 +50,12 @@ import {
   changeAvatar,
   setProfileNotificationsEnabled
 } from "./server/src/social/profiles";
+import {
+  registerPushDevice,
+  unregisterPushDevice,
+  removePushDevicesForUser,
+  sendTurnPush
+} from "./server/src/social/pushNotifications";
 
 import {
   getStatistics,
@@ -1408,6 +1414,9 @@ async function prepareAccountForDeletion(userId: string): Promise<void> {
       }
     });
   }
+
+  // Push-токены больше не должны оставаться привязанными к удалённому аккаунту.
+  await removePushDevicesForUser(userId);
 }
 
 function getAccountInactivityCutoff(now = new Date()): Date {
@@ -2174,6 +2183,28 @@ requestId?: unknown;
       }
 
       await broadcastOnlinePlayers();
+      return;
+    }
+
+    if (message.type === "register_push_token") {
+      if (typeof message.token !== "string") {
+        send(socket, { type: "error", message: "Не указан push-токен." });
+        return;
+      }
+      try {
+        await registerPushDevice(userId, message.token);
+        send(socket, { type: "push_token_registered" });
+      } catch (error) {
+        logError("Не удалось сохранить push-токен:", error);
+        send(socket, { type: "error", message: "Не удалось зарегистрировать уведомления на устройстве." });
+      }
+      return;
+    }
+
+    if (message.type === "unregister_push_token") {
+      if (typeof message.token === "string") {
+        await unregisterPushDevice(userId, message.token);
+      }
       return;
     }
 
@@ -3656,6 +3687,28 @@ if (message.type === "cancel_public_request") {
               message: "Партия завершена, но не удалось сохранить статистику. Сообщите об этой ошибке."
             });
           }
+        }
+      }
+
+      // После обычного хода и возможной цепочки premove уведомляем игрока,
+      // которому в итоге перешёл ход. Ошибка push-провайдера не блокирует партию.
+      if (!currentManagedGame.completedAt && !game.winner) {
+        const nextTurnUserId = game.currentTurn === "white"
+          ? currentManagedGame.whitePlayerId
+          : currentManagedGame.blackPlayerId;
+        const nextTurnOpponentNickname = game.currentTurn === "white"
+          ? currentManagedGame.blackNickname
+          : currentManagedGame.whiteNickname;
+        const nextTurnProfile = await getProfile(nextTurnUserId);
+        if (nextTurnProfile?.notificationsEnabled === true) {
+          void sendTurnPush(
+            nextTurnUserId,
+            currentManagedGame.id,
+            nextTurnOpponentNickname,
+            currentManagedGame.mode
+          ).catch(error => {
+            logError("Ошибка отправки уведомления о ходе:", error);
+          });
         }
       }
 
