@@ -1771,6 +1771,7 @@ wss.on("connection", (socket) => {
       currentPassword?: unknown;
       newPassword?: unknown;
       token?: unknown;
+      enabled?: unknown;
       from?: unknown;
       to?: unknown;
       promotion?: unknown;
