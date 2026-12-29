@@ -2540,6 +2540,26 @@ class _ChessHomePageState extends State<ChessHomePage>
 
           case 'profile_updated':
             errorMessage = '';
+            if (message['profile'] is Map) {
+              final updatedProfile =
+                  Map<String, dynamic>.from(message['profile']);
+              final notificationPreference =
+                  updatedProfile['notificationsEnabled'];
+              if (notificationPreference is bool) {
+                currentUserNotificationsEnabled = notificationPreference;
+                if (notificationPreference) {
+                  _registerPushTokenIfReady();
+                } else {
+                  final token = _pushToken;
+                  if (token != null && token.isNotEmpty) {
+                    sendMessage({
+                      'type': 'unregister_push_token',
+                      'token': token,
+                    });
+                  }
+                }
+              }
+            }
             if (message['profile'] is Map && publicProfile != null) {
               publicProfile = {
                 ...publicProfile!,
