@@ -47,7 +47,8 @@ import {
   getProfile,
   getAllProfiles,
   changeNickname,
-  changeAvatar
+  changeAvatar,
+  setProfileNotificationsEnabled
 } from "./server/src/social/profiles";
 
 import {
@@ -2173,6 +2174,28 @@ requestId?: unknown;
       }
 
       await broadcastOnlinePlayers();
+      return;
+    }
+
+    if (message.type === "set_notification_settings") {
+      if (typeof message.enabled !== "boolean") {
+        send(socket, {
+          type: "error",
+          message: "Некорректное значение настройки уведомлений."
+        });
+        return;
+      }
+
+      const result = await setProfileNotificationsEnabled(userId, message.enabled);
+      if (!result.success || !result.profile) {
+        send(socket, { type: "error", message: result.message });
+        return;
+      }
+
+      sendToOnlineUser(userId, {
+        type: "profile_updated",
+        profile: result.profile
+      });
       return;
     }
 
