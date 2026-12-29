@@ -152,10 +152,6 @@ class MainActivity : FlutterActivity() {
             .setShowWhen(false)
             .setDefaults(0)
 
-        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
-            builder.setSilent(true)
-        }
-
         packageManager.getLaunchIntentForPackage(packageName)?.let { launchIntent ->
             val flags = PendingIntent.FLAG_UPDATE_CURRENT or
                 if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.M) {
