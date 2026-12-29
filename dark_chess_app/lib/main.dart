@@ -3613,7 +3613,29 @@ class _ChessHomePageState extends State<ChessHomePage>
                                 '${formatDate(profile['createdAt'])}',
                               ),
                               if (publicProfileUserId == currentUserId) ...[
-                                const SizedBox(height: 22),
+                                StatefulBuilder(
+                                  builder: (context, updateNotificationSetting) {
+                                    return SwitchListTile(
+                                      contentPadding: EdgeInsets.zero,
+                                      title: const Text('Включить уведомления'),
+                                      subtitle: const Text(
+                                        'Сообщать, когда соперник сделал ход в партии.',
+                                      ),
+                                      value: profile['notificationsEnabled'] == true,
+                                      activeThumbColor: const Color(0xFF55C6A9),
+                                      onChanged: (enabled) {
+                                        updateNotificationSetting(() {
+                                          profile['notificationsEnabled'] = enabled;
+                                        });
+                                        sendMessage({
+                                          'type': 'set_notification_settings',
+                                          'enabled': enabled,
+                                        });
+                                      },
+                                    );
+                                  },
+                                ),
+                                const SizedBox(height: 12),
                                 SizedBox(
                                   width: double.infinity,
                                   child: ElevatedButton.icon(
