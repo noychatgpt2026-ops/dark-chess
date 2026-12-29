@@ -105,6 +105,8 @@ jobs:
         run: npx tsx server/src/social/gameManager/test-premove.ts
       - name: Test private game chat storage
         run: npx tsx server/src/social/test-gameChat.ts
+      - name: Test persisted profile notification preference
+        run: npx tsx server/src/social/test-profileNotifications.ts
       - name: Test chat moderation, blocking and reports
         run: npx tsx server/src/social/test-moderation.ts
       - name: Test resumable account deletion and anonymization
